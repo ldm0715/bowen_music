@@ -139,8 +139,8 @@ internal static class BackgroundCropDialog
 
         void ApplyOffsets()
         {
-            offsetX = Math.Clamp(offsetX, previewWidth - (imageWidth * scale), 0);
-            offsetY = Math.Clamp(offsetY, previewHeight - (imageHeight * scale), 0);
+            offsetX = Math.Clamp(offsetX, Math.Min(previewWidth - (imageWidth * scale), 0), 0);
+            offsetY = Math.Clamp(offsetY, Math.Min(previewHeight - (imageHeight * scale), 0), 0);
             transform.ScaleX = transform.ScaleY = scale;
             transform.TranslateX = offsetX;
             transform.TranslateY = offsetY;

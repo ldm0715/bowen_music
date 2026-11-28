@@ -163,10 +163,12 @@ public sealed partial class ShellImageBackdrop : UserControl
             using var target = new CanvasRenderTarget(device, outputWidth, outputHeight, 96);
 
             var scale = Math.Max((double)outputWidth / source.Size.Width, (double)outputHeight / source.Size.Height) * _zoom;
-            var offsetX = (outputWidth / 2.0) - (_focusX * source.Size.Width * scale);
-            var offsetY = (outputHeight / 2.0) - (_focusY * source.Size.Height * scale);
-            offsetX = Math.Clamp(offsetX, outputWidth - (source.Size.Width * scale), 0);
-            offsetY = Math.Clamp(offsetY, outputHeight - (source.Size.Height * scale), 0);
+            var drawnWidth = source.Size.Width * scale;
+            var drawnHeight = source.Size.Height * scale;
+            var offsetX = (outputWidth / 2.0) - (_focusX * drawnWidth);
+            var offsetY = (outputHeight / 2.0) - (_focusY * drawnHeight);
+            offsetX = Math.Clamp(offsetX, Math.Min(outputWidth - drawnWidth, 0), 0);
+            offsetY = Math.Clamp(offsetY, Math.Min(outputHeight - drawnHeight, 0), 0);
 
             using var blur = new GaussianBlurEffect
             {

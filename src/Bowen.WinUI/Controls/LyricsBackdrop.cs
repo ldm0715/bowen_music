@@ -415,8 +415,12 @@ public sealed class LyricsBackdrop : UserControl
             var drawnHeight = size.Height * scale;
             var offsetX = (width / 2) - (_requested.FocusX * drawnWidth);
             var offsetY = (height / 2) - (_requested.FocusY * drawnHeight);
-            offsetX = Math.Clamp(offsetX, width + Overscan - drawnWidth, -Overscan);
-            offsetY = Math.Clamp(offsetY, height + Overscan - drawnHeight, -Overscan);
+            // 浮点乘回去的 drawnWidth/drawnHeight 可能略小于 width/height + Overscan * 2，
+            // 导致下界比上界大 1e-13 而让 Math.Clamp 抛 ArgumentException 并终止后台渲染线程。
+            var minX = Math.Min(width + Overscan - drawnWidth, -Overscan);
+            var minY = Math.Min(height + Overscan - drawnHeight, -Overscan);
+            offsetX = Math.Clamp(offsetX, minX, -Overscan);
+            offsetY = Math.Clamp(offsetY, minY, -Overscan);
 
             var previous = session.Transform;
             session.Transform = Matrix3x2.CreateScale((float)scale)
