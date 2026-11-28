@@ -87,6 +87,7 @@
 | [`edit-playlist.md`](edit-playlist.md) | 歌单编辑 |
 | [`like-share.md`](like-share.md) | 收藏与分享入口 |
 | [`library-sidebar.md`](library-sidebar.md) | 曲库侧栏 |
+| [`artist-directory.md`](artist-directory.md) | 乐库与歌手：手机端歌手分类广场接口实测、双页签整合与筛选分页设计 |
 | [`discover-card-strip.md`](discover-card-strip.md) | 发现页的横向卡片 |
 | [`ranking-cards.md`](ranking-cards.md) | 榜单页 |
 | [`track-link.md`](track-link.md) | 曲目行内的歌手 / 专辑跳转；末尾记着行内链接光标不稳这一**未解决**问题 |

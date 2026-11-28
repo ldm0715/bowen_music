@@ -80,6 +80,12 @@ public sealed partial class PillTabBar : UserControl
         typeof(PillTabBar),
         new PropertyMetadata(0d, (sender, _) => ((PillTabBar)sender).ApplyItemWidths()));
 
+    public static readonly DependencyProperty AnimateTabContentProperty = DependencyProperty.Register(
+        nameof(AnimateTabContent),
+        typeof(bool),
+        typeof(PillTabBar),
+        new PropertyMetadata(true));
+
     /// <summary>页签名，通常是一组字符串。换掉它会重建整条页签并重设选中项。</summary>
     public object? ItemsSource
     {
@@ -114,6 +120,13 @@ public sealed partial class PillTabBar : UserControl
     {
         get => (double)GetValue(MinItemWidthProperty);
         set => SetValue(MinItemWidthProperty, value);
+    }
+
+    /// <summary>切换选中项时是否触发页面级的 TabContent 切换动画；用于筛选条时可关闭。</summary>
+    public bool AnimateTabContent
+    {
+        get => (bool)GetValue(AnimateTabContentProperty);
+        set => SetValue(AnimateTabContentProperty, value);
     }
 
     private void ApplyItemWidths()
@@ -161,6 +174,7 @@ public sealed partial class PillTabBar : UserControl
         {
             if (!IsLoaded || version != _selectionVersion) return;
             UpdateIndicator(true);
+            if (!AnimateTabContent) return;
             DependencyObject? ancestor = this;
             while (ancestor is not null && ancestor is not Page)
                 ancestor = VisualTreeHelper.GetParent(ancestor);

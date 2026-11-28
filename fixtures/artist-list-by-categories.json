@@ -1,0 +1,115 @@
+{
+  "code": 200,
+  "msg": "success",
+  "reqId": "13a3d17d434da7a11e93fed360d2ede6",
+  "data": {
+    "pageNum": 1,
+    "pageSize": 10,
+    "total": 2639,
+    "pages": 264,
+    "rows": [
+      {
+        "id": 336,
+        "name": "周杰伦",
+        "aliasName": "Jay Chou",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/s4s56/58/291211030.jpg",
+        "fansCnt": 4872077,
+        "musicCnt": 1706,
+        "isshowtype": 0,
+        "albumCnt": 45
+      },
+      {
+        "id": 195793,
+        "name": "周深",
+        "aliasName": "Charlie",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/72/6/4010076391.jpg",
+        "fansCnt": 1459436,
+        "musicCnt": 1580,
+        "isshowtype": 0,
+        "albumCnt": 304
+      },
+      {
+        "id": 317,
+        "name": "梁静茹",
+        "aliasName": "Fish Leong",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/0/30/4181357387.jpg",
+        "fansCnt": 384693,
+        "musicCnt": 669,
+        "isshowtype": 0,
+        "albumCnt": 40
+      },
+      {
+        "id": 1062,
+        "name": "林俊杰",
+        "aliasName": "JJ Lin",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/s4s75/55/1654692628.jpg",
+        "fansCnt": 2524833,
+        "musicCnt": 1223,
+        "isshowtype": 0,
+        "albumCnt": 82
+      },
+      {
+        "id": 3670041,
+        "name": "半吨兄弟",
+        "aliasName": "",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/80/64/789841977.jpg",
+        "fansCnt": 53817,
+        "musicCnt": 2439,
+        "isshowtype": 0,
+        "albumCnt": 678
+      },
+      {
+        "id": 61144,
+        "name": "李荣浩",
+        "aliasName": "Ronghao Li",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/s4s61/56/1743763333.jpg",
+        "fansCnt": 1371804,
+        "musicCnt": 366,
+        "isshowtype": 0,
+        "albumCnt": 29
+      },
+      {
+        "id": 47,
+        "name": "陈奕迅",
+        "aliasName": "Eason Chan",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/37/26/3816222178.jpg",
+        "fansCnt": 2084927,
+        "musicCnt": 1842,
+        "isshowtype": 0,
+        "albumCnt": 152
+      },
+      {
+        "id": 947,
+        "name": "薛之谦",
+        "aliasName": "Joker Xue",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/s4s3/97/3476806853.jpg",
+        "fansCnt": 1740930,
+        "musicCnt": 493,
+        "isshowtype": 0,
+        "albumCnt": 34
+      },
+      {
+        "id": 1456705,
+        "name": "毛不易",
+        "aliasName": "",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/s4s3/5/1877358816.jpg",
+        "fansCnt": 1279312,
+        "musicCnt": 531,
+        "isshowtype": 0,
+        "albumCnt": 98
+      },
+      {
+        "id": 57657,
+        "name": "大头针 Official",
+        "aliasName": "",
+        "pic": "https://img3.kuwo.cn/star/starheads/700/s4s95/70/632639134.jpg",
+        "fansCnt": 6167,
+        "musicCnt": 5748,
+        "isshowtype": 0,
+        "albumCnt": 5013
+      }
+    ]
+  },
+  "profileId": "site",
+  "curTime": 1795871529561
+}

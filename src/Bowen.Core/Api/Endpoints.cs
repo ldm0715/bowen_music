@@ -49,6 +49,12 @@ internal static class Endpoints
     /// </remarks>
     public static string ArtistInfo(long id) => $"service/artist/{id}";
 
+    /// <summary>歌手分类筛选项（地区 / 性别 / 曲风）。无 query，匿名桌面头实测可用。</summary>
+    public const string ArtistCategories = "service/artist/categories";
+
+    /// <summary>按分类筛选歌手列表。query 为 <c>region</c>、<c>gender</c>、<c>genre</c>、<c>pageNum</c>(1 基)、<c>pageSize</c>。</summary>
+    public const string ArtistListByCategories = "service/artist/listByCategories";
+
     /// <summary><b>GET 且必须带 JSON body，签名覆盖该 body。</b></summary>
     public const string CheckRight = "play/music/v2/checkRight";
 

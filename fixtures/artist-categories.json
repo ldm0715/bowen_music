@@ -1,0 +1,114 @@
+{
+  "code": 200,
+  "msg": "success",
+  "reqId": "be97e7face597bf3a0fb7ba3176fe8c8",
+  "data": {
+    "categories": [
+      {
+        "idname": "region",
+        "cats": [
+          {
+            "value": 0,
+            "name": "全部"
+          },
+          {
+            "value": 1,
+            "name": "华语"
+          },
+          {
+            "value": 3,
+            "name": "欧美"
+          },
+          {
+            "value": 66,
+            "name": "韩国"
+          },
+          {
+            "value": 88,
+            "name": "日本"
+          }
+        ]
+      },
+      {
+        "idname": "gender",
+        "cats": [
+          {
+            "value": 0,
+            "name": "全部"
+          },
+          {
+            "value": 1,
+            "name": "男"
+          },
+          {
+            "value": 2,
+            "name": "女"
+          },
+          {
+            "value": 3,
+            "name": "组合"
+          }
+        ]
+      },
+      {
+        "idname": "genre",
+        "cats": [
+          {
+            "value": 0,
+            "name": "全部"
+          },
+          {
+            "value": 1,
+            "name": "流行"
+          },
+          {
+            "value": 2,
+            "name": "电子"
+          },
+          {
+            "value": 3,
+            "name": "摇滚"
+          },
+          {
+            "value": 4,
+            "name": "嘻哈"
+          },
+          {
+            "value": 5,
+            "name": "R&B"
+          },
+          {
+            "value": 6,
+            "name": "民谣"
+          },
+          {
+            "value": 7,
+            "name": "爵士"
+          },
+          {
+            "value": 8,
+            "name": "古典"
+          },
+          {
+            "value": 9,
+            "name": "拉丁"
+          },
+          {
+            "value": 10,
+            "name": "轻音乐"
+          },
+          {
+            "value": 11,
+            "name": "乡村"
+          },
+          {
+            "value": 12,
+            "name": "蓝调"
+          }
+        ]
+      }
+    ]
+  },
+  "profileId": "site",
+  "curTime": 1795871528932
+}

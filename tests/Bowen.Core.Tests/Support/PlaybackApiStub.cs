@@ -35,6 +35,8 @@ internal sealed class PlaybackApiStub : IBodianApi
         public Task<PagedResult<Album>> GetArtistAlbumsAsync(long artistId, PagedCursor cursor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<Artist?> GetArtistInfoAsync(long artistId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<ArtistCategoryDimension>> GetArtistCategoriesAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<PagedResult<Artist>> GetArtistsByCategoryAsync(ArtistCategoryFilter filter, PagedCursor cursor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<PagedResult<Track>> SearchAsync(
             string keyword,

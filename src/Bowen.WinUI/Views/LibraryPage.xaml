@@ -7,113 +7,234 @@
     xmlns:local="using:Bowen.WinUI"
     xmlns:models="using:Bowen.Core.Models">
 
-    <!-- 乐库首页只展示大类，点击后进入该分类的子类与专辑列表。 -->
+    <!-- 乐库与歌手根页：顶部以「乐库 / 歌手」双页签切换，两套视图均常驻以保留滚动位置。 -->
     <Grid Style="{StaticResource BowenPageRoot}">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Spacing="2">
-            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="乐库" />
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="乐库与歌手" />
             <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{StaticResource CaptionTextBlockStyle}"
-                Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+                Text="{x:Bind ViewModel.HeaderStatusText, Mode=OneWay}"
                 TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <GridView
+        <controls:PillTabBar
             Grid.Row="1"
-            Padding="0"
-            controls:CoverCardLayout.IsEnabled="True"
-            controls:CoverCardLayout.CoverSize="{StaticResource SizeCoverGrid}"
-            controls:CoverCardLayout.TextHeight="40"
-            IsItemClickEnabled="True"
-            ItemClick="OnGroupClick"
-            ItemContainerStyle="{StaticResource BowenCoverCardItem}"
-            ItemsSource="{x:Bind ViewModel.Groups}"
-            SelectionMode="None">
-            <GridView.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <ItemsWrapGrid
-                        CacheLength="0.5"
-                        ItemHeight="208"
-                        ItemWidth="162"
-                        Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-            </GridView.ItemsPanel>
-            <GridView.ItemTemplate>
-                <DataTemplate x:DataType="models:MusicCategoryGroup">
-                    <Grid
-                        Width="{StaticResource SizeCoverGrid}"
-                        RowSpacing="6"
-                        VerticalAlignment="Top">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+            ItemsSource="{x:Bind ViewModel.Tabs}"
+            SelectedIndex="{x:Bind ViewModel.SelectedTab, Mode=TwoWay}" />
 
-                        <Border
+        <!-- 乐库页签：15 个大类卡片网格 -->
+        <Grid
+            Grid.Row="2"
+            controls:Motion.TabContent="True"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.IsLibraryTab), Mode=OneWay}">
+            <GridView
+                Padding="0"
+                controls:CoverCardLayout.IsEnabled="True"
+                controls:CoverCardLayout.CoverSize="{StaticResource SizeCoverGrid}"
+                controls:CoverCardLayout.TextHeight="40"
+                IsItemClickEnabled="True"
+                ItemClick="OnGroupClick"
+                ItemContainerStyle="{StaticResource BowenCoverCardItem}"
+                ItemsSource="{x:Bind ViewModel.Groups}"
+                SelectionMode="None">
+                <GridView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid
+                            CacheLength="0.5"
+                            ItemHeight="208"
+                            ItemWidth="162"
+                            Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+                <GridView.ItemTemplate>
+                    <DataTemplate x:DataType="models:MusicCategoryGroup">
+                        <Grid
                             Width="{StaticResource SizeCoverGrid}"
-                            Height="{StaticResource SizeCoverGrid}"
-                            Background="{ThemeResource ControlFillColorDefaultBrush}"
-                            CornerRadius="{StaticResource RadiusMd}">
-                            <Grid>
-                                <!--
-                                    共享封面身份：点这个大类进分类页时，封面从这里放大飞到那边的页头。
-                                    两处用的是同一个字段（MusicCategoryGroup.CoverImage），所以对得上同一张图。
-                                -->
-                                <Image
-                                    controls:Motion.CoverFadeIn="True"
-                                    controls:Motion.SharedCoverKey="{x:Bind local:Formats.CategoryCoverKey(Id)}"
-                                    Source="{x:Bind local:Formats.CoverSource(CoverImage)}"
-                                    Stretch="UniformToFill" />
+                            RowSpacing="6"
+                            VerticalAlignment="Top">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                                <Border
-                                    Margin="0,0,8,8"
-                                    Padding="7,1,7,2"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Bottom"
-                                    Background="{ThemeResource MediaOverlayBackgroundBrush}"
-                                    CornerRadius="{StaticResource RadiusSm}"
-                                    Visibility="{x:Bind local:Formats.HasTracks(AlbumCount)}">
-                                    <TextBlock
-                                        FontSize="12"
-                                        Foreground="{ThemeResource MediaOverlayForegroundBrush}"
-                                        Text="{x:Bind local:Formats.AlbumTotal(AlbumCount)}" />
-                                </Border>
-                            </Grid>
-                        </Border>
+                            <Border
+                                Width="{StaticResource SizeCoverGrid}"
+                                Height="{StaticResource SizeCoverGrid}"
+                                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                CornerRadius="{StaticResource RadiusMd}">
+                                <Grid>
+                                    <Image
+                                        controls:Motion.CoverFadeIn="True"
+                                        controls:Motion.SharedCoverKey="{x:Bind local:Formats.CategoryCoverKey(Id)}"
+                                        Source="{x:Bind local:Formats.CoverSource(CoverImage)}"
+                                        Stretch="UniformToFill" />
 
-                        <StackPanel
-                            Grid.Row="1"
-                            Spacing="2">
-                            <TextBlock
-                                MaxLines="1"
-                                Text="{x:Bind Name}"
-                                TextTrimming="CharacterEllipsis" />
+                                    <Border
+                                        Margin="0,0,8,8"
+                                        Padding="7,1,7,2"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        Background="{ThemeResource MediaOverlayBackgroundBrush}"
+                                        CornerRadius="{StaticResource RadiusSm}"
+                                        Visibility="{x:Bind local:Formats.HasTracks(AlbumCount)}">
+                                        <TextBlock
+                                            FontSize="12"
+                                            Foreground="{ThemeResource MediaOverlayForegroundBrush}"
+                                            Text="{x:Bind local:Formats.AlbumTotal(AlbumCount)}" />
+                                    </Border>
+                                </Grid>
+                            </Border>
 
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                MaxLines="1"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="{x:Bind Title}"
-                                TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                    </Grid>
-                </DataTemplate>
-            </GridView.ItemTemplate>
-        </GridView>
+                            <StackPanel
+                                Grid.Row="1"
+                                Spacing="2">
+                                <TextBlock
+                                    MaxLines="1"
+                                    Text="{x:Bind Name}"
+                                    TextTrimming="CharacterEllipsis" />
 
-        <controls:LoadingView
-            Grid.Row="1"
-            IsLoading="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
+                                <TextBlock
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    MaxLines="1"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind Title}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
 
-        <controls:LoadErrorView
-            Grid.Row="1"
-            Error="{x:Bind ViewModel.Error, Mode=OneWay}"
-            RetryCommand="{x:Bind ViewModel.ReloadCommand}"
-            Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
+            <controls:LoadingView
+                IsLoading="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
+
+            <controls:LoadErrorView
+                Error="{x:Bind ViewModel.Error, Mode=OneWay}"
+                RetryCommand="{x:Bind ViewModel.ReloadCommand}"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
+        </Grid>
+
+        <!-- 歌手页签：三维分类筛选 + 圆形头像网格 + 自动续加载 -->
+        <Grid
+            Grid.Row="2"
+            RowSpacing="10"
+            controls:Motion.TabContent="True"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.IsArtistsTab), Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Spacing="6">
+                <controls:PillTabBar
+                    HorizontalAlignment="Stretch"
+                    AnimateTabContent="False"
+                    WrapItems="True"
+                    ItemsSource="{x:Bind ViewModel.RegionTabs, Mode=OneWay}"
+                    SelectedIndex="{x:Bind ViewModel.SelectedRegionIndex, Mode=TwoWay}"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.HasRegionTabs), Mode=OneWay}" />
+
+                <controls:PillTabBar
+                    HorizontalAlignment="Stretch"
+                    AnimateTabContent="False"
+                    WrapItems="True"
+                    ItemsSource="{x:Bind ViewModel.GenderTabs, Mode=OneWay}"
+                    SelectedIndex="{x:Bind ViewModel.SelectedGenderIndex, Mode=TwoWay}"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.HasGenderTabs), Mode=OneWay}" />
+
+                <controls:PillTabBar
+                    HorizontalAlignment="Stretch"
+                    AnimateTabContent="False"
+                    WrapItems="True"
+                    ItemsSource="{x:Bind ViewModel.GenreTabs, Mode=OneWay}"
+                    SelectedIndex="{x:Bind ViewModel.SelectedGenreIndex, Mode=TwoWay}"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.HasGenreTabs), Mode=OneWay}" />
+            </StackPanel>
+
+            <GridView
+                Grid.Row="1"
+                Padding="0"
+                Style="{StaticResource BowenCoverCardGrid}"
+                controls:CoverCardLayout.CoverSize="132"
+                controls:CoverCardLayout.IsEnabled="True"
+                controls:CoverCardLayout.TextHeight="48"
+                controls:AutoPaging.Command="{x:Bind ViewModel.Artists.LoadMoreCommand}"
+                controls:AutoPaging.HasMore="{x:Bind ViewModel.Artists.HasMore, Mode=OneWay}"
+                ItemClick="OnArtistClick"
+                ItemsSource="{x:Bind ViewModel.Artists.Items}">
+                <GridView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid
+                            CacheLength="0.5"
+                            ItemHeight="198"
+                            ItemWidth="144"
+                            Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+                <GridView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Artist">
+                        <Grid
+                            Width="132"
+                            RowSpacing="6"
+                            VerticalAlignment="Top">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <PersonPicture
+                                controls:Motion.SharedCoverKey="{x:Bind local:Formats.ArtistCoverKey(Id)}"
+                                Width="132"
+                                Height="132"
+                                DisplayName="{x:Bind Name}"
+                                ProfilePicture="{x:Bind local:Formats.CoverSource(CoverImage)}" />
+
+                            <StackPanel Grid.Row="1" Spacing="2">
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    MaxLines="1"
+                                    Text="{x:Bind Name}"
+                                    TextAlignment="Center"
+                                    TextTrimming="CharacterEllipsis" />
+
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    MaxLines="1"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="{x:Bind local:Formats.ArtistSongCount(SongCount)}"
+                                    TextAlignment="Center"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="{x:Bind local:Formats.HasTracks(SongCount)}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+                <GridView.Footer>
+                    <controls:PagingEndNote
+                        RetryCommand="{x:Bind ViewModel.Artists.LoadMoreCommand}"
+                        ShowEnd="{x:Bind ViewModel.Artists.ShowEnd, Mode=OneWay}"
+                        ShowLoading="{x:Bind ViewModel.Artists.ShowLoadingMore, Mode=OneWay}"
+                        ShowRetry="{x:Bind ViewModel.Artists.ShowRetry, Mode=OneWay}" />
+                </GridView.Footer>
+            </GridView>
+
+            <controls:LoadingView
+                Grid.Row="1"
+                IsLoading="{x:Bind ViewModel.ShowArtistsInitialLoading, Mode=OneWay}" />
+
+            <controls:LoadErrorView
+                Grid.Row="1"
+                Error="{x:Bind ViewModel.ArtistsError, Mode=OneWay}"
+                RetryCommand="{x:Bind ViewModel.ReloadArtistsCommand}"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowArtistsInitialError), Mode=OneWay}" />
+        </Grid>
     </Grid>
 </Page>

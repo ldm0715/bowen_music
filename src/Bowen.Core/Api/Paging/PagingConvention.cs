@@ -33,6 +33,9 @@ public sealed record PagingConvention(
     /// <summary>首页为 1：歌单曲目、收藏列表用这个。</summary>
     public static readonly PagingConvention OneBased = new(FirstPage: 1);
 
+    /// <summary>首页为 1 且参数名为 <c>pageNum</c>/<c>pageSize</c>：分类歌手列表用这个。</summary>
+    public static readonly PagingConvention ArtistDirectory = new(PageParam: "pageNum", SizeParam: "pageSize", FirstPage: 1);
+
     /// <summary>把「已消费条数」换算成接口要的页号。</summary>
     public int ToPageNumber(int offset, int pageSize) => (offset / pageSize) + FirstPage;
 

@@ -370,6 +370,9 @@ public static class Formats
     public static Visibility ArtistMetaVisibility(Artist? artist) =>
         Visible(!string.IsNullOrEmpty(ArtistMeta(artist)));
 
+    /// <summary>歌手卡片副标题：单曲数（为 0 时不显示）。</summary>
+    public static string ArtistSongCount(int songCount) => songCount > 0 ? $"{songCount} 首单曲" : "";
+
     // ── 收藏 / 关注按钮的两态（reverse/findings/13）─────────────────────────
     //
     // 状态是 bool?：null 代表「还没判定出来」（未登录或读取失败）。

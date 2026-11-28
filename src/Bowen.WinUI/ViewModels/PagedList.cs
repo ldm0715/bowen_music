@@ -39,6 +39,8 @@ public sealed class PagedList<T> : ObservableObject
     private readonly HashSet<long>? _seenKeys;
 
     private PagedCursor? _cursor;
+    private CancellationTokenSource? _reloadCts;
+    private int _reloadVersion;
     private bool _started;
 
     /// <summary>这份列表是为哪个账号加载的。见 <see cref="EnsureLoadedAsync"/>。</summary>
@@ -167,13 +169,14 @@ public sealed class PagedList<T> : ObservableObject
     public Task EnsureLoadedAsync(CancellationToken cancellationToken = default) =>
         _started && _account?.Scope == _loadedScope ? Task.CompletedTask : ReloadAsync(cancellationToken);
 
-    /// <summary>重新从第一页开始。</summary>
+    /// <summary>重新从第一页开始。若有在途加载，先取消旧请求再按最新条件重拉。</summary>
     public async Task ReloadAsync(CancellationToken cancellationToken = default)
     {
-        if (IsBusy)
-        {
-            return;
-        }
+        var version = ++_reloadVersion;
+        _reloadCts?.Cancel();
+        _reloadCts?.Dispose();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _reloadCts = cts;
 
         _started = true;
         _loadedScope = _account?.Scope;
@@ -190,10 +193,19 @@ public sealed class PagedList<T> : ObservableObject
 
         try
         {
-            await AppendNextPageAsync(cancellationToken).ConfigureAwait(true);
+            await AppendNextPageAsync(version, cts.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (version != _reloadVersion || cts.IsCancellationRequested)
+        {
+            // 被更新的 Reload 取代或主动取消：保留新请求的状态，不把页面置成失败。
         }
         catch (Exception ex)
         {
+            if (version != _reloadVersion)
+            {
+                return;
+            }
+
             _logger.LogWarning(ex, "加载{What}失败", _what);
             Error = LoadErrorInfo.FromException(ex);
             StatusText = "";
@@ -201,7 +213,10 @@ public sealed class PagedList<T> : ObservableObject
         }
         finally
         {
-            IsBusy = false;
+            if (version == _reloadVersion)
+            {
+                IsBusy = false;
+            }
         }
     }
 
@@ -251,16 +266,30 @@ public sealed class PagedList<T> : ObservableObject
             return;
         }
 
+        var version = _reloadVersion;
+        using var linked = _reloadCts is { } reloadCts
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, reloadCts.Token)
+            : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
         IsBusy = true;
         LoadFailed = false;
         Error = null;
 
         try
         {
-            await AppendNextPageAsync(cancellationToken).ConfigureAwait(true);
+            await AppendNextPageAsync(version, linked.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (version != _reloadVersion || linked.IsCancellationRequested)
+        {
+            // 被新的 Reload 取消时静默退出。
         }
         catch (Exception ex)
         {
+            if (version != _reloadVersion)
+            {
+                return;
+            }
+
             _logger.LogWarning(ex, "加载{What}的下一页失败", _what);
             Error = LoadErrorInfo.FromException(ex);
             if (Items.Count == 0)
@@ -271,7 +300,10 @@ public sealed class PagedList<T> : ObservableObject
         }
         finally
         {
-            IsBusy = false;
+            if (version == _reloadVersion)
+            {
+                IsBusy = false;
+            }
         }
     }
 
@@ -338,14 +370,19 @@ public sealed class PagedList<T> : ObservableObject
         }
     }
 
-    private async Task AppendNextPageAsync(CancellationToken cancellationToken)
+    private async Task AppendNextPageAsync(int version, CancellationToken cancellationToken)
     {
-        if (_cursor is null)
+        var cursor = _cursor;
+        if (cursor is null)
         {
             return;
         }
 
-        var page = await _fetch(_cursor, cancellationToken).ConfigureAwait(true);
+        var page = await _fetch(cursor, cancellationToken).ConfigureAwait(true);
+        if (version != _reloadVersion)
+        {
+            return;
+        }
 
         var added = 0;
         foreach (var item in page.Items)
@@ -364,7 +401,7 @@ public sealed class PagedList<T> : ObservableObject
         }
 
         // 整页条目均已存在时停止继续翻页，防止服务端翻页异常导致无限重复拉取。
-        HasMore = !_cursor.Exhausted && added > 0;
+        HasMore = !cursor.Exhausted && added > 0;
 
         // 只说条数。曾经在还有下一页时补一个「（滚动加载）」，那是滚到底自动翻页刚上线时
         // 用来提示行为变化的，现在列表末尾本来就有「没有更多了哦~」，这句纯属噪音。

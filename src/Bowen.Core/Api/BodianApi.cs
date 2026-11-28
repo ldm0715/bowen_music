@@ -203,6 +203,84 @@ public sealed class BodianApi : IBodianApi
         return envelope.Data?.ArtistInfo is { } dto ? MapArtistInfo(artistId, dto) : null;
     }
 
+    public async Task<IReadOnlyList<ArtistCategoryDimension>> GetArtistCategoriesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var envelope = await _transport.SendAsync(
+            new BodianRequest
+            {
+                Path = Endpoints.ArtistCategories,
+                Query = [],
+                Signed = false,
+            },
+            BodianJsonContext.Default.ArtistCategoriesPayload,
+            cancellationToken).ConfigureAwait(false);
+
+        var dimensions = envelope.Data?.Categories?
+            .Where(dto => !string.IsNullOrWhiteSpace(dto.IdName))
+            .Select(dto => new ArtistCategoryDimension(
+                dto.IdName!.Trim(),
+                [.. (dto.Cats ?? [])
+                    .Where(cat => !string.IsNullOrWhiteSpace(cat.Name))
+                    .Select(cat => new ArtistCategoryOption(cat.Value, cat.Name!.Trim()))]))
+            .Where(dimension => dimension.Options.Count > 0)
+            .ToArray() ?? [];
+
+        _logger.LogInformation("歌手分类返回 {Count} 组维度", dimensions.Length);
+        return dimensions;
+    }
+
+    public Task<PagedResult<Artist>> GetArtistsByCategoryAsync(
+        ArtistCategoryFilter filter,
+        PagedCursor cursor,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(cursor);
+
+        static string IntText(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+        return PagedList.FetchNextAsync(
+            cursor,
+            async (paging, token) =>
+            {
+                var query = new List<KeyValuePair<string, string>>(paging.Count + 3)
+                {
+                    new("region", IntText(filter.Region)),
+                    new("gender", IntText(filter.Gender)),
+                    new("genre", IntText(filter.Genre)),
+                };
+                query.AddRange(paging);
+
+                var envelope = await _transport.SendAsync(
+                    new BodianRequest
+                    {
+                        Path = Endpoints.ArtistListByCategories,
+                        Query = query,
+                        Signed = false,
+                    },
+                    BodianJsonContext.Default.ArtistCategoryListPayload,
+                    token).ConfigureAwait(false);
+
+                var payload = envelope.Data;
+                var items = payload?.Rows?
+                    .Where(dto => dto.Id > 0)
+                    .Select(MapFollowedArtist)
+                    .ToArray() ?? [];
+
+                _logger.LogInformation(
+                    "歌手分类({Region}/{Gender}/{Genre})返回 {Count} 位歌手（offset={Offset}）",
+                    filter.Region,
+                    filter.Gender,
+                    filter.Genre,
+                    items.Length,
+                    cursor.Offset);
+
+                return new PagedResult<Artist>(items, cursor.Offset, cursor.PageSize, payload?.Total);
+            },
+            cancellationToken);
+    }
+
     private Task<PagedResult<TModel>> SearchPageAsync<TDto, TModel>(string keyword, string path, PagedCursor cursor,
         JsonTypeInfo<SearchPayload<TDto>> typeInfo, Func<TDto, TModel> map, CancellationToken cancellationToken)
     {

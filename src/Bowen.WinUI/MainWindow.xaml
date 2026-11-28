@@ -1051,7 +1051,7 @@
 
             <NavigationViewItem
                 x:Name="LibraryItem"
-                Content="乐库"
+                Content="乐库与歌手"
                 Tag="library">
                 <NavigationViewItem.Icon>
                     <SymbolIcon Symbol="List" />

@@ -6,29 +6,29 @@ using Microsoft.UI.Xaml.Controls;
 namespace Bowen.WinUI.Views;
 
 /// <summary>
-/// 乐库首页：15 个大类。侧栏的一个根页。
+/// 乐库与歌手页：含「乐库」与「歌手」两个页签，作为侧栏的一个根页。
 /// </summary>
-/// <remarks>
-/// 数据来自 <c>play/music/library/navigation</c>（一次请求带回全部结构），
-/// 所以这一页没有懒加载、没有分页。
-/// </remarks>
 public sealed partial class LibraryPage : Page, INavigationAware
 {
     private readonly Func<MusicCategoryGroup, LibraryCategoryPage> _categoryFactory;
+    private readonly Func<Artist, ArtistDetailPage> _artistFactory;
     private readonly INavigationService _navigation;
 
     public LibraryPage(
         LibraryViewModel viewModel,
         INavigationService navigation,
-        Func<MusicCategoryGroup, LibraryCategoryPage> categoryFactory)
+        Func<MusicCategoryGroup, LibraryCategoryPage> categoryFactory,
+        Func<Artist, ArtistDetailPage> artistFactory)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(navigation);
         ArgumentNullException.ThrowIfNull(categoryFactory);
+        ArgumentNullException.ThrowIfNull(artistFactory);
 
         ViewModel = viewModel;
         _navigation = navigation;
         _categoryFactory = categoryFactory;
+        _artistFactory = artistFactory;
 
         InitializeComponent();
     }
@@ -37,22 +37,23 @@ public sealed partial class LibraryPage : Page, INavigationAware
 
     public void OnNavigatedTo() => _ = ViewModel.EnsureLoadedAsync();
 
-    /// <summary>不需要收尾：一次加载完，没有常驻订阅要摘。</summary>
     public void OnNavigatedFrom()
     {
     }
 
-    /// <summary>
-    /// 点一个大类 → 进它的分类页。
-    /// </summary>
-    /// <remarks>
-    /// <b>压栈（<c>Navigate</c>）不是换根</b>：分类页压在「乐库」上面，侧栏该继续高亮「乐库」。
-    /// </remarks>
     private void OnGroupClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is MusicCategoryGroup group)
         {
             _navigation.Navigate(_categoryFactory(group));
+        }
+    }
+
+    private void OnArtistClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is Artist artist)
+        {
+            _navigation.Navigate(_artistFactory(artist));
         }
     }
 }

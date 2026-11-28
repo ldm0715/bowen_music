@@ -41,6 +41,15 @@ public interface IBodianApi
     /// </remarks>
     Task<Artist?> GetArtistInfoAsync(long artistId, CancellationToken cancellationToken = default);
 
+    /// <summary>歌手分类筛选项（地区 / 性别 / 曲风），匿名即可调用。</summary>
+    Task<IReadOnlyList<ArtistCategoryDimension>> GetArtistCategoriesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>按地区、性别、曲风分页拉取歌手列表（1 基，<c>pageNum</c>/<c>pageSize</c>）。</summary>
+    Task<PagedResult<Artist>> GetArtistsByCategoryAsync(
+        ArtistCategoryFilter filter,
+        PagedCursor cursor,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// 搜索曲目。
     /// </summary>
