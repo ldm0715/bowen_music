@@ -27,6 +27,7 @@ public sealed class StorageMaintenanceServiceTests : IDisposable
 
     private string PlayHistoryFile => Path.Combine(AccountDirectory, AppPaths.PlayHistoryFileName);
     private string SearchHistoryFile => Path.Combine(AccountDirectory, AppPaths.SearchHistoryFileName);
+    private string RecognizeHistoryFile => Path.Combine(AccountDirectory, AppPaths.RecognizeHistoryFileName);
     private string LogDirectory => Path.Combine(_root, "logs");
     private string UpdateDownloadDirectory => Path.Combine(_root, "updates");
 
@@ -42,8 +43,9 @@ public sealed class StorageMaintenanceServiceTests : IDisposable
         IPlayHistoryStore? playHistory = null,
         ISearchHistorySink? searchHistory = null,
         ICoverDiskCache? coverCache = null,
-        ICurrentAccount? account = null) =>
-        new(playHistory, searchHistory, coverCache, TimeProvider.System, rootDirectory: _root, account: account);
+        ICurrentAccount? account = null,
+        IRecognizeHistoryStore? recognizeHistory = null) =>
+        new(playHistory, searchHistory, coverCache, TimeProvider.System, rootDirectory: _root, account: account, recognizeHistory: recognizeHistory);
 
     private void WriteLog(string name, string content, DateTime lastWrite)
     {
@@ -60,7 +62,7 @@ public sealed class StorageMaintenanceServiceTests : IDisposable
     {
         var usages = await NewService().MeasureAsync(Ct);
 
-        Assert.Equal(5, usages.Count);
+        Assert.Equal(6, usages.Count);
         Assert.All(usages, usage => Assert.Equal(0, usage.Bytes));
     }
 
@@ -70,12 +72,14 @@ public sealed class StorageMaintenanceServiceTests : IDisposable
         Directory.CreateDirectory(AccountDirectory);
         await File.WriteAllTextAsync(PlayHistoryFile, new string('x', 500), Ct);
         await File.WriteAllTextAsync(SearchHistoryFile, new string('y', 300), Ct);
+        await File.WriteAllTextAsync(RecognizeHistoryFile, new string('z', 200), Ct);
         WriteLog("bowen-20260101.log", "old", DateTime.Now.AddDays(-3));
 
         var usages = await NewService().MeasureAsync(Ct);
 
         Assert.Equal(500, usages.Single(u => u.Item == StorageItemKind.PlayHistory).Bytes);
         Assert.Equal(300, usages.Single(u => u.Item == StorageItemKind.SearchHistory).Bytes);
+        Assert.Equal(200, usages.Single(u => u.Item == StorageItemKind.RecognizeHistory).Bytes);
         Assert.Equal(3, usages.Single(u => u.Item == StorageItemKind.Logs).Bytes);
         Assert.Equal(1, usages.Single(u => u.Item == StorageItemKind.Logs).FileCount);
     }
@@ -110,6 +114,20 @@ public sealed class StorageMaintenanceServiceTests : IDisposable
         // 只落盘是不够的：内存里那份也要清，否则当前会话里建议列表还是满的。
         Assert.Equal(1, sink.ClearCount);
         Assert.True(outcome.Succeeded);
+    }
+
+    [Fact]
+    public async Task ClearRecognizeHistory_GoesThroughTheStore()
+    {
+        Directory.CreateDirectory(AccountDirectory);
+        await File.WriteAllTextAsync(RecognizeHistoryFile, new string('z', 240), Ct);
+        var store = new StubRecognizeHistoryStore();
+
+        var outcome = await NewService(recognizeHistory: store).ClearAsync(StorageItemKind.RecognizeHistory, Ct);
+
+        Assert.True(store.Cleared);
+        Assert.True(outcome.Succeeded);
+        Assert.Equal(240, outcome.BytesFreed);
     }
 
     [Fact]
@@ -205,25 +223,32 @@ public sealed class StorageMaintenanceServiceTests : IDisposable
     {
         Directory.CreateDirectory(AccountDirectory);
         await File.WriteAllTextAsync(PlayHistoryFile, "x", Ct);
+        await File.WriteAllTextAsync(RecognizeHistoryFile, "z", Ct);
         var store = new StubPlayHistoryStore();
         var sink = new StubSearchHistorySink();
+        var recognizeStore = new StubRecognizeHistoryStore();
 
-        var outcomes = await NewService(playHistory: store, searchHistory: sink).ClearAllAsync(Ct);
+        var outcomes = await NewService(
+            playHistory: store,
+            searchHistory: sink,
+            recognizeHistory: recognizeStore).ClearAllAsync(Ct);
 
-        Assert.Equal(5, outcomes.Count);
+        Assert.Equal(6, outcomes.Count);
         Assert.True(store.Cleared);
         Assert.Equal(1, sink.ClearCount);
+        Assert.True(recognizeStore.Cleared);
     }
 
     [Fact]
     public async Task ClearAll_SucceedsWithNoStoresWired()
     {
-        // 播放记录与搜索历史都不可用时，其余几项仍要能清，整体不抛。
+        // 播放记录、搜索历史与识曲历史都不可用时，其余几项仍要能清，整体不抛。
         var outcomes = await NewService().ClearAllAsync(Ct);
 
-        Assert.Equal(5, outcomes.Count);
+        Assert.Equal(6, outcomes.Count);
         Assert.False(outcomes.Single(o => o.Item == StorageItemKind.PlayHistory).Succeeded);
         Assert.False(outcomes.Single(o => o.Item == StorageItemKind.SearchHistory).Succeeded);
+        Assert.False(outcomes.Single(o => o.Item == StorageItemKind.RecognizeHistory).Succeeded);
     }
 
     [Fact]
@@ -274,5 +299,26 @@ public sealed class StorageMaintenanceServiceTests : IDisposable
         public int ClearCount { get; private set; }
 
         public void ClearSearchHistory() => ClearCount++;
+    }
+
+    private sealed class StubRecognizeHistoryStore : IRecognizeHistoryStore
+    {
+        public bool Cleared { get; private set; }
+
+        public Task<IReadOnlyList<RecognizeHistoryEntry>> GetRecentAsync(
+            int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<RecognizeHistoryEntry>>([]);
+
+        public Task RecordAsync(IReadOnlyList<Track> tracks, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task RemoveAsync(long musicId, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task ClearAsync(CancellationToken cancellationToken = default)
+        {
+            Cleared = true;
+            return Task.CompletedTask;
+        }
     }
 }

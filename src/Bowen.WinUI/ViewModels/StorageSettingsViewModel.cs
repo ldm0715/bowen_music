@@ -50,6 +50,10 @@ public sealed partial class StorageSettingsViewModel : ObservableObject
                 "搜索历史",
                 "搜索框的建议列表（只算当前账号）"),
             new StorageRowViewModel(
+                StorageItemKind.RecognizeHistory,
+                "识曲历史",
+                "听歌识曲的识别记录（只算当前账号）"),
+            new StorageRowViewModel(
                 StorageItemKind.Logs,
                 "日志",
                 "排查问题用；当天那一份正在写入，不会被删",

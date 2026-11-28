@@ -23,6 +23,7 @@ public sealed class StorageMaintenanceService : IStorageMaintenanceService
 {
     private readonly IPlayHistoryStore? _playHistory;
     private readonly ISearchHistorySink? _searchHistory;
+    private readonly IRecognizeHistoryStore? _recognizeHistory;
     private readonly ICoverDiskCache? _coverCache;
     private readonly ICurrentAccount? _account;
     private readonly TimeProvider _time;
@@ -45,10 +46,12 @@ public sealed class StorageMaintenanceService : IStorageMaintenanceService
         TimeProvider? timeProvider = null,
         ILogger<StorageMaintenanceService>? logger = null,
         string? rootDirectory = null,
-        ICurrentAccount? account = null)
+        ICurrentAccount? account = null,
+        IRecognizeHistoryStore? recognizeHistory = null)
     {
         _playHistory = playHistory;
         _searchHistory = searchHistory;
+        _recognizeHistory = recognizeHistory;
         _coverCache = coverCache;
         _account = account;
         _time = timeProvider ?? TimeProvider.System;
@@ -71,12 +74,15 @@ public sealed class StorageMaintenanceService : IStorageMaintenanceService
     /// <summary>当前账号的搜索历史文件。</summary>
     private string SearchHistoryFile => ScopedFile(AppPaths.SearchHistoryFileName);
 
+    /// <summary>当前账号的识曲历史文件。</summary>
+    private string RecognizeHistoryFile => ScopedFile(AppPaths.RecognizeHistoryFileName);
+
     private string ScopedFile(string fileName) =>
         AppPaths.AccountFilePath(_account?.Scope ?? AppPaths.AnonymousScope, fileName, RootDirectory);
 
     public async Task<IReadOnlyList<StorageUsage>> MeasureAsync(CancellationToken cancellationToken = default)
     {
-        var usages = new List<StorageUsage>(5);
+        var usages = new List<StorageUsage>(6);
 
         // 这几项都是同步文件 IO，必须放到线程池：封面缓存可能有几千个文件，
         // 直接在 UI 线程上扫目录会卡住设置页。
@@ -89,6 +95,7 @@ public sealed class StorageMaintenanceService : IStorageMaintenanceService
 
         usages.Add(MeasureFile(StorageItemKind.PlayHistory, PlayHistoryFile));
         usages.Add(MeasureFile(StorageItemKind.SearchHistory, SearchHistoryFile));
+        usages.Add(MeasureFile(StorageItemKind.RecognizeHistory, RecognizeHistoryFile));
 
         var (logBytes, logCount) = await Task.Run(
             () => MeasureDirectory(_logDirectory, "*.log"), cancellationToken).ConfigureAwait(true);
@@ -110,11 +117,15 @@ public sealed class StorageMaintenanceService : IStorageMaintenanceService
                 return await ClearCoverCacheAsync(cancellationToken).ConfigureAwait(true);
 
             case StorageItemKind.PlayHistory:
-                return await ClearFileAsync(StorageItemKind.PlayHistory, PlayHistoryFile)
+                return await ClearFileAsync(StorageItemKind.PlayHistory, PlayHistoryFile, cancellationToken)
                     .ConfigureAwait(true);
 
             case StorageItemKind.SearchHistory:
                 return await ClearSearchHistoryAsync().ConfigureAwait(true);
+
+            case StorageItemKind.RecognizeHistory:
+                return await ClearFileAsync(StorageItemKind.RecognizeHistory, RecognizeHistoryFile, cancellationToken)
+                    .ConfigureAwait(true);
 
             case StorageItemKind.Logs:
                 return await Task.Run(ClearLogs, cancellationToken).ConfigureAwait(true);
@@ -130,7 +141,7 @@ public sealed class StorageMaintenanceService : IStorageMaintenanceService
     public async Task<IReadOnlyList<StorageClearOutcome>> ClearAllAsync(
         CancellationToken cancellationToken = default)
     {
-        var outcomes = new List<StorageClearOutcome>(5);
+        var outcomes = new List<StorageClearOutcome>(6);
 
         foreach (var item in Enum.GetValues<StorageItemKind>())
         {
@@ -258,18 +269,28 @@ public sealed class StorageMaintenanceService : IStorageMaintenanceService
     /// <b>腾出的字节数按清理**之前**的大小算。</b> 播放记录清完文件还在（只是内容变成空数组），
     /// 事后去量会得到 0，而用户刚刚明明看到那一栏有几百 KB。
     /// </remarks>
-    private async Task<StorageClearOutcome> ClearFileAsync(StorageItemKind item, string path)
+    private async Task<StorageClearOutcome> ClearFileAsync(
+        StorageItemKind item, string path, CancellationToken cancellationToken)
     {
         if (item == StorageItemKind.PlayHistory && _playHistory is null)
         {
             return new StorageClearOutcome(item, 0, 0, "播放记录不可用");
         }
 
+        if (item == StorageItemKind.RecognizeHistory && _recognizeHistory is null)
+        {
+            return new StorageClearOutcome(item, 0, 0, "识曲历史不可用");
+        }
+
         long bytes = File.Exists(path) ? new FileInfo(path).Length : 0;
 
         if (item == StorageItemKind.PlayHistory)
         {
-            await _playHistory!.ClearAsync().ConfigureAwait(true);
+            await _playHistory!.ClearAsync(cancellationToken).ConfigureAwait(true);
+        }
+        else if (item == StorageItemKind.RecognizeHistory)
+        {
+            await _recognizeHistory!.ClearAsync(cancellationToken).ConfigureAwait(true);
         }
 
         return new StorageClearOutcome(item, 1, bytes);

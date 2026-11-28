@@ -306,7 +306,8 @@ public partial class App : Application
             sp.GetRequiredService<ICoverDiskCache>(),
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<StorageMaintenanceService>>(),
-            account: sp.GetRequiredService<ICurrentAccount>()));
+            account: sp.GetRequiredService<ICurrentAccount>(),
+            recognizeHistory: sp.GetRequiredService<IRecognizeHistoryStore>()));
 
         builder.Services.AddSingleton<SearchViewModel>();
         builder.Services.AddTransient<Func<Artist, ArtistDetailPage>>(sp => artist =>

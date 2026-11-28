@@ -18,6 +18,9 @@ public enum StorageItemKind
     /// <summary>搜索关键词历史。</summary>
     SearchHistory,
 
+    /// <summary>听歌识曲的本地识别历史。</summary>
+    RecognizeHistory,
+
     /// <summary>日志文件。<b>当天那一份删不掉</b>（Serilog 正持有它）。</summary>
     Logs,
 
