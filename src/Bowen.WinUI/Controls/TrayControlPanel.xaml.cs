@@ -1,11 +1,15 @@
 using System.ComponentModel;
 using Bowen.Core.Models;
 using Bowen.WinUI.ViewModels;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+
+using ICompositionSupportsSystemBackdrop = Microsoft.UI.Composition.ICompositionSupportsSystemBackdrop;
 
 namespace Bowen.WinUI.Controls;
 
@@ -44,10 +48,6 @@ public sealed partial class TrayControlPanel : UserControl
             // 这里补一次队列状态与当前行的定位。
             if (IsQueueTab) ShowQueue();
         };
-
-        // 面板里的主题切换由 x:Bind 改内容；托盘库那个 presenter 的亚克力背景
-        // 不在我们的树里，只能按类名找到它再设一次主题。
-        ActualThemeChanged += (_, _) => ApplyHostTheme();
 
         // 面板收起后不再让队列为这块不可见区域重建。
         Unloaded += (_, _) => SetQueueTabActive(false);
@@ -115,6 +115,7 @@ public sealed partial class TrayControlPanel : UserControl
     }
 
     private ThemeViewModel? _observedTheme;
+    private ThemedAcrylicBackdrop? _hostBackdrop;
 
     private void ObserveTheme(ThemeViewModel? theme)
     {
@@ -135,18 +136,25 @@ public sealed partial class TrayControlPanel : UserControl
     {
         if (e.PropertyName == nameof(ThemeViewModel.ActualTheme))
         {
-            // 等 x:Bind 先把内容换完，再处理外面那个 presenter。
-            DispatcherQueue.TryEnqueue(ApplyHostTheme);
+            ApplyHostTheme();
         }
     }
 
     /// <summary>
-    /// 把托盘库自建的 <see cref="MenuFlyoutPresenter"/> 的主题对齐到外壳实际主题。
+    /// 把托盘库自建的 <see cref="Popup"/>、<see cref="MenuFlyoutPresenter"/> 及其系统背板对齐到外壳实际主题。
     /// </summary>
     /// <remarks>
-    /// <b>为什么必须往上找 presenter</b>：SecondWindow 的亚克力底是库自己创建的
-    /// <c>MenuFlyout</c> presenter 画的，不在本控件的树里；只给内容设 RequestedTheme
-    /// 会让文字/控件变浅色，而背景仍是库按旧主题画的，于是看起来像蒙了一层膜。
+    /// <para>
+    /// WinUI 的 <see cref="MenuFlyout"/> 打开时把默认背板挂在外层 <see cref="Popup.SystemBackdrop"/> 上；
+    /// 仅在已打开后替换 <see cref="MenuFlyoutPresenter.SystemBackdrop"/> 不会同步到当前 <see cref="Popup"/>，
+    /// 要等下次重新打开才生效。且内置 <see cref="DesktopAcrylicBackdrop"/> 通过
+    /// <c>GetDefaultSystemBackdropConfiguration</c> 读取 SecondWindow 根部主题，切主题时容易读到旧值。
+    /// </para>
+    /// <para>
+    /// 这里使用显式驱动 <see cref="DesktopAcrylicController"/> 的自定义背板，直接挂到外层
+    /// <see cref="Popup"/>（并同步到 presenter 供重开复用），按 <see cref="ThemeViewModel.ActualTheme"/>
+    /// 显式提交 <see cref="SystemBackdropConfiguration.Theme"/>。
+    /// </para>
     /// </remarks>
     private void ApplyHostTheme()
     {
@@ -155,16 +163,218 @@ public sealed partial class TrayControlPanel : UserControl
             return;
         }
 
+        var targetTheme = theme.ActualTheme;
+        if (targetTheme == ElementTheme.Default)
+        {
+            return;
+        }
+
+        if (XamlRoot?.Content is FrameworkElement root && root.RequestedTheme != targetTheme)
+        {
+            root.RequestedTheme = targetTheme;
+        }
+
+        if (RequestedTheme != targetTheme)
+        {
+            RequestedTheme = targetTheme;
+        }
+
+        var presenter = FindHostPresenter();
+        if (presenter is null)
+        {
+            return;
+        }
+
+        if (presenter.RequestedTheme != targetTheme)
+        {
+            presenter.RequestedTheme = targetTheme;
+        }
+
+        var popup = FindHostPopup(presenter);
+        if (popup is not null && popup.RequestedTheme != targetTheme)
+        {
+            popup.RequestedTheme = targetTheme;
+        }
+
+        if (!DesktopAcrylicController.IsSupported())
+        {
+            return;
+        }
+
+        if (_hostBackdrop is null)
+        {
+            _hostBackdrop = new ThemedAcrylicBackdrop(targetTheme);
+        }
+        else
+        {
+            _hostBackdrop.SetTheme(targetTheme);
+        }
+
+        if (!ReferenceEquals(presenter.SystemBackdrop, _hostBackdrop))
+        {
+            presenter.SystemBackdrop = _hostBackdrop;
+        }
+
+        if (popup is not null && !ReferenceEquals(popup.SystemBackdrop, _hostBackdrop))
+        {
+            popup.SystemBackdrop = _hostBackdrop;
+        }
+    }
+
+    private MenuFlyoutPresenter? FindHostPresenter()
+    {
         for (var node = VisualTreeHelper.GetParent(this);
              node is not null;
              node = VisualTreeHelper.GetParent(node))
         {
             if (node is MenuFlyoutPresenter presenter)
             {
-                presenter.RequestedTheme = theme.ActualTheme;
-                return;
+                return presenter;
             }
         }
+
+        return null;
+    }
+
+    private Popup? FindHostPopup(MenuFlyoutPresenter presenter)
+    {
+        if (XamlRoot is not { } root)
+        {
+            return null;
+        }
+
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(root))
+        {
+            if (popup.Child is not null && IsSameOrDescendant(presenter, popup.Child))
+            {
+                return popup;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsSameOrDescendant(DependencyObject target, DependencyObject ancestor)
+    {
+        for (var node = (DependencyObject?)target;
+             node is not null;
+             node = VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, ancestor))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 由应用显式控制明暗主题的桌面亚克力背板，避免 SecondWindow 切主题时读到过期默认配置。
+    /// </summary>
+    private sealed class ThemedAcrylicBackdrop : SystemBackdrop
+    {
+        private sealed record TargetEntry(
+            ICompositionSupportsSystemBackdrop Target,
+            DesktopAcrylicController Controller,
+            SystemBackdropConfiguration Configuration);
+
+        private readonly List<TargetEntry> _targets = [];
+        private ElementTheme _theme;
+
+        public ThemedAcrylicBackdrop(ElementTheme initialTheme) => _theme = initialTheme;
+
+        public void SetTheme(ElementTheme theme)
+        {
+            _theme = theme;
+            foreach (var entry in _targets)
+            {
+                ApplyConfiguration(entry);
+            }
+        }
+
+        protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
+        {
+            base.OnTargetConnected(connectedTarget, xamlRoot);
+
+            RemoveTarget(connectedTarget);
+
+            var controller = new DesktopAcrylicController();
+            controller.AddSystemBackdropTarget(connectedTarget);
+
+            var defaults = GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot);
+            var configuration = new SystemBackdropConfiguration
+            {
+                IsInputActive = true,
+                IsHighContrast = defaults.IsHighContrast,
+                HighContrastBackgroundColor = defaults.HighContrastBackgroundColor,
+                Theme = ToBackdropTheme(_theme),
+            };
+            controller.SetSystemBackdropConfiguration(configuration);
+            _targets.Add(new TargetEntry(connectedTarget, controller, configuration));
+        }
+
+        protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop connectedTarget)
+        {
+            base.OnTargetDisconnected(connectedTarget);
+            RemoveTarget(connectedTarget);
+        }
+
+        protected override void OnDefaultSystemBackdropConfigurationChanged(
+            ICompositionSupportsSystemBackdrop target,
+            XamlRoot xamlRoot)
+        {
+            var entry = FindTarget(target);
+            if (entry is null)
+            {
+                return;
+            }
+
+            // 同步系统高对比度等状态，但主题始终以应用显式指定的值为准。
+            var defaults = GetDefaultSystemBackdropConfiguration(target, xamlRoot);
+            entry.Configuration.IsHighContrast = defaults.IsHighContrast;
+            entry.Configuration.HighContrastBackgroundColor = defaults.HighContrastBackgroundColor;
+            ApplyConfiguration(entry);
+        }
+
+        private TargetEntry? FindTarget(ICompositionSupportsSystemBackdrop target)
+        {
+            for (var i = 0; i < _targets.Count; i++)
+            {
+                if (Equals(_targets[i].Target, target))
+                {
+                    return _targets[i];
+                }
+            }
+
+            return null;
+        }
+
+        private void RemoveTarget(ICompositionSupportsSystemBackdrop target)
+        {
+            for (var i = _targets.Count - 1; i >= 0; i--)
+            {
+                if (Equals(_targets[i].Target, target))
+                {
+                    _targets[i].Controller.Dispose();
+                    _targets.RemoveAt(i);
+                }
+            }
+        }
+
+        private void ApplyConfiguration(TargetEntry entry)
+        {
+            entry.Configuration.IsInputActive = true;
+            entry.Configuration.Theme = ToBackdropTheme(_theme);
+            entry.Controller.SetSystemBackdropConfiguration(entry.Configuration);
+        }
+
+        private static SystemBackdropTheme ToBackdropTheme(ElementTheme theme) => theme switch
+        {
+            ElementTheme.Dark => SystemBackdropTheme.Dark,
+            ElementTheme.Light => SystemBackdropTheme.Light,
+            _ => SystemBackdropTheme.Default,
+        };
     }
 
     public PlayerViewModel? Player
