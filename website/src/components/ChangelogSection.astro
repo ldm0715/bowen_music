@@ -650,9 +650,9 @@ function getCategoryKind(category: string): string {
 
   .timeline :global(.tl-bullets li) {
     display: grid;
-    grid-template-columns: 6px 34px minmax(0, 1fr);
+    grid-template-columns: 6px 52px minmax(0, 1fr);
     gap: 10px;
-    align-items: baseline;
+    align-items: start;
     font-size: 13.5px;
     line-height: 1.65;
     color: var(--text-secondary);
@@ -661,8 +661,8 @@ function getCategoryKind(category: string): string {
   .timeline :global(.tl-dot) {
     width: 5px;
     height: 5px;
+    margin-top: 9px;
     border-radius: 50%;
-    align-self: center;
     background-color: var(--text-tertiary);
   }
 
@@ -680,7 +680,9 @@ function getCategoryKind(category: string): string {
 
   .timeline :global(.tl-kind) {
     font-size: 12px;
+    line-height: 22px;
     font-weight: 500;
+    white-space: nowrap;
     color: var(--text-tertiary);
   }
 
