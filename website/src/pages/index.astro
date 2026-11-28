@@ -1,19 +1,30 @@
 ---
-// 占位首页。网站内容已清空，等重新设计；这里只保留 Astro 工程本身。
+import BentoHighlights from '../components/BentoHighlights.astro';
+import ChangelogSection from '../components/ChangelogSection.astro';
+import DownloadSection from '../components/DownloadSection.astro';
+import FeatureSection from '../components/FeatureSection.astro';
+import Footer from '../components/Footer.astro';
+import Hero from '../components/Hero.astro';
+import Navbar from '../components/Navbar.astro';
+import { readRecentChangelog } from '../data/changelog';
+import { getReleaseInfo } from '../data/release';
+import Layout from '../layouts/Layout.astro';
+
+const release = getReleaseInfo();
+const recentChangelog = readRecentChangelog(3);
 ---
 
-<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>波纹音乐</title>
-    <link rel="icon" href="favicon.ico" sizes="any" />
-  </head>
-  <body>
-    <main>
-      <h1>波纹音乐</h1>
-      <p>网站正在重做。</p>
-    </main>
-  </body>
-</html>
+<Layout
+  title="波纹音乐 — 为 Windows 重塑的波点音乐客户端"
+  description="基于 WinUI 3 与精简 libmpv 的非官方波点音乐桌面客户端，补齐评论、收藏歌单与 SMTC 系统媒体控制，提供沉浸歌词、音效与音波回忆。"
+>
+  <Navbar release={release} />
+  <main>
+    <Hero release={release} />
+    <FeatureSection />
+    <BentoHighlights />
+    <ChangelogSection entries={recentChangelog} release={release} />
+    <DownloadSection release={release} />
+  </main>
+  <Footer release={release} />
+</Layout>

@@ -68,3 +68,9 @@ libmpv/*.7z
 /README_EXAMPLE.md
 /README_EXAMPLE.assets/
 /CHANGELOG_EXAMPLE.md
+
+# 官网静态站点依赖与构建产物
+/website/node_modules/
+/website/dist/
+/website/.astro/
+

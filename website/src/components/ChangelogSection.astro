@@ -1,0 +1,820 @@
+---
+import type { ChangelogEntry } from '../data/changelog';
+import { getFluentIcon } from '../data/icons';
+import type { ReleaseInfo } from '../data/release';
+
+interface Props {
+  entries: ChangelogEntry[];
+  release: ReleaseInfo;
+}
+
+const { entries, release } = Astro.props;
+const externalIcon = getFluentIcon('open', 20);
+const initialVersions = entries.map((e) => e.version).join(',');
+const PREVIEW_LIMIT = 4;
+
+function getCategoryKind(category: string): string {
+  if (category.includes('新增')) return 'added';
+  if (category.includes('修复')) return 'fixed';
+  if (category.includes('变更') || category.includes('优化')) return 'changed';
+  if (category.includes('移除')) return 'removed';
+  return 'note';
+}
+---
+
+<div class="container"><div class="section-divider"></div></div>
+
+<section id="changelog" class="changelog-section">
+  <div class="container">
+    <div class="changelog-head">
+      <div>
+        <p class="section-kicker">最近更新</p>
+        <h2 class="section-heading heading-gradient">版本演进</h2>
+        <p class="section-lead">
+          自动同步 GitHub Releases 最近 3 次正式版本，更多历史记录见仓库的 <code>changes.md</code>。
+        </p>
+      </div>
+
+      <a
+        class="btn btn-secondary changelog-all-btn"
+        href={release.changelogUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <span>完整更新记录</span>
+        <span class="icon icon-xs" set:html={externalIcon} />
+      </a>
+    </div>
+
+    <ol
+      class="timeline"
+      data-changelog-root
+      data-initial-versions={initialVersions}
+      data-repo="ldm0715/bowen_music"
+    >
+      {
+        entries.map((entry, idx) => {
+          const visibleItems = entry.items.slice(0, PREVIEW_LIMIT);
+          const hiddenItems = entry.items.slice(PREVIEW_LIMIT);
+          return (
+            <li class:list={['tl-item', { 'is-latest': idx === 0 }]}>
+              <div class="tl-aside">
+                <div class="tl-version-line">
+                  <span class="tl-version">{entry.tag}</span>
+                  {idx === 0 && <span class="tl-latest-pill">最新</span>}
+                </div>
+                <time class="tl-date" datetime={entry.date}>
+                  {entry.date}
+                </time>
+              </div>
+
+              <div class="tl-rail" aria-hidden="true">
+                <span class="tl-node"></span>
+                <span class="tl-line"></span>
+              </div>
+
+              <div class="tl-content">
+                <div class="tl-top">
+                  {entry.summary && <p class="tl-summary">{entry.summary}</p>}
+                  <a class="tl-release-link" href={entry.releaseUrl} target="_blank" rel="noreferrer">
+                    <span>Release</span>
+                    <span class="icon icon-xs" set:html={externalIcon} />
+                  </a>
+                </div>
+
+                {visibleItems.length > 0 && (
+                  <ul class="tl-bullets">
+                    {visibleItems.map((item) => (
+                      <li>
+                        <span class:list={['tl-dot', `is-${getCategoryKind(item.category)}`]} aria-hidden="true" />
+                        <span class:list={['tl-kind', `is-${getCategoryKind(item.category)}`]}>
+                          {item.category}
+                        </span>
+                        <span class="tl-text">
+                          {item.title && <strong>{item.title}</strong>}
+                          {item.title && <span class="tl-sep" aria-hidden="true"> · </span>}
+                          {item.text}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {hiddenItems.length > 0 && (
+                  <details class="tl-more">
+                    <summary>展开其余 {hiddenItems.length} 项更新</summary>
+                    <ul class="tl-bullets tl-bullets-extra">
+                      {hiddenItems.map((item) => (
+                        <li>
+                          <span class:list={['tl-dot', `is-${getCategoryKind(item.category)}`]} aria-hidden="true" />
+                          <span class:list={['tl-kind', `is-${getCategoryKind(item.category)}`]}>
+                            {item.category}
+                          </span>
+                          <span class="tl-text">
+                            {item.title && <strong>{item.title}</strong>}
+                            {item.title && <span class="tl-sep" aria-hidden="true"> · </span>}
+                            {item.text}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            </li>
+          );
+        })
+      }
+    </ol>
+
+    <div class="timeline-foot">
+      <span class="timeline-source">自动同步自 GitHub Releases</span>
+      <a class="timeline-more-link" href={release.changelogUrl} target="_blank" rel="noreferrer">
+        <span>在 GitHub 查看全部历史版本（changes.md）</span>
+        <span class="icon icon-xs" set:html={externalIcon} />
+      </a>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector('[data-changelog-root]');
+    if (!root) return;
+
+    const repo = root.getAttribute('data-repo') || 'ldm0715/bowen_music';
+    const initialVersions = root.getAttribute('data-initial-versions') || '';
+    const CACHE_KEY = 'bowen-github-releases-v1';
+    const CACHE_TTL = 5 * 60 * 1000;
+    const PREVIEW_LIMIT = 4;
+
+    const stripInline = (raw) =>
+      String(raw || '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const getCategoryKind = (category) => {
+      if (category.includes('新增')) return 'added';
+      if (category.includes('修复')) return 'fixed';
+      if (category.includes('变更') || category.includes('优化')) return 'changed';
+      if (category.includes('移除')) return 'removed';
+      return 'note';
+    };
+
+    const parseBody = (body) => {
+      const cleaned = String(body || '')
+        .replace(/^\s*##\s+[^\n]*\n+/, '')
+        .replace(/^###\s+校验[\s\S]*$/m, '')
+        .replace(/<!--CHECKSUMS-->/g, '')
+        .trim();
+
+      const sections = cleaned.split(/^###\s+/m);
+      const summary = stripInline(
+        (sections[0] || '')
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0 && !line.startsWith('>'))
+          .join(' '),
+      );
+
+      const items = [];
+      for (let i = 1; i < sections.length; i += 1) {
+        const lines = sections[i].split(/\r?\n/);
+        const category = (lines[0] || '').trim();
+        if (!category || category === '校验' || category === '致谢') continue;
+
+        for (let j = 1; j < lines.length; j += 1) {
+          const trimmed = lines[j].trim();
+          if (!trimmed.startsWith('- ')) continue;
+          const content = trimmed.slice(2).trim();
+          const bold = content.match(/^\*\*([^*]+)\*\*\s*(?:——|—|--|-|：|:)\s*(.+)$/);
+          if (bold) {
+            items.push({
+              category,
+              title: stripInline(bold[1]),
+              text: stripInline(bold[2]),
+            });
+          } else {
+            items.push({
+              category,
+              text: stripInline(content),
+            });
+          }
+        }
+      }
+
+      return { summary, items };
+    };
+
+    const formatMib = (bytes) => {
+      if (!Number.isFinite(bytes) || bytes <= 0) return null;
+      return `约 ${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+    };
+
+    const syncDownloadLinks = (latest) => {
+      if (!latest || !latest.tag_name) return;
+      const tag = String(latest.tag_name);
+      const version = tag.replace(/^v/i, '');
+      const assets = Array.isArray(latest.assets) ? latest.assets : [];
+
+      const findAsset = (matcher) => assets.find((a) => matcher.test(String(a.name || '')));
+      const setup = findAsset(/_x64_setup\.exe$/i);
+      const noRuntime = findAsset(/_x64_noruntime_portable\.zip$/i);
+      const portable = findAsset(/_x64_portable\.zip$/i);
+
+      document.querySelectorAll('[data-release-tag]').forEach((el) => {
+        el.textContent = tag;
+      });
+      if (latest.html_url) {
+        document.querySelectorAll('[data-release-page]').forEach((el) => {
+          el.setAttribute('href', latest.html_url);
+        });
+      }
+      if (setup && setup.browser_download_url) {
+        document.querySelectorAll('[data-release-setup]').forEach((el) => {
+          el.setAttribute('href', setup.browser_download_url);
+        });
+        document.querySelectorAll('[data-release-setup-name]').forEach((el) => {
+          el.textContent = setup.name || `BowenMusic_${version}_x64_setup.exe`;
+        });
+        const sizeLabel = formatMib(setup.size);
+        if (sizeLabel) {
+          document.querySelectorAll('[data-release-setup-size]').forEach((el) => {
+            el.textContent = sizeLabel;
+          });
+        }
+      }
+      if (noRuntime && noRuntime.browser_download_url) {
+        document.querySelectorAll('[data-release-noruntime]').forEach((el) => {
+          el.setAttribute('href', noRuntime.browser_download_url);
+        });
+        document.querySelectorAll('[data-release-noruntime-name]').forEach((el) => {
+          el.textContent = noRuntime.name || `BowenMusic_${version}_x64_noruntime_portable.zip`;
+        });
+        const sizeLabel = formatMib(noRuntime.size);
+        if (sizeLabel) {
+          document.querySelectorAll('[data-release-noruntime-size]').forEach((el) => {
+            el.textContent = sizeLabel;
+          });
+        }
+      }
+      if (portable && portable.browser_download_url) {
+        document.querySelectorAll('[data-release-portable]').forEach((el) => {
+          el.setAttribute('href', portable.browser_download_url);
+        });
+        document.querySelectorAll('[data-release-portable-name]').forEach((el) => {
+          el.textContent = portable.name || `BowenMusic_${version}_x64_portable.zip`;
+        });
+        const sizeLabel = formatMib(portable.size);
+        if (sizeLabel) {
+          document.querySelectorAll('[data-release-portable-size]').forEach((el) => {
+            el.textContent = sizeLabel;
+          });
+        }
+      }
+    };
+
+    const buildBulletList = (items, extraClass) => {
+      const ul = document.createElement('ul');
+      ul.className = extraClass ? `tl-bullets ${extraClass}` : 'tl-bullets';
+
+      items.forEach((item) => {
+        const kind = getCategoryKind(item.category);
+        const li = document.createElement('li');
+
+        const dot = document.createElement('span');
+        dot.className = `tl-dot is-${kind}`;
+        dot.setAttribute('aria-hidden', 'true');
+        li.appendChild(dot);
+
+        const kindSpan = document.createElement('span');
+        kindSpan.className = `tl-kind is-${kind}`;
+        kindSpan.textContent = item.category;
+        li.appendChild(kindSpan);
+
+        const textWrap = document.createElement('span');
+        textWrap.className = 'tl-text';
+        if (item.title) {
+          const strong = document.createElement('strong');
+          strong.textContent = item.title;
+          textWrap.appendChild(strong);
+
+          const sep = document.createElement('span');
+          sep.className = 'tl-sep';
+          sep.setAttribute('aria-hidden', 'true');
+          sep.textContent = ' · ';
+          textWrap.appendChild(sep);
+        }
+        textWrap.appendChild(document.createTextNode(item.text));
+        li.appendChild(textWrap);
+        ul.appendChild(li);
+      });
+
+      return ul;
+    };
+
+    const renderEntries = (entries) => {
+      const fragment = document.createDocumentFragment();
+
+      entries.forEach((entry, idx) => {
+        const li = document.createElement('li');
+        li.className = idx === 0 ? 'tl-item is-latest' : 'tl-item';
+
+        const aside = document.createElement('div');
+        aside.className = 'tl-aside';
+
+        const verLine = document.createElement('div');
+        verLine.className = 'tl-version-line';
+        const ver = document.createElement('span');
+        ver.className = 'tl-version';
+        ver.textContent = entry.tag;
+        verLine.appendChild(ver);
+
+        if (idx === 0) {
+          const pill = document.createElement('span');
+          pill.className = 'tl-latest-pill';
+          pill.textContent = '最新';
+          verLine.appendChild(pill);
+        }
+        aside.appendChild(verLine);
+
+        const time = document.createElement('time');
+        time.className = 'tl-date';
+        time.setAttribute('datetime', entry.date);
+        time.textContent = entry.date;
+        aside.appendChild(time);
+
+        const rail = document.createElement('div');
+        rail.className = 'tl-rail';
+        rail.setAttribute('aria-hidden', 'true');
+        const node = document.createElement('span');
+        node.className = 'tl-node';
+        const line = document.createElement('span');
+        line.className = 'tl-line';
+        rail.appendChild(node);
+        rail.appendChild(line);
+
+        const content = document.createElement('div');
+        content.className = 'tl-content';
+
+        const top = document.createElement('div');
+        top.className = 'tl-top';
+        if (entry.summary) {
+          const summary = document.createElement('p');
+          summary.className = 'tl-summary';
+          summary.textContent = entry.summary;
+          top.appendChild(summary);
+        }
+        const link = document.createElement('a');
+        link.className = 'tl-release-link';
+        link.href = entry.releaseUrl;
+        link.target = '_blank';
+        link.rel = 'noreferrer';
+        link.textContent = 'Release ↗';
+        top.appendChild(link);
+        content.appendChild(top);
+
+        const visible = entry.items.slice(0, PREVIEW_LIMIT);
+        const hidden = entry.items.slice(PREVIEW_LIMIT);
+        if (visible.length > 0) {
+          content.appendChild(buildBulletList(visible));
+        }
+        if (hidden.length > 0) {
+          const details = document.createElement('details');
+          details.className = 'tl-more';
+          const sum = document.createElement('summary');
+          sum.textContent = `展开其余 ${hidden.length} 项更新`;
+          details.appendChild(sum);
+          details.appendChild(buildBulletList(hidden, 'tl-bullets-extra'));
+          content.appendChild(details);
+        }
+
+        li.appendChild(aside);
+        li.appendChild(rail);
+        li.appendChild(content);
+        fragment.appendChild(li);
+      });
+
+      root.replaceChildren(fragment);
+    };
+
+    const applyReleases = (releases) => {
+      const stable = releases.filter((r) => !r.draft && !r.prerelease).slice(0, 3);
+      const picked = stable.length > 0 ? stable : releases.filter((r) => !r.draft).slice(0, 3);
+      if (picked.length === 0) return;
+
+      syncDownloadLinks(picked[0]);
+
+      const remoteVersions = picked
+        .map((r) => String(r.tag_name || '').replace(/^v/i, ''))
+        .join(',');
+
+      if (remoteVersions && remoteVersions !== initialVersions) {
+        const mapped = picked.map((r) => {
+          const tag = String(r.tag_name || '');
+          const version = tag.replace(/^v/i, '');
+          const date = String(r.published_at || r.created_at || '').slice(0, 10);
+          const parsed = parseBody(r.body || '');
+          return {
+            version,
+            tag,
+            date,
+            summary: parsed.summary,
+            items: parsed.items,
+            releaseUrl: r.html_url || `https://github.com/${repo}/releases/tag/${tag}`,
+          };
+        });
+        renderEntries(mapped);
+      }
+    };
+
+    try {
+      const cachedRaw = sessionStorage.getItem(CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && Date.now() - cached.ts < CACHE_TTL && Array.isArray(cached.data)) {
+          applyReleases(cached.data);
+          return;
+        }
+      }
+    } catch {
+      // 忽略禁用 sessionStorage 的环境
+    }
+
+    fetch(`https://api.github.com/repos/${repo}/releases?per_page=5`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!Array.isArray(data) || data.length === 0) return;
+        try {
+          sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+        } catch {
+          // 忽略存储配额限制
+        }
+        applyReleases(data);
+      })
+      .catch(() => {
+        // 网络不可达或触发 GitHub 匿名限流时，静默保留构建时兜底内容。
+      });
+  })();
+</script>
+
+<style>
+  .changelog-section {
+    padding: 88px 0;
+  }
+
+  .changelog-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 52px;
+  }
+
+  .changelog-head code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--text-primary);
+  }
+
+  .changelog-all-btn {
+    height: 38px;
+    padding: 0 16px;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  /* 垂直时间线 */
+  .timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .timeline :global(.tl-item) {
+    display: grid;
+    grid-template-columns: 156px 28px minmax(0, 1fr);
+    gap: 0 20px;
+  }
+
+  .timeline :global(.tl-aside) {
+    padding-top: 2px;
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .timeline :global(.tl-version-line) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .timeline :global(.tl-version) {
+    font-family: var(--font-mono);
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  .timeline :global(.tl-latest-pill) {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background-color: var(--accent-tint);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+  }
+
+  .timeline :global(.tl-date) {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  /* 轴线与发光节点 */
+  .timeline :global(.tl-rail) {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .timeline :global(.tl-node) {
+    width: 11px;
+    height: 11px;
+    margin-top: 7px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    background-color: var(--bg-page);
+    flex-shrink: 0;
+    z-index: 1;
+  }
+
+  .timeline :global(.tl-item.is-latest .tl-node) {
+    border-color: var(--accent);
+    background-color: var(--accent);
+    box-shadow:
+      0 0 0 4px rgba(92, 225, 230, 0.14),
+      0 0 16px rgba(92, 225, 230, 0.65);
+  }
+
+  .timeline :global(.tl-line) {
+    width: 1px;
+    flex: 1;
+    margin-top: 8px;
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .timeline :global(.tl-item.is-latest .tl-line) {
+    background: linear-gradient(180deg, rgba(92, 225, 230, 0.45) 0%, rgba(255, 255, 255, 0.1) 60%);
+  }
+
+  .timeline :global(.tl-item:last-child .tl-line) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, transparent 100%);
+  }
+
+  /* 右侧清爽内容区（无笨重外框，靠留白和 1px 细线区分） */
+  .timeline :global(.tl-content) {
+    padding: 0 0 44px;
+    margin-bottom: 4px;
+    min-width: 0;
+  }
+
+  .timeline :global(.tl-item:last-child .tl-content) {
+    padding-bottom: 12px;
+  }
+
+  .timeline :global(.tl-top) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .timeline :global(.tl-summary) {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.7;
+    color: #e4e8ee;
+    max-width: 720px;
+  }
+
+  .timeline :global(.tl-release-link) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.025);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+
+  .timeline :global(.tl-release-link:hover) {
+    border-color: var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+  }
+
+  .timeline :global(.tl-bullets) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .timeline :global(.tl-bullets-extra) {
+    margin-top: 9px;
+  }
+
+  .timeline :global(.tl-bullets li) {
+    display: grid;
+    grid-template-columns: 6px 34px minmax(0, 1fr);
+    gap: 10px;
+    align-items: baseline;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--text-secondary);
+  }
+
+  .timeline :global(.tl-dot) {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    align-self: center;
+    background-color: var(--text-tertiary);
+  }
+
+  .timeline :global(.tl-dot.is-added) {
+    background-color: var(--accent);
+  }
+
+  .timeline :global(.tl-dot.is-fixed) {
+    background-color: #6ee2a8;
+  }
+
+  .timeline :global(.tl-dot.is-changed) {
+    background-color: #f3c184;
+  }
+
+  .timeline :global(.tl-kind) {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+  }
+
+  .timeline :global(.tl-kind.is-added) {
+    color: var(--accent);
+  }
+
+  .timeline :global(.tl-kind.is-fixed) {
+    color: #6ee2a8;
+  }
+
+  .timeline :global(.tl-kind.is-changed) {
+    color: #f3c184;
+  }
+
+  .timeline :global(.tl-text strong) {
+    color: #e9edf3;
+    font-weight: 500;
+  }
+
+  .timeline :global(.tl-sep) {
+    color: var(--text-tertiary);
+  }
+
+  .timeline :global(.tl-more) {
+    margin-top: 12px;
+  }
+
+  .timeline :global(.tl-more summary) {
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    padding: 3px 0;
+    user-select: none;
+    transition: color 140ms ease;
+  }
+
+  .timeline :global(.tl-more summary::-webkit-details-marker) {
+    display: none;
+  }
+
+  .timeline :global(.tl-more summary::before) {
+    content: "+";
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .timeline :global(.tl-more[open] summary::before) {
+    content: "−";
+  }
+
+  .timeline :global(.tl-more summary:hover) {
+    color: var(--accent);
+  }
+
+  .timeline-foot {
+    margin-top: 12px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12.5px;
+  }
+
+  .timeline-source {
+    color: var(--text-tertiary);
+  }
+
+  .timeline-more-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .timeline-more-link:hover {
+    text-decoration: underline;
+  }
+
+  .icon-xs {
+    width: 13px;
+    height: 13px;
+  }
+
+  @media (max-width: 780px) {
+    .changelog-section {
+      padding: 64px 0;
+    }
+
+    .timeline :global(.tl-item) {
+      grid-template-columns: 20px minmax(0, 1fr);
+      gap: 0 14px;
+    }
+
+    .timeline :global(.tl-aside) {
+      grid-column: 2;
+      grid-row: 1;
+      text-align: left;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0 10px;
+    }
+
+    .timeline :global(.tl-rail) {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+
+    .timeline :global(.tl-content) {
+      grid-column: 2;
+      grid-row: 2;
+      padding-bottom: 36px;
+    }
+
+    .timeline :global(.tl-top) {
+      flex-direction: column;
+      gap: 10px;
+    }
+  }
+</style>

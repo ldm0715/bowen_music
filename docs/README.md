@@ -22,6 +22,7 @@
 | `tools/mpv/` | libmpv 音频精简构建的工具链锁定与构建脚本 |
 | `libmpv/` | 音频精简版原生库（8.07 MiB）。**已随仓库提供**，克隆后无需额外下载 |
 | `installer/` | NSIS 安装脚本。设计与构建方式见 [`release.md`](release.md) |
+| `website/` | 官网静态站点（纯静态 Astro，部署于 GitHub Pages）。设计方案见 [`website.md`](website.md) |
 | `fixtures/` | 已脱敏的真实响应样本，单测的输入 |
 | `apk/` | 逆向用的原始安装包，**不入版本控制**（283 MB 第三方二进制，需自行放置） |
 | `artifacts/` | 本机可再生的中间产物，**不入版本控制** |
@@ -39,6 +40,7 @@
 | [`dev-environment.md`](dev-environment.md) | 开发环境（本机实测状态，换机器时对照） |
 | [`settings-storage.md`](settings-storage.md) | **配置文件统一**：单份 `config.json` 的结构、存储层、容错与分阶段迁移 |
 | [`release.md`](release.md) | **打包与发布**：三个产物的差别、NSIS 安装器设计、本地复现、首次发版准备 |
+| [`website.md`](website.md) | **产品官网**：Fluent 2 视觉规范、5 屏结构、截图替换与 GitHub Pages 部署 |
 | [`update.md`](update.md) | **检查更新与安装**：启动自动检查、安装版应用内下载、发布说明展示、跳过此版本 |
 | [`proxy.md`](proxy.md) | **网络与代理**：业务请求固定直连、更新通道的代理设置、为什么音频不纳入 |
 | [`size-optimization.md`](size-optimization.md) | **编译产物体积优化主文档**：AI/ML 组件剔除、语言资源裁剪、PDB 开关、自包含发布的取舍 |

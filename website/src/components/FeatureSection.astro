@@ -1,0 +1,165 @@
+---
+import { FEATURES } from '../data/features';
+import { getFluentIcon } from '../data/icons';
+import FeaturePreview from './FeaturePreview.astro';
+
+const checkIcon = getFluentIcon('checkmark', 20);
+---
+
+<section id="features" class="features-section">
+  <div class="container">
+    <div class="section-intro">
+      <p class="section-kicker">核心体验</p>
+      <h2 class="section-heading heading-gradient">不堆砌多余功能，把桌面听歌该有的都做好</h2>
+      <p class="section-lead">
+        围绕日常高频场景从头打磨：沉浸歌词、桌面歌词与小窗、深度自定义、评论收藏、音效环境音与听歌回忆，全部按 WinUI 3 原生交互实现。
+      </p>
+    </div>
+
+    <div class="feature-list">
+      {
+        FEATURES.map((feature) => (
+          <article class:list={['feature-row', { reverse: feature.reverse }]} id={`feature-${feature.id}`}>
+            <div class="feature-copy">
+              <div class="feature-meta">
+                <span class="feature-index">{feature.index}</span>
+                <span class="feature-eyebrow">{feature.eyebrow}</span>
+              </div>
+              <h3>{feature.title}</h3>
+              <p class="feature-desc">{feature.description}</p>
+              <ul class="feature-points">
+                {feature.points.map((point) => (
+                  <li>
+                    <span class="icon point-icon" set:html={checkIcon} />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div class="feature-media">
+              <FeaturePreview
+                featureId={feature.id}
+                slots={feature.slots}
+                fallbackKind={feature.fallbackKind}
+                alt={feature.alt}
+              />
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .features-section {
+    padding: 88px 0;
+  }
+
+  .section-intro {
+    margin-bottom: 64px;
+  }
+
+  .feature-list {
+    display: flex;
+    flex-direction: column;
+    gap: 88px;
+  }
+
+  .feature-row {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: clamp(32px, 5vw, 68px);
+  }
+
+  .feature-row.reverse .feature-copy {
+    order: 2;
+  }
+
+  .feature-row.reverse .feature-media {
+    order: 1;
+  }
+
+  .feature-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .feature-index {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+  }
+
+  .feature-eyebrow {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .feature-copy h3 {
+    margin: 0 0 16px;
+    font-size: clamp(23px, 2.6vw, 31px);
+    line-height: 1.28;
+    letter-spacing: -0.024em;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .feature-desc {
+    margin: 0 0 22px;
+    font-size: 15px;
+    line-height: 1.75;
+    color: var(--text-secondary);
+  }
+
+  .feature-points {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .feature-points li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: #d7dce3;
+  }
+
+  .point-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--accent);
+  }
+
+  @media (max-width: 900px) {
+    .features-section {
+      padding: 64px 0;
+    }
+
+    .feature-list {
+      gap: 60px;
+    }
+
+    .feature-row {
+      grid-template-columns: 1fr;
+    }
+
+    .feature-row.reverse .feature-copy,
+    .feature-row.reverse .feature-media {
+      order: unset;
+    }
+  }
+</style>

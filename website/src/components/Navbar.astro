@@ -1,0 +1,348 @@
+---
+import { Image } from 'astro:assets';
+import logo from '../assets/ripple.png';
+import { getFluentIcon } from '../data/icons';
+import type { ReleaseInfo } from '../data/release';
+
+interface Props {
+  release: ReleaseInfo;
+}
+
+const { release } = Astro.props;
+const downloadIcon = getFluentIcon('arrow_download', 20);
+const codeIcon = getFluentIcon('code', 20);
+---
+
+<header id="site-navbar" class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="#top" aria-label="波纹音乐首页">
+      <Image src={logo} alt="" width={26} height={26} class="brand-logo" loading="eager" />
+      <span class="brand-name">波纹音乐</span>
+    </a>
+
+    <nav class="nav-pill" aria-label="主导航">
+      <span class="nav-indicator" data-nav-indicator aria-hidden="true"></span>
+      <a href="#top" class="nav-link is-active" data-nav-target="top">概览</a>
+      <a href="#features" class="nav-link" data-nav-target="features">特性</a>
+      <a href="#highlights" class="nav-link" data-nav-target="highlights">细节</a>
+      <a href="#changelog" class="nav-link" data-nav-target="changelog">更新日志</a>
+      <a href="#download" class="nav-link" data-nav-target="download">下载</a>
+    </nav>
+
+    <div class="header-actions">
+      <a
+        href={release.repoUrl}
+        class="icon-link"
+        target="_blank"
+        rel="noreferrer"
+        aria-label="GitHub 仓库"
+        title="GitHub 仓库"
+      >
+        <span class="icon" set:html={codeIcon} />
+      </a>
+      <a class="btn btn-primary nav-download" href={release.setupUrl} data-release-setup>
+        <span class="icon icon-sm" set:html={downloadIcon} />
+        <span>下载</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<script is:inline>
+  (() => {
+    const initNavbar = () => {
+      const header = document.getElementById('site-navbar');
+      if (!header) return;
+
+      const indicator = header.querySelector('[data-nav-indicator]');
+      const links = Array.from(header.querySelectorAll('[data-nav-target]'));
+      const sections = links
+        .map((link) => {
+          const id = link.getAttribute('data-nav-target');
+          const el = id ? document.getElementById(id) : null;
+          return el ? { id, el, link } : null;
+        })
+        .filter(Boolean);
+
+      let activeId = '';
+      let clickLockUntil = 0;
+
+      const positionIndicator = (link, animate) => {
+        if (!indicator || !link) return;
+        const left = link.offsetLeft;
+        const width = link.offsetWidth;
+        if (width <= 0) return;
+
+        if (!animate) {
+          indicator.classList.remove('is-animated');
+        } else {
+          indicator.classList.add('is-animated');
+        }
+
+        indicator.style.width = `${width}px`;
+        indicator.style.transform = `translate3d(${left}px, 0, 0)`;
+        indicator.classList.add('is-ready');
+      };
+
+      const setActive = (id, animate = true) => {
+        if (!id || id === activeId) return;
+        activeId = id;
+        let activeLink = null;
+
+        sections.forEach((item) => {
+          const active = item.id === id;
+          item.link.classList.toggle('is-active', active);
+          if (active) {
+            item.link.setAttribute('aria-current', 'location');
+            activeLink = item.link;
+          } else {
+            item.link.removeAttribute('aria-current');
+          }
+        });
+
+        if (activeLink) {
+          positionIndicator(activeLink, animate);
+        }
+      };
+
+      const detectActiveId = () => {
+        if (sections.length === 0) return '';
+
+        const reachedBottom =
+          window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+        if (reachedBottom) {
+          return sections[sections.length - 1].id;
+        }
+
+        const anchorLine = Math.min(180, window.innerHeight * 0.3);
+        let current = sections[0].id;
+        for (const item of sections) {
+          if (item.el.getBoundingClientRect().top <= anchorLine) {
+            current = item.id;
+          } else {
+            break;
+          }
+        }
+        return current;
+      };
+
+      const syncScroll = (animate = true) => {
+        header.classList.toggle('is-scrolled', window.scrollY > 12);
+        if (sections.length === 0) return;
+        if (performance.now() < clickLockUntil) return;
+
+        const nextId = detectActiveId();
+        if (nextId) {
+          setActive(nextId, animate);
+        }
+      };
+
+      let rafId = 0;
+      const onScroll = () => {
+        if (rafId) return;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          syncScroll(true);
+        });
+      };
+
+      const onResize = () => {
+        const current = sections.find((item) => item.id === activeId);
+        if (current) {
+          positionIndicator(current.link, false);
+        }
+      };
+
+      sections.forEach((item) => {
+        item.link.addEventListener('click', () => {
+          // 点击跨屏平滑滚动期间暂锁滚动监听，让滑块一次滑到目标项，不中途抽动。
+          clickLockUntil = performance.now() + 700;
+          setActive(item.id, true);
+        });
+      });
+
+      // 首帧无动画直接落到位，避免打开页面时滑块从左边缘飞过来。
+      syncScroll(false);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(onResize);
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onResize, { passive: true });
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initNavbar, { once: true });
+    } else {
+      initNavbar();
+    }
+  })();
+</script>
+
+<style>
+  .site-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    background-color: transparent;
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      backdrop-filter 200ms ease;
+  }
+
+  .site-header.is-scrolled {
+    background-color: rgba(8, 9, 10, 0.84);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  }
+
+  .header-inner {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+    flex-shrink: 0;
+  }
+
+  .brand-logo {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+
+  .nav-pill {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(255, 255, 255, 0.025);
+  }
+
+  .nav-indicator {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.11);
+    box-shadow:
+      inset 0 1px rgba(255, 255, 255, 0.16),
+      0 1px 4px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, width;
+  }
+
+  .nav-indicator.is-ready {
+    opacity: 1;
+  }
+
+  .nav-indicator.is-animated {
+    transition:
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .nav-indicator::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -1px;
+    height: 1.5px;
+    border-radius: 999px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .nav-link {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    transition: color 180ms ease, background-color 150ms ease;
+  }
+
+  .nav-link:hover {
+    color: var(--text-primary);
+  }
+
+  .nav-link:not(.is-active):hover {
+    background-color: rgba(255, 255, 255, 0.04);
+  }
+
+  .nav-link.is-active {
+    color: var(--text-primary);
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .icon-link {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .icon-link:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.09);
+    color: var(--text-primary);
+  }
+
+  .nav-download {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  .icon-sm {
+    width: 15px;
+    height: 15px;
+  }
+
+  @media (max-width: 780px) {
+    .nav-pill {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-indicator.is-animated {
+      transition: none;
+    }
+  }
+</style>

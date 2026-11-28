@@ -1,0 +1,43 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const baseUrl = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#08090a" />
+    <title>{title}</title>
+    <link rel="icon" href={`${baseUrl}favicon.ico`} sizes="any" />
+    <link rel="apple-touch-icon" href={`${baseUrl}logo.png`} />
+  </head>
+  <body>
+    <slot />
+    <script is:inline>
+      (() => {
+        // 卡片悬停微光斑：只更新 CSS 变量，不触发任何位移或重排。
+        const cards = document.querySelectorAll('.surface-card');
+        cards.forEach((card) => {
+          card.addEventListener('pointermove', (event) => {
+            const rect = card.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+            card.style.setProperty('--mx', `${x}px`);
+            card.style.setProperty('--my', `${y}px`);
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

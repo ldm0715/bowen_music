@@ -1,0 +1,98 @@
+---
+import { Image } from 'astro:assets';
+import logo from '../assets/ripple.png';
+import type { ReleaseInfo } from '../data/release';
+
+interface Props {
+  release: ReleaseInfo;
+}
+
+const { release } = Astro.props;
+---
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-copy">
+      <div class="footer-brand-row">
+        <Image src={logo} alt="" width={20} height={20} class="footer-logo" loading="lazy" />
+        <span class="footer-brand">波纹音乐</span>
+        <span class="footer-year">Copyright © 2026 gcnanmu</span>
+      </div>
+      <p class="footer-disclaimer">
+        个人学习用途的非官方第三方客户端，与波点音乐官方无任何关联；不打包官方二进制，请通过官方渠道支持正版。
+      </p>
+    </div>
+
+    <div class="footer-links">
+      <a href={release.repoUrl} target="_blank" rel="noreferrer">GitHub</a>
+      <a href={release.releasesUrl} target="_blank" rel="noreferrer">Releases</a>
+      <a href={release.changelogUrl} target="_blank" rel="noreferrer">更新日志</a>
+      <a href={release.docsUrl} target="_blank" rel="noreferrer">设计文档</a>
+      <a href={release.licenseUrl} target="_blank" rel="noreferrer">GPL-3.0</a>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 36px 0 48px;
+    background-color: #060708;
+  }
+
+  .footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .footer-copy {
+    max-width: 640px;
+  }
+
+  .footer-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .footer-logo {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+  }
+
+  .footer-brand {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .footer-year {
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  .footer-disclaimer {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--text-tertiary);
+  }
+
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .footer-links a:hover {
+    color: var(--text-primary);
+  }
+</style>

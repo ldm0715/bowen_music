@@ -1,0 +1,1424 @@
+---
+import { Image } from 'astro:assets';
+import type { FeatureSlotItem } from '../data/features';
+import { getScreenshot } from '../data/screenshots';
+
+interface Props {
+  featureId: string;
+  slots: FeatureSlotItem[];
+  fallbackKind: 'floating' | 'customize' | 'comments' | 'effects' | 'memory';
+  alt: string;
+}
+
+const { featureId, slots, fallbackKind, alt } = Astro.props;
+
+const resolvedShots = slots
+  .map((item) => ({ ...item, image: getScreenshot(item.slot) }))
+  .filter((item) => item.image !== undefined);
+---
+
+{
+  resolvedShots.length > 0 ? (
+    <div class="shot-card surface-card specular-top" data-gallery={featureId}>
+      {resolvedShots.length > 1 && (
+        <div class="shot-bar">
+          <div class="shot-tabs" role="tablist" aria-label="切换截图">
+            {resolvedShots.map((item, idx) => (
+              <button
+                type="button"
+                role="tab"
+                class:list={['shot-tab', { 'is-active': idx === 0 }]}
+                aria-selected={idx === 0 ? 'true' : 'false'}
+                data-gallery-tab={item.slot}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div class="shot-media">
+        {resolvedShots.map((item, idx) => (
+          <div data-gallery-pane={item.slot} hidden={idx !== 0}>
+            <Image
+              src={item.image!}
+              alt={item.alt}
+              widths={[580, 960, 1280]}
+              sizes="(max-width: 900px) calc(100vw - 40px), 580px"
+              loading="lazy"
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : (
+    <div class="demo-card surface-card specular-top" role="region" aria-label={alt}>
+      {fallbackKind === 'floating' && (
+        <div class="demo-stack" data-floating-demo>
+          <div class="float-desktop-lyric" data-lyric-bar data-dual="on" data-passthrough="off">
+            <div class="float-toolbar">
+              <span class="mini-tag">桌面歌词 · 悬浮置顶</span>
+              <div class="float-toggles">
+                <button type="button" class="mini-pill is-active" data-toggle-dual>双行</button>
+                <button type="button" class="mini-pill" data-toggle-pass>鼠标穿透</button>
+              </div>
+            </div>
+            <div class="float-lyric-lines">
+              <div class="float-line-main">
+                <span class="lyric-sung">漫步走在</span>
+                <span class="lyric-rest"> 莎玛丽丹</span>
+              </div>
+              <div class="float-line-next" data-dual-next>被岁月 翻新的时光</div>
+            </div>
+            <div class="float-bar-hint" data-pass-hint>悬停显示控制 · 支持锁定、自由拉伸与屏幕边缘吸附</div>
+          </div>
+
+          <div class="float-mini-wrap">
+            <div class="float-mini-head">
+              <span class="mini-tag">迷你小窗 · 360 × 64</span>
+              <button type="button" class="mini-pill" data-toggle-mini>切换悬停态</button>
+            </div>
+
+            <div class="mini-player-bar" data-mini-bar data-hover="off">
+              <div class="mini-cover" aria-hidden="true"></div>
+              <div class="mini-center">
+                <span class="mini-lyric-text">漫步走在 莎玛丽丹</span>
+                <div class="mini-controls" aria-hidden="true">
+                  <span>⏮</span>
+                  <span class="is-play">❚❚</span>
+                  <span>⏭</span>
+                </div>
+              </div>
+              <div class="mini-right" aria-hidden="true">
+                <span>♥</span>
+                <span>☰</span>
+              </div>
+              <div class="mini-progress" aria-hidden="true"><span></span></div>
+            </div>
+
+            <div class="mini-drawer" data-mini-drawer>
+              <span>最伟大的作品 · 周杰伦</span>
+              <span class="mini-drawer-tag">支持贴边自动收起</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {fallbackKind === 'customize' && (
+        <div class="demo-stack" data-customize-demo>
+          <div
+            class="custom-stage"
+            data-custom-stage
+            data-bg="blur"
+            data-align="left"
+            data-font="sans"
+            data-accent="cyan"
+          >
+            <div class="custom-stage-meta">
+              <span data-bg-label>背景 · 封面模糊</span>
+              <span data-align-label>对齐 · 居左</span>
+            </div>
+            <div class="custom-lyrics-preview">
+              <span class="cl-line is-dim">拿着手杖 弹着魔法乐章</span>
+              <span class="cl-line is-active">漫步走在 莎玛丽丹</span>
+              <span class="cl-line is-dim">被岁月 翻新的时光</span>
+            </div>
+          </div>
+
+          <div class="custom-controls">
+            <div class="custom-row">
+              <span class="custom-label">背景模式</span>
+              <div class="custom-pills" role="group" aria-label="切换背景模式">
+                <button type="button" class="mini-pill is-active" data-custom-bg="blur" data-label="封面模糊">
+                  封面模糊
+                </button>
+                <button type="button" class="mini-pill" data-custom-bg="mica" data-label="Mica">
+                  Mica
+                </button>
+                <button type="button" class="mini-pill" data-custom-bg="image" data-label="自定义图片">
+                  自定义图
+                </button>
+                <button type="button" class="mini-pill" data-custom-bg="solid" data-label="纯色">
+                  纯色
+                </button>
+              </div>
+            </div>
+
+            <div class="custom-row">
+              <span class="custom-label">歌词位置</span>
+              <div class="custom-pills" role="group" aria-label="切换歌词对齐">
+                <button type="button" class="mini-pill is-active" data-custom-align="left" data-label="居左">
+                  居左
+                </button>
+                <button type="button" class="mini-pill" data-custom-align="center" data-label="居中">
+                  居中
+                </button>
+                <button type="button" class="mini-pill" data-custom-align="right" data-label="居右">
+                  居右
+                </button>
+              </div>
+            </div>
+
+            <div class="custom-row custom-row-split">
+              <div class="custom-sub">
+                <span class="custom-label">独立字体</span>
+                <div class="custom-pills" role="group" aria-label="切换字体风格">
+                  <button type="button" class="mini-pill is-active" data-custom-font="sans">
+                    无衬线
+                  </button>
+                  <button type="button" class="mini-pill" data-custom-font="serif">
+                    衬线体
+                  </button>
+                  <button type="button" class="mini-pill" data-custom-font="mono">
+                    等宽
+                  </button>
+                </div>
+              </div>
+
+              <div class="custom-sub">
+                <span class="custom-label">高亮色</span>
+                <div class="accent-dots" role="group" aria-label="切换歌词高亮色">
+                  <button type="button" class="accent-dot is-active" data-custom-accent="cyan" aria-label="冰青色"></button>
+                  <button type="button" class="accent-dot" data-custom-accent="white" aria-label="纯白色"></button>
+                  <button type="button" class="accent-dot" data-custom-accent="amber" aria-label="暖琥珀"></button>
+                  <button type="button" class="accent-dot" data-custom-accent="rose" aria-label="玫瑰粉"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {fallbackKind === 'comments' && (
+        <div class="demo-stack">
+          <div class="smtc-widget">
+            <div class="smtc-art" aria-hidden="true">
+              <span>SQ</span>
+            </div>
+            <div class="smtc-info">
+              <div class="smtc-top-row">
+                <span class="mini-tag">Windows SMTC</span>
+                <span class="mini-sub">BowenMusic · 独立 AUMID</span>
+              </div>
+              <strong>最伟大的作品</strong>
+              <span class="smtc-artist">周杰伦 · 已同步进度与封面</span>
+              <div class="smtc-progress" aria-hidden="true">
+                <span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="comment-feed">
+            <div class="comment-item">
+              <div class="comment-head">
+                <div>
+                  <span class="comment-author">林间听雨</span>
+                  <span class="comment-meta">热评 · 18 分钟前</span>
+                </div>
+                <button
+                  type="button"
+                  class="like-btn"
+                  data-like-btn
+                  data-count="2244"
+                  aria-pressed="false"
+                >
+                  <span class="like-dot" aria-hidden="true"></span>
+                  <span data-like-count>2,244</span>
+                </button>
+              </div>
+              <p>前奏钢琴一出来就把氛围拉满了，客户端终于能直接刷热评、点赞和楼层回复。</p>
+            </div>
+
+            <div class="collect-bar">
+              <span class="collect-label">四处两态同步</span>
+              <div class="collect-chips">
+                <span class="is-on">歌曲已喜欢</span>
+                <span class="is-on">歌单已收藏</span>
+                <span>专辑</span>
+                <span>歌手</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {fallbackKind === 'effects' && (
+        <div class="demo-stack" data-eq-demo>
+          <div class="demo-head">
+            <span>音效预设</span>
+            <span class="demo-hint" data-eq-name>清澈人声 · 15 套预设</span>
+          </div>
+
+          <div class="preset-row" role="group" aria-label="切换音效预设">
+            <button type="button" class="preset-chip is-active" data-eq-preset="vocal">
+              清澈人声
+            </button>
+            <button type="button" class="preset-chip" data-eq-preset="bass">
+              重低音
+            </button>
+            <button type="button" class="preset-chip" data-eq-preset="surround">
+              3D 环绕
+            </button>
+            <button type="button" class="preset-chip" data-eq-preset="vinyl">
+              黑胶质感
+            </button>
+          </div>
+
+          <div class="eq-panel" aria-hidden="true">
+            {[44, 52, 58, 72, 86, 82, 74, 62, 56, 48].map((h, i) => (
+              <div class="eq-col">
+                <span class="eq-bar" data-eq-bar={i} style={`height: ${h}%`}></span>
+                <small>{['32', '64', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'][i]}</small>
+              </div>
+            ))}
+          </div>
+
+          <div class="demo-head">
+            <span>环境音叠加</span>
+            <span class="demo-hint">12 种程序化循环</span>
+          </div>
+
+          <div class="ambient-row" role="group" aria-label="切换环境音叠加">
+            <button type="button" class="ambient-chip is-active" data-ambient-btn>
+              细雨 · 35%
+            </button>
+            <button type="button" class="ambient-chip" data-ambient-btn>
+              壁炉
+            </button>
+            <button type="button" class="ambient-chip" data-ambient-btn>
+              海浪
+            </button>
+            <button type="button" class="ambient-chip" data-ambient-btn>
+              林间微风
+            </button>
+          </div>
+        </div>
+      )}
+
+      {fallbackKind === 'memory' && (
+        <div class="demo-stack" data-poster-demo>
+          <div class="memory-split">
+            <div class="report-panel">
+              <span class="mini-tag">月度听歌报告</span>
+              <div class="report-stat">
+                <strong>42.6</strong>
+                <span>小时</span>
+              </div>
+              <p>自动记录最近一周常听与月度报告，并可一键导出月报歌单。</p>
+              <div class="report-rows">
+                <div>
+                  <span>本周 TOP 1</span>
+                  <b>最伟大的作品</b>
+                </div>
+                <div>
+                  <span>单曲循环</span>
+                  <b>38 次</b>
+                </div>
+              </div>
+            </div>
+
+            <div class="poster-preview" data-poster-card data-poster-theme="midnight">
+              <div class="poster-top">
+                <span>分享海报预览</span>
+                <div class="theme-dots" role="group" aria-label="切换海报主题">
+                  <button
+                    type="button"
+                    class="theme-dot is-active"
+                    data-theme-btn="midnight"
+                    aria-label="深海青主题"
+                  ></button>
+                  <button
+                    type="button"
+                    class="theme-dot"
+                    data-theme-btn="amber"
+                    aria-label="暖琥珀主题"
+                  ></button>
+                  <button
+                    type="button"
+                    class="theme-dot"
+                    data-theme-btn="slate"
+                    aria-label="雾银灰主题"
+                  ></button>
+                </div>
+              </div>
+
+              <blockquote class="poster-quote">
+                “漫步走在莎玛丽丹，被岁月翻新的时光”
+              </blockquote>
+
+              <div class="poster-foot">
+                <span>周杰伦 · 最伟大的作品</span>
+                <span>波纹音乐</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+<script is:inline>
+  (() => {
+    // 卖点多截图切换（当同一模块放入多张真图时自动启用）
+    document.querySelectorAll('[data-gallery]').forEach((gallery) => {
+      const tabs = gallery.querySelectorAll('[data-gallery-tab]');
+      const panes = gallery.querySelectorAll('[data-gallery-pane]');
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.getAttribute('data-gallery-tab');
+          tabs.forEach((btn) => {
+            const active = btn === tab;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', String(active));
+          });
+          panes.forEach((pane) => {
+            pane.hidden = pane.getAttribute('data-gallery-pane') !== target;
+          });
+        });
+      });
+    });
+
+    // 桌面歌词与迷你小窗微交互
+    document.querySelectorAll('[data-floating-demo]').forEach((root) => {
+      const lyricBar = root.querySelector('[data-lyric-bar]');
+      const dualBtn = root.querySelector('[data-toggle-dual]');
+      const passBtn = root.querySelector('[data-toggle-pass]');
+      const passHint = root.querySelector('[data-pass-hint]');
+      const miniBar = root.querySelector('[data-mini-bar]');
+      const miniBtn = root.querySelector('[data-toggle-mini]');
+      const miniDrawer = root.querySelector('[data-mini-drawer]');
+
+      if (dualBtn && lyricBar) {
+        dualBtn.addEventListener('click', () => {
+          const next = lyricBar.getAttribute('data-dual') !== 'on';
+          lyricBar.setAttribute('data-dual', next ? 'on' : 'off');
+          dualBtn.classList.toggle('is-active', next);
+        });
+      }
+
+      if (passBtn && lyricBar) {
+        passBtn.addEventListener('click', () => {
+          const next = lyricBar.getAttribute('data-passthrough') !== 'on';
+          lyricBar.setAttribute('data-passthrough', next ? 'on' : 'off');
+          passBtn.classList.toggle('is-active', next);
+          if (passHint) {
+            passHint.textContent = next
+              ? '已开启鼠标穿透 · 歌词区不拦截点击，仅保留操作按钮与拉伸边缘'
+              : '悬停显示控制 · 支持锁定、自由拉伸与屏幕边缘吸附';
+          }
+        });
+      }
+
+      if (miniBtn && miniBar && miniDrawer) {
+        miniBtn.addEventListener('click', () => {
+          const next = miniBar.getAttribute('data-hover') !== 'on';
+          miniBar.setAttribute('data-hover', next ? 'on' : 'off');
+          miniDrawer.classList.toggle('is-open', next);
+          miniBtn.classList.toggle('is-active', next);
+        });
+      }
+    });
+
+    // 深度自定义微交互（背景 / 对齐 / 字体 / 高亮色）
+    document.querySelectorAll('[data-customize-demo]').forEach((root) => {
+      const stage = root.querySelector('[data-custom-stage]');
+      const bgLabel = root.querySelector('[data-bg-label]');
+      const alignLabel = root.querySelector('[data-align-label]');
+      if (!stage) return;
+
+      const bindGroup = (selector, attr, onSelect) => {
+        const btns = root.querySelectorAll(selector);
+        btns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute(attr);
+            if (!val) return;
+            btns.forEach((item) => item.classList.toggle('is-active', item === btn));
+            onSelect(val, btn);
+          });
+        });
+      };
+
+      bindGroup('[data-custom-bg]', 'data-custom-bg', (val, btn) => {
+        stage.setAttribute('data-bg', val);
+        if (bgLabel) bgLabel.textContent = `背景 · ${btn.getAttribute('data-label') || val}`;
+      });
+      bindGroup('[data-custom-align]', 'data-custom-align', (val, btn) => {
+        stage.setAttribute('data-align', val);
+        if (alignLabel) alignLabel.textContent = `对齐 · ${btn.getAttribute('data-label') || val}`;
+      });
+      bindGroup('[data-custom-font]', 'data-custom-font', (val) => {
+        stage.setAttribute('data-font', val);
+      });
+      bindGroup('[data-custom-accent]', 'data-custom-accent', (val) => {
+        stage.setAttribute('data-accent', val);
+      });
+    });
+
+    // 评论点赞微交互
+    document.querySelectorAll('[data-like-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const liked = btn.getAttribute('aria-pressed') === 'true';
+        const base = Number(btn.getAttribute('data-count') || '2244');
+        const next = !liked;
+        btn.setAttribute('aria-pressed', String(next));
+        btn.classList.toggle('is-liked', next);
+        const label = btn.querySelector('[data-like-count]');
+        if (label) {
+          label.textContent = (next ? base + 1 : base).toLocaleString('en-US');
+        }
+      });
+    });
+
+    // 音效预设切换微交互
+    const EQ_PRESETS = {
+      vocal: { name: '清澈人声 · 15 套预设', bars: [44, 52, 58, 72, 86, 82, 74, 62, 56, 48] },
+      bass: { name: '重低音 · 15 套预设', bars: [92, 88, 76, 60, 48, 44, 46, 52, 58, 50] },
+      surround: { name: '3D 环绕 · 15 套预设', bars: [62, 70, 56, 68, 78, 74, 84, 88, 76, 68] },
+      vinyl: { name: '黑胶质感 · 15 套预设', bars: [68, 74, 72, 66, 60, 54, 46, 38, 32, 26] },
+    };
+
+    document.querySelectorAll('[data-eq-demo]').forEach((root) => {
+      const bars = root.querySelectorAll('[data-eq-bar]');
+      const nameEl = root.querySelector('[data-eq-name]');
+      const presetBtns = root.querySelectorAll('[data-eq-preset]');
+      const ambientBtns = root.querySelectorAll('[data-ambient-btn]');
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-eq-preset');
+          const preset = key ? EQ_PRESETS[key] : null;
+          if (!preset) return;
+
+          presetBtns.forEach((item) => item.classList.toggle('is-active', item === btn));
+          if (nameEl) nameEl.textContent = preset.name;
+          bars.forEach((bar, index) => {
+            bar.style.height = `${preset.bars[index] ?? 50}%`;
+          });
+        });
+      });
+
+      ambientBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          btn.classList.toggle('is-active');
+        });
+      });
+    });
+
+    // 分享海报配色主题切换微交互
+    document.querySelectorAll('[data-poster-demo]').forEach((root) => {
+      const card = root.querySelector('[data-poster-card]');
+      const btns = root.querySelectorAll('[data-theme-btn]');
+      btns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const theme = btn.getAttribute('data-theme-btn') || 'midnight';
+          btns.forEach((item) => item.classList.toggle('is-active', item === btn));
+          if (card) card.setAttribute('data-poster-theme', theme);
+        });
+      });
+    });
+  })();
+</script>
+
+<style>
+  .shot-card {
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .shot-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(14, 17, 22, 0.9);
+  }
+
+  .shot-tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.03);
+  }
+
+  .shot-tab {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .shot-tab.is-active {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: var(--text-primary);
+  }
+
+  .shot-media img {
+    width: 100%;
+    height: auto;
+  }
+
+  /* 精制交互微演示容器 */
+  .demo-card {
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    overflow: hidden;
+  }
+
+  .demo-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .mini-tag {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+  }
+
+  .mini-sub {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+
+  /* 桌面歌词与迷你小窗微演示 */
+  .float-desktop-lyric {
+    padding: 16px 18px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: linear-gradient(180deg, rgba(16, 20, 28, 0.92), rgba(10, 13, 18, 0.92));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color 180ms ease, background-color 180ms ease;
+  }
+
+  .float-desktop-lyric[data-passthrough='on'] {
+    border-style: dashed;
+    border-color: var(--accent-border);
+    background: rgba(12, 16, 22, 0.56);
+  }
+
+  .float-toolbar,
+  .float-mini-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .float-toggles {
+    display: flex;
+    gap: 6px;
+  }
+
+  .float-lyric-lines {
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .float-line-main {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+  }
+
+  .lyric-sung {
+    color: #00e5bf;
+  }
+
+  .lyric-rest {
+    color: #f3f5f8;
+  }
+
+  .float-line-next {
+    font-size: 13.5px;
+    color: rgba(243, 245, 248, 0.52);
+    text-align: right;
+  }
+
+  .float-desktop-lyric[data-dual='off'] .float-line-next {
+    display: none;
+  }
+
+  .float-bar-hint {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .float-mini-wrap {
+    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(255, 255, 255, 0.02);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mini-player-bar {
+    position: relative;
+    height: 58px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: rgba(18, 22, 30, 0.94);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-right: 14px;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+  }
+
+  .mini-cover {
+    width: 58px;
+    height: 58px;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #24578a 0%, #44c4d0 100%);
+  }
+
+  .mini-center {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mini-lyric-text {
+    font-size: 13px;
+    font-weight: 500;
+    color: #eef2f6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mini-controls {
+    display: none;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: #e5e9f0;
+  }
+
+  .mini-controls .is-play {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background-color: #00e5bf;
+    color: #081816;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .mini-player-bar[data-hover='on'] .mini-lyric-text {
+    display: none;
+  }
+
+  .mini-player-bar[data-hover='on'] .mini-controls {
+    display: inline-flex;
+  }
+
+  .mini-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .mini-progress {
+    position: absolute;
+    left: 58px;
+    right: 12px;
+    bottom: 0;
+    height: 2px;
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .mini-progress span {
+    display: block;
+    width: 54%;
+    height: 100%;
+    background-color: #00e5bf;
+  }
+
+  .mini-drawer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: rgba(255, 255, 255, 0.025);
+    font-size: 12px;
+    color: var(--text-secondary);
+    opacity: 0.72;
+    transition: opacity 160ms ease, border-color 160ms ease;
+  }
+
+  .mini-drawer.is-open {
+    opacity: 1;
+    border-color: var(--accent-border);
+    color: var(--text-primary);
+  }
+
+  .mini-drawer-tag {
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* 0. 深度自定义微演示 */
+  .custom-stage {
+    padding: 18px 20px 22px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    transition: background 240ms ease, border-color 240ms ease;
+    --preview-accent: #5ce1e6;
+  }
+
+  .custom-stage[data-bg='blur'] {
+    background:
+      radial-gradient(65% 90% at 15% 20%, rgba(74, 152, 186, 0.45), transparent 65%),
+      radial-gradient(60% 85% at 88% 80%, rgba(39, 100, 231, 0.32), transparent 65%),
+      linear-gradient(145deg, #172733 0%, #10161e 100%);
+  }
+
+  .custom-stage[data-bg='mica'] {
+    background:
+      radial-gradient(90% 100% at 50% 0%, rgba(255, 255, 255, 0.08), transparent 70%),
+      linear-gradient(180deg, #1b1f27 0%, #14171d 100%);
+  }
+
+  .custom-stage[data-bg='image'] {
+    background:
+      radial-gradient(60% 90% at 22% 75%, rgba(206, 122, 68, 0.36), transparent 65%),
+      radial-gradient(65% 85% at 78% 18%, rgba(86, 146, 178, 0.38), transparent 65%),
+      linear-gradient(140deg, #1d212b 0%, #141418 100%);
+  }
+
+  .custom-stage[data-bg='solid'] {
+    background: #101827;
+  }
+
+  .custom-stage[data-accent='cyan'] {
+    --preview-accent: #5ce1e6;
+  }
+
+  .custom-stage[data-accent='white'] {
+    --preview-accent: #ffffff;
+  }
+
+  .custom-stage[data-accent='amber'] {
+    --preview-accent: #f6c478;
+  }
+
+  .custom-stage[data-accent='rose'] {
+    --preview-accent: #f48fb1;
+  }
+
+  .custom-stage-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: rgba(247, 248, 248, 0.62);
+    font-family: var(--font-mono);
+  }
+
+  .custom-lyrics-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: text-align 160ms ease;
+  }
+
+  .custom-stage[data-align='left'] .custom-lyrics-preview {
+    text-align: left;
+  }
+
+  .custom-stage[data-align='center'] .custom-lyrics-preview {
+    text-align: center;
+  }
+
+  .custom-stage[data-align='right'] .custom-lyrics-preview {
+    text-align: right;
+  }
+
+  .custom-stage[data-font='sans'] .custom-lyrics-preview {
+    font-family: var(--font-sans);
+  }
+
+  .custom-stage[data-font='serif'] .custom-lyrics-preview {
+    font-family: "Songti SC", "SimSun", Georgia, serif;
+  }
+
+  .custom-stage[data-font='mono'] .custom-lyrics-preview {
+    font-family: var(--font-mono);
+  }
+
+  .cl-line {
+    display: block;
+    line-height: 1.45;
+  }
+
+  .cl-line.is-dim {
+    font-size: 13.5px;
+    color: rgba(247, 248, 248, 0.42);
+  }
+
+  .cl-line.is-active {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--preview-accent);
+    transition: color 180ms ease;
+  }
+
+  .custom-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .custom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .custom-row-split {
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .custom-sub {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .custom-label {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+  }
+
+  .custom-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .mini-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background-color: rgba(255, 255, 255, 0.03);
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+
+  .mini-pill:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+    color: var(--text-primary);
+  }
+
+  .mini-pill.is-active {
+    border-color: var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .accent-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .accent-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.3);
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .accent-dot[data-custom-accent='cyan'] {
+    background-color: #5ce1e6;
+  }
+
+  .accent-dot[data-custom-accent='white'] {
+    background-color: #ffffff;
+  }
+
+  .accent-dot[data-custom-accent='amber'] {
+    background-color: #f6c478;
+  }
+
+  .accent-dot[data-custom-accent='rose'] {
+    background-color: #f48fb1;
+  }
+
+  .accent-dot.is-active {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.24);
+  }
+
+  /* 1. SMTC + 评论微演示 */
+  .smtc-widget {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: linear-gradient(135deg, rgba(27, 68, 177, 0.2), rgba(14, 17, 22, 0.92));
+  }
+
+  .smtc-art {
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 5px;
+    background: linear-gradient(145deg, #25568d 0%, #3fbec9 100%);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  .smtc-art span {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background-color: rgba(8, 9, 10, 0.68);
+    color: #f7f8f8;
+  }
+
+  .smtc-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .smtc-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .smtc-info strong {
+    font-size: 15px;
+    color: var(--text-primary);
+  }
+
+  .smtc-artist {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .smtc-progress {
+    margin-top: 6px;
+    height: 3px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+
+  .smtc-progress span {
+    display: block;
+    width: 44%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #2764e7, var(--accent));
+  }
+
+  .comment-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .comment-item {
+    padding: 14px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(255, 255, 255, 0.025);
+  }
+
+  .comment-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .comment-author {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-right: 8px;
+  }
+
+  .comment-meta {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+  }
+
+  .comment-item p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+  }
+
+  .like-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background-color: rgba(255, 255, 255, 0.03);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+
+  .like-btn:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+    color: var(--text-primary);
+  }
+
+  .like-btn.is-liked {
+    border-color: var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+  }
+
+  .like-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: currentColor;
+  }
+
+  .collect-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: rgba(255, 255, 255, 0.02);
+  }
+
+  .collect-label {
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+
+  .collect-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .collect-chips span {
+    font-size: 11.5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+  }
+
+  .collect-chips span.is-on {
+    border-color: var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+  }
+
+  /* 2. 音效与环境音交互演示 */
+  .demo-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .demo-hint {
+    font-weight: 400;
+    color: var(--text-tertiary);
+  }
+
+  .preset-row,
+  .ambient-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .preset-chip,
+  .ambient-chip {
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background-color: rgba(255, 255, 255, 0.03);
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+
+  .preset-chip:hover,
+  .ambient-chip:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+    color: var(--text-primary);
+  }
+
+  .preset-chip.is-active,
+  .ambient-chip.is-active {
+    border-color: var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .eq-panel {
+    height: 124px;
+    padding: 16px 14px 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(8, 9, 10, 0.56);
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 8px;
+    align-items: end;
+  }
+
+  .eq-col {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+  }
+
+  .eq-bar {
+    width: 100%;
+    max-width: 14px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, var(--accent) 0%, rgba(39, 100, 231, 0.35) 100%);
+    transition: height 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .eq-col small {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-tertiary);
+  }
+
+  /* 3. 音波回忆与海报换肤演示 */
+  .memory-split {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 14px;
+  }
+
+  .report-panel {
+    padding: 18px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(255, 255, 255, 0.025);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .report-stat {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .report-stat strong {
+    font-family: var(--font-mono);
+    font-size: 32px;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--text-primary);
+  }
+
+  .report-stat span {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .report-panel p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    flex: 1;
+  }
+
+  .report-rows {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .report-rows span {
+    display: block;
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+
+  .report-rows b {
+    font-size: 12.5px;
+    color: var(--text-primary);
+  }
+
+  .poster-preview {
+    padding: 18px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--accent-border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+    transition: background 220ms ease, border-color 220ms ease;
+  }
+
+  .poster-preview[data-poster-theme='midnight'] {
+    background: linear-gradient(155deg, rgba(24, 62, 118, 0.65) 0%, rgba(12, 24, 34, 0.94) 100%);
+    border-color: rgba(92, 225, 230, 0.32);
+  }
+
+  .poster-preview[data-poster-theme='amber'] {
+    background: linear-gradient(155deg, rgba(126, 76, 32, 0.58) 0%, rgba(28, 19, 14, 0.94) 100%);
+    border-color: rgba(245, 186, 118, 0.34);
+  }
+
+  .poster-preview[data-poster-theme='slate'] {
+    background: linear-gradient(155deg, rgba(72, 82, 98, 0.52) 0%, rgba(18, 21, 27, 0.95) 100%);
+    border-color: rgba(215, 224, 238, 0.26);
+  }
+
+  .poster-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: rgba(247, 248, 248, 0.72);
+  }
+
+  .theme-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .theme-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .theme-dot[data-theme-btn='midnight'] {
+    background: linear-gradient(135deg, #2764e7, #5ce1e6);
+  }
+
+  .theme-dot[data-theme-btn='amber'] {
+    background: linear-gradient(135deg, #b86a2a, #f5ba76);
+  }
+
+  .theme-dot[data-theme-btn='slate'] {
+    background: linear-gradient(135deg, #6b7688, #d7e0ee);
+  }
+
+  .theme-dot.is-active {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+  }
+
+  .poster-quote {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.6;
+    font-weight: 600;
+    color: #f7f8f8;
+  }
+
+  .poster-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: rgba(247, 248, 248, 0.62);
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  @media (max-width: 600px) {
+    .memory-split {
+      grid-template-columns: 1fr;
+    }
+
+    .smtc-top-row {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+  }
+</style>
