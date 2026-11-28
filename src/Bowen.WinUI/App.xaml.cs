@@ -9,6 +9,7 @@ using Bowen.Core.Services;
 using Bowen.Core.Services.Abstractions;
 using Bowen.Core.Services.Implementations;
 using Bowen.WinUI.Playback;
+using Bowen.WinUI.Recognition;
 using Bowen.WinUI.Services;
 using Bowen.WinUI.ViewModels;
 using Bowen.WinUI.Controls;
@@ -120,6 +121,13 @@ public partial class App : Application
             clock: sp.GetRequiredService<TimeProvider>(),
             logger: sp.GetRequiredService<ILogger<JsonPlayHistoryStore>>(),
             account: sp.GetRequiredService<ICurrentAccount>()));
+
+        // 听歌识曲本地历史（最多 200 条，按账号分目录）。
+        builder.Services.AddSingleton<IRecognizeHistoryStore>(sp => new JsonRecognizeHistoryStore(
+            clock: sp.GetRequiredService<TimeProvider>(),
+            logger: sp.GetRequiredService<ILogger<JsonRecognizeHistoryStore>>(),
+            account: sp.GetRequiredService<ICurrentAccount>()));
+        builder.Services.AddSingleton<AudioFileDecoder>();
 
         // 外观设置在统一配置里，主窗口构造时同步读一次 —— 主题必须在第一帧之前定下来。
         builder.Services.AddSingleton<IInputMethodSettingsStore>(sp => new UnifiedInputMethodSettingsStore(
@@ -340,6 +348,8 @@ public partial class App : Application
         builder.Services.AddTransient<MonthlyReportViewModel>();
         builder.Services.AddTransient<AudioMemoryViewModel>();
         builder.Services.AddTransient<AudioMemoryPage>();
+        builder.Services.AddTransient<MusicRecognizeViewModel>();
+        builder.Services.AddTransient<MusicRecognizePage>();
         builder.Services.AddTransient<ShortcutSettingsViewModel>();
         builder.Services.AddTransient<StorageSettingsViewModel>();
 

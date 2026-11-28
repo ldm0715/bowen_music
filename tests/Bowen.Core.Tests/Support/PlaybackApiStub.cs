@@ -253,4 +253,10 @@ internal sealed class PlaybackApiStub : IBodianApi
         public Task AddCollectionPlayHistoryAsync(int historySourceType, long sourceId, int playlistType,
             CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<Track>> RecognizeMusicAsync(
+            ReadOnlyMemory<byte> pcm8kMono16Bit,
+            MusicRecognizeMode mode = MusicRecognizeMode.Standard,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
     }

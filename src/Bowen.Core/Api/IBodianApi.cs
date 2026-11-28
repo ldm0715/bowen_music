@@ -712,4 +712,13 @@ public interface IBodianApi
         long sourceId,
         int playlistType,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 听歌识曲。输入必须为 8000 Hz、单声道、16-bit signed PCM little-endian 无头裸字节。
+    /// 未命中时返回空列表；桌面头与匿名态均可调用。
+    /// </summary>
+    Task<IReadOnlyList<Track>> RecognizeMusicAsync(
+        ReadOnlyMemory<byte> pcm8kMono16Bit,
+        MusicRecognizeMode mode = MusicRecognizeMode.Standard,
+        CancellationToken cancellationToken = default);
 }

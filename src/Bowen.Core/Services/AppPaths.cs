@@ -97,6 +97,9 @@ public static class AppPaths
     /// <summary>搜索关键词历史的文件名。</summary>
     public const string SearchHistoryFileName = "search-history.json";
 
+    /// <summary>听歌识曲本地历史的文件名。</summary>
+    public const string RecognizeHistoryFileName = "recognize-history.json";
+
     /// <summary>
     /// 某个作用域的数据目录：<c>accounts\&lt;scope&gt;</c>。
     /// </summary>

@@ -928,6 +928,12 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private void OnSettingsClick(object sender, RoutedEventArgs e)
         => _navigation.Navigate<SettingsPage>();
 
+    private void OnRecognizeClick(object sender, RoutedEventArgs e)
+    {
+        DismissSearchUi();
+        _navigation.Navigate<MusicRecognizePage>();
+    }
+
     /// <summary>
     /// 托盘菜单的「设置」：把主窗口带回前台，落在设置页。
     /// </summary>

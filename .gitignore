@@ -74,3 +74,6 @@ libmpv/*.7z
 /website/dist/
 /website/.astro/
 
+# 本地听歌识曲测试音频
+/test_music/
+

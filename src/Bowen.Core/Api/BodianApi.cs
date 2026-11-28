@@ -1795,6 +1795,49 @@ public sealed class BodianApi : IBodianApi
         return BodianLyricParser.Parse(text, track.Duration);
     }
 
+    public async Task<IReadOnlyList<Track>> RecognizeMusicAsync(
+        ReadOnlyMemory<byte> pcm8kMono16Bit,
+        MusicRecognizeMode mode = MusicRecognizeMode.Standard,
+        CancellationToken cancellationToken = default)
+    {
+        if (pcm8kMono16Bit.IsEmpty)
+        {
+            return [];
+        }
+
+        var body = new MusicRecognizeBody
+        {
+            Type = mode == MusicRecognizeMode.Humming ? "1" : "0",
+            Trait = Convert.ToBase64String(pcm8kMono16Bit.Span),
+        };
+
+        var jsonBody = JsonSerializer.Serialize(body, BodianJsonContext.Default.MusicRecognizeBody);
+
+        var envelope = await _transport.SendAsync(
+            new BodianRequest
+            {
+                Path = Endpoints.MusicRecognize,
+                Verb = BodianHttpVerb.Post,
+                JsonBody = jsonBody,
+                Signed = true,
+            },
+            BodianJsonContext.Default.MusicRecognizePayload,
+            cancellationToken).ConfigureAwait(false);
+
+        var tracks = envelope.Data?.MusicList?
+            .Where(t => t.Id > 0)
+            .Select(MapTrack)
+            .ToArray() ?? [];
+
+        _logger.LogInformation(
+            "听歌识曲完成：mode={Mode}，PCM={Bytes} 字节，命中 {Count} 首",
+            mode,
+            pcm8kMono16Bit.Length,
+            tracks.Length);
+
+        return tracks;
+    }
+
     public async Task<MvInfo?> GetMvInfoAsync(
         long musicId,
         MvQuality quality = MvQuality.High,

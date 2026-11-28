@@ -376,6 +376,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" MaxWidth="400" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <!--
                         ★ 尺寸与底色照抄右侧的 ThemeButton / AccountButton，**不要**给按钮套
@@ -425,6 +426,24 @@
                         ItemsSource="{x:Bind Search.Suggestions, Mode=OneWay}"
                         Text="{x:Bind Search.Keyword, Mode=TwoWay}"
                         AutomationProperties.Name="搜索单曲、歌单、专辑、歌手" />
+                    <Button
+                        x:Name="RecognizeButton"
+                        Grid.Column="2"
+                        Width="{StaticResource SizeRoundButton}"
+                        Height="{StaticResource SizeRoundButton}"
+                        MinWidth="0"
+                        MinHeight="0"
+                        Padding="0"
+                        CornerRadius="8"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnRecognizeClick"
+                        AllowFocusOnInteraction="False"
+                        AutomationProperties.Name="听歌识曲"
+                        ToolTipService.ToolTip="听歌识曲">
+                        <controls:Icon Size="{StaticResource SizeIconSm}" Data="{StaticResource IconRecognize}" />
+                    </Button>
 
                 </Grid>
                 </Grid>

@@ -19,6 +19,13 @@ internal static class Endpoints
     public const string MusicInfo = "service/music/info";
 
     /// <summary>
+    /// 听歌识曲。POST + JSON body <c>{type, libFlag, format, os, trait}</c>，
+    /// 音频为 8000 Hz / 单声道 / s16le 无头裸 PCM 的 Base64；桌面头与匿名态均已实测可用。
+    /// 详见 <c>docs/music-recognize.md</c>。
+    /// </summary>
+    public const string MusicRecognize = "service/music_match/v2/discern";
+
+    /// <summary>
     /// MV 详情。GET + query <c>musicId</c>，无 MV 时业务码 <c>20048</c>。
     /// 证据：<c>reverse/findings/15-mv.md</c>（实网验证过）。
     /// </summary>
