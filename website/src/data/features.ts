@@ -6,13 +6,18 @@ export interface FeatureSlotItem {
   alt: string;
 }
 
+export interface FeaturePoint {
+  label: string;
+  detail: string;
+}
+
 export interface FeatureHighlight {
   id: string;
   index: string;
   eyebrow: string;
   title: string;
   description: string;
-  points: string[];
+  points: FeaturePoint[];
   slots: FeatureSlotItem[];
   fallbackKind: 'floating' | 'customize' | 'comments' | 'effects' | 'memory';
   alt: string;
@@ -36,20 +41,30 @@ export const FEATURES: FeatureHighlight[] = [
     description:
       '全屏沉浸页将逐字扫色歌词、弹簧滚动与真实音频频谱叠在封面倒影之上；提供方形封面、黑胶唱片、简易随身听与磁带机四种外观，点唱臂或机身实体按键就能直接控制播放，播放时工具栏自动收起。',
     points: [
-      'Win2D 逐字渐变高亮、长音效果与真实音频频谱',
-      '方形 / 黑胶 / 随身听 / 磁带机四套封面外观，支持机身配色',
-      '滚轮自由浏览、点击任意一句歌词即时跳转',
+      { label: '逐字扫色', detail: 'Win2D 逐字渐变高亮、长音效果与真实音频频谱' },
+      { label: '四套外观', detail: '方形、黑胶、随身听与磁带机，支持机身配色' },
+      { label: '点词跳转', detail: '滚轮自由浏览全文，点击任意一句即时跳转' },
     ],
     slots: [
       {
-        slot: 'lyrics',
-        label: '全屏歌词',
-        alt: '波纹音乐全屏沉浸歌词界面，展示逐字高亮、真实音频频谱与封面倒影',
+        slot: 'lyrics-cover',
+        label: '方形封面',
+        alt: '波纹音乐全屏沉浸歌词（方形封面外观）：逐字渐变高亮、真实音频频谱与封面倒影',
       },
       {
-        slot: 'lyrics-styles',
-        label: '封面外观',
-        alt: '波纹音乐黑胶唱片、简易随身听与磁带机封面外观展示',
+        slot: 'lyrics-vinyl',
+        label: '黑胶唱片',
+        alt: '波纹音乐全屏沉浸歌词（黑胶唱片外观）：唱片纹路、匀速旋转与可点击唱臂',
+      },
+      {
+        slot: 'lyrics-mp3',
+        label: '简易随身听',
+        alt: '波纹音乐全屏沉浸歌词（简易随身听外观）：机身屏幕与实体方向播放按键',
+      },
+      {
+        slot: 'lyrics-tapes',
+        label: '磁带机',
+        alt: '波纹音乐全屏沉浸歌词（磁带机外观）：双卷轴磁带仓窗与机身按键控制',
       },
     ],
     fallbackKind: 'floating',
@@ -63,9 +78,9 @@ export const FEATURES: FeatureHighlight[] = [
     description:
       '独立的透明悬浮桌面歌词条支持双行对齐、横向长句滚动、鼠标穿透、锁定、自由拉伸与屏幕边缘吸附；透明圆角迷你小窗支持悬停切歌与贴边自动收起，配合托盘效率面板，不开主窗口也能调音量、音效、音质与队列。',
     points: [
-      '桌面歌词：悬停控制、双行对齐、鼠标穿透、锁定与边缘吸附',
-      '迷你小窗：360×64 透明圆角浮窗、悬停抽屉与贴边自动收起',
-      '托盘效率面板：右键托盘直控播放队列、音效、音质与主题',
+      { label: '桌面歌词', detail: '悬停控制、双行对齐、鼠标穿透、锁定与边缘吸附' },
+      { label: '迷你小窗', detail: '360×64 透明圆角浮窗、悬停抽屉与贴边自动收起' },
+      { label: '效率面板', detail: '右键系统托盘直控播放队列、音效、音质与主题' },
     ],
     slots: [
       {
@@ -96,9 +111,9 @@ export const FEATURES: FeatureHighlight[] = [
     description:
       '界面、全屏歌词、小窗歌词与桌面歌词四处字体独立配置；主界面与歌词页各自支持封面取色/模糊、Mica、自定义图片（含裁剪与暗度模糊）与纯色背景；歌词对齐、水平垂直偏移、字号行距与高亮色均可实时微调。',
     points: [
-      '界面 / 全屏 / 小窗 / 桌面歌词四处字体独立选择',
-      '外壳与歌词页独立背景：封面取色、Mica、自定义图、纯色',
-      '歌词三档对齐、水平/垂直偏移、高亮色与未高亮亮度精调',
+      { label: '独立字体', detail: '界面、全屏、小窗与桌面歌词四处字体各自配置' },
+      { label: '双层背景', detail: '外壳与歌词页独立切换封面取色、Mica、自定义图与纯色' },
+      { label: '歌词精调', detail: '三档对齐、水平/垂直偏移、高亮色与未高亮亮度' },
     ],
     slots: [
       {
@@ -123,9 +138,9 @@ export const FEATURES: FeatureHighlight[] = [
     description:
       '完整支持看评、发表、点赞与楼层回复，覆盖歌曲、歌单、专辑、歌手四处收藏；并通过 SMTC 将播放状态、进度与封面交给 Windows 系统媒体面板，Lyricify 等第三方歌词工具直接可用。',
     points: [
-      '完整评论、点赞、回复与面板内图片缩放',
-      '歌曲 / 歌单 / 专辑 / 歌手四处两态收藏',
-      '独立 AUMID 的 SMTC 系统媒体集成',
+      { label: '评论互动', detail: '浏览热评、发表、点赞、楼层回复与面板内图片缩放' },
+      { label: '四处收藏', detail: '歌曲、歌单、专辑、歌手统一两态同步管理' },
+      { label: 'SMTC 集成', detail: '独立 AUMID 接入系统媒体面板，第三方歌词工具可用' },
     ],
     slots: [
       {
@@ -146,9 +161,9 @@ export const FEATURES: FeatureHighlight[] = [
     description:
       '内置清澈人声、重低音、3D 环绕、黑胶等经典与增强预设，支持自定义十段均衡器与细雨、壁炉、海浪等程序化环境音循环；播放条、歌词页与托盘效率面板均可直接切换。',
     points: [
-      '15 套经典与增强音效预设',
-      '12 种程序化环境音，独立调节音量叠加',
-      '最多 20 套自定义十段均衡器实时试听',
+      { label: '预设音效', detail: '15 套经典与增强预设，播放条与歌词页同一入口' },
+      { label: '环境叠加', detail: '12 种程序化环境音循环，独立调节音量自由叠加' },
+      { label: '十段均衡', detail: '最多保存 20 套自定义曲线，拖动滑杆实时试听' },
     ],
     slots: [
       {
@@ -168,9 +183,9 @@ export const FEATURES: FeatureHighlight[] = [
     description:
       '自动汇总最近一周常听排行与月度听歌报告，并可将月报总览、常听曲目、精选歌词与评论一键导出为多主题海报，主题配色与海报字体均可按喜好自由搭配。',
     points: [
-      '每周常听排行与月度听歌报告',
-      '月报、歌词、评论一键生成高清海报',
-      '多套海报配色主题与独立海报字体',
+      { label: '听歌报告', detail: '每周常听排行与月度听歌报告，一键生成当月歌单' },
+      { label: '分享海报', detail: '月报、精选歌词与评论卡片一键导出高清图片' },
+      { label: '样式自定', detail: '多套亮暗配色主题与独立海报字体即时预览' },
     ],
     slots: [
       {

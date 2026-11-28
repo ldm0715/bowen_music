@@ -27,22 +27,27 @@ const candidateTabs: StageTab[] = [
     alt: '波纹音乐主界面：侧栏曲库、发现歌单、心动单曲与底部播放栏',
   },
   {
-    id: 'lyrics',
+    id: 'lyrics-cover',
     label: '全屏沉浸歌词',
-    caption: '逐字渐变高亮、真实音频频谱、封面倒影与多套封面外观，播放时操作栏自动收起。',
+    caption: '逐字渐变高亮、真实音频频谱、封面倒影与四套封面外观，播放时操作栏自动收起。',
     alt: '波纹音乐全屏沉浸歌词界面，展示逐字高亮、真实音频频谱与封面倒影',
   },
   {
-    id: 'desktop-lyrics',
-    label: '桌面歌词',
-    caption: '独立悬浮歌词条，悬停浮出控制，支持鼠标穿透、锁定与屏幕边缘吸附。',
-    alt: '波纹音乐桌面歌词悬浮条展示',
+    id: 'mv',
+    label: '沉浸 MV',
+    caption: '全窗沉浸 MV 播放，支持四种画面比例；观影时自动暂停音频，退出后无缝恢复。',
+    alt: '波纹音乐沉浸 MV 播放界面展示',
   },
 ];
 
 const stageTabs = candidateTabs
   .map((tab) => ({ ...tab, image: getScreenshot(tab.id) }))
   .filter((tab) => tab.image !== undefined);
+
+const buildWidths = (naturalWidth: number, targets: number[]) => {
+  const valid = targets.filter((w) => w < naturalWidth);
+  return [...valid, naturalWidth];
+};
 ---
 
 <section id="top" class="hero">
@@ -112,8 +117,9 @@ const stageTabs = candidateTabs
                   <Image
                     src={tab.image!}
                     alt={tab.alt}
-                    widths={[760, 1120, 1600]}
+                    widths={buildWidths(tab.image!.width, [960, 1440, 1920, 2400])}
                     sizes="(max-width: 1120px) calc(100vw - 40px), 1040px"
+                    quality="max"
                     loading={index === 0 ? 'eager' : 'lazy'}
                     fetchpriority={index === 0 ? 'high' : 'auto'}
                   />

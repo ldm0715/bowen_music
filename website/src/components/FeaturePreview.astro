@@ -15,14 +15,118 @@ const { featureId, slots, fallbackKind, alt } = Astro.props;
 const resolvedShots = slots
   .map((item) => ({ ...item, image: getScreenshot(item.slot) }))
   .filter((item) => item.image !== undefined);
+
+// 桌面歌词与迷你小窗属于小尺寸悬浮条，同框按原比例展示更锐利，避免强行拉满容器导致发虚。
+const isFloatingShowcase = featureId === 'floating' && resolvedShots.length > 0;
+const floatingDesktopShot = isFloatingShowcase
+  ? resolvedShots.find((item) => item.slot === 'desktop-lyrics')
+  : undefined;
+const floatingMiniShot = isFloatingShowcase
+  ? resolvedShots.find((item) => item.slot === 'mini-player')
+  : undefined;
+const floatingTrayShot = isFloatingShowcase
+  ? resolvedShots.find((item) => item.slot === 'tray-panel')
+  : undefined;
+
+const buildWidths = (naturalWidth: number, targets: number[]) => {
+  const valid = targets.filter((w) => w < naturalWidth);
+  return [...valid, naturalWidth];
+};
 ---
 
 {
-  resolvedShots.length > 0 ? (
-    <div class="shot-card surface-card specular-top" data-gallery={featureId}>
+  isFloatingShowcase ? (
+    <div class="floating-stage surface-card specular-top">
+      <div class="floating-stage-bg" aria-hidden="true"></div>
+      <div class="floating-stage-inner">
+        {floatingDesktopShot && (
+          <figure class="floating-piece">
+            <figcaption class="floating-caption">
+              <span class="mini-tag">桌面歌词</span>
+              <span class="mini-sub">双行对齐 · 穿透 · 锁定 · 吸附</span>
+            </figcaption>
+            <div class="floating-shot-wrap">
+              <Image
+                src={floatingDesktopShot.image!}
+                alt={floatingDesktopShot.alt}
+                width={floatingDesktopShot.image!.width}
+                height={floatingDesktopShot.image!.height}
+                quality="max"
+                loading="lazy"
+                class="floating-shot"
+              />
+            </div>
+          </figure>
+        )}
+
+        {floatingMiniShot && (
+          <figure class="floating-piece is-mini">
+            <figcaption class="floating-caption">
+              <span class="mini-tag">迷你小窗</span>
+              <span class="mini-sub">透明圆角 · 悬停控制 · 贴边收起</span>
+            </figcaption>
+            <div class="floating-shot-wrap">
+              <Image
+                src={floatingMiniShot.image!}
+                alt={floatingMiniShot.alt}
+                width={floatingMiniShot.image!.width}
+                height={floatingMiniShot.image!.height}
+                quality="max"
+                loading="lazy"
+                class="floating-shot"
+              />
+            </div>
+          </figure>
+        )}
+
+        {floatingTrayShot && (
+          <figure class="floating-piece">
+            <figcaption class="floating-caption">
+              <span class="mini-tag">托盘效率面板</span>
+              <span class="mini-sub">音量 · 音效 · 音质 · 播放队列</span>
+            </figcaption>
+            <div class="floating-shot-wrap">
+              <Image
+                src={floatingTrayShot.image!}
+                alt={floatingTrayShot.alt}
+                width={floatingTrayShot.image!.width}
+                height={floatingTrayShot.image!.height}
+                quality="max"
+                loading="lazy"
+                class="floating-shot"
+              />
+            </div>
+          </figure>
+        )}
+      </div>
+    </div>
+  ) : resolvedShots.length > 0 ? (
+    <div class="gallery-wrap" data-gallery={featureId}>
+      <div class="shot-card surface-card specular-top">
+        <div class="shot-media">
+          {resolvedShots.map((item, idx) => (
+            <div
+              class:list={['shot-pane', { 'is-active': idx === 0 }]}
+              data-gallery-pane={item.slot}
+              aria-hidden={idx === 0 ? 'false' : 'true'}
+            >
+              <Image
+                src={item.image!}
+                alt={item.alt}
+                widths={buildWidths(item.image!.width, [720, 1160, 1600, 2200])}
+                sizes="(max-width: 900px) calc(100vw - 40px), 620px"
+                quality="max"
+                loading={idx === 0 ? 'lazy' : 'eager'}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
       {resolvedShots.length > 1 && (
-        <div class="shot-bar">
-          <div class="shot-tabs" role="tablist" aria-label="切换截图">
+        <div class="gallery-controls">
+          <div class="shot-tabs" role="tablist" aria-label="切换样式预览">
+            <span class="shot-tab-indicator" data-gallery-indicator aria-hidden="true"></span>
             {resolvedShots.map((item, idx) => (
               <button
                 type="button"
@@ -37,20 +141,6 @@ const resolvedShots = slots
           </div>
         </div>
       )}
-
-      <div class="shot-media">
-        {resolvedShots.map((item, idx) => (
-          <div data-gallery-pane={item.slot} hidden={idx !== 0}>
-            <Image
-              src={item.image!}
-              alt={item.alt}
-              widths={[580, 960, 1280]}
-              sizes="(max-width: 900px) calc(100vw - 40px), 580px"
-              loading="lazy"
-            />
-          </div>
-        ))}
-      </div>
     </div>
   ) : (
     <div class="demo-card surface-card specular-top" role="region" aria-label={alt}>
@@ -361,207 +451,385 @@ const resolvedShots = slots
 
 <script is:inline>
   (() => {
-    // 卖点多截图切换（当同一模块放入多张真图时自动启用）
-    document.querySelectorAll('[data-gallery]').forEach((gallery) => {
-      const tabs = gallery.querySelectorAll('[data-gallery-tab]');
-      const panes = gallery.querySelectorAll('[data-gallery-pane]');
-      tabs.forEach((tab) => {
-        tab.addEventListener('click', () => {
-          const target = tab.getAttribute('data-gallery-tab');
-          tabs.forEach((btn) => {
-            const active = btn === tab;
-            btn.classList.toggle('is-active', active);
-            btn.setAttribute('aria-selected', String(active));
-          });
-          panes.forEach((pane) => {
-            pane.hidden = pane.getAttribute('data-gallery-pane') !== target;
-          });
-        });
-      });
-    });
+    const initFeaturePreviews = () => {
+      // 卖点多截图底部滑动切换 + 原地淡入淡出
+      document.querySelectorAll('[data-gallery]').forEach((gallery) => {
+        if (gallery.getAttribute('data-gallery-bound') === '1') return;
+        gallery.setAttribute('data-gallery-bound', '1');
 
-    // 桌面歌词与迷你小窗微交互
-    document.querySelectorAll('[data-floating-demo]').forEach((root) => {
-      const lyricBar = root.querySelector('[data-lyric-bar]');
-      const dualBtn = root.querySelector('[data-toggle-dual]');
-      const passBtn = root.querySelector('[data-toggle-pass]');
-      const passHint = root.querySelector('[data-pass-hint]');
-      const miniBar = root.querySelector('[data-mini-bar]');
-      const miniBtn = root.querySelector('[data-toggle-mini]');
-      const miniDrawer = root.querySelector('[data-mini-drawer]');
+        const tabs = Array.from(gallery.querySelectorAll('[data-gallery-tab]'));
+        const panes = Array.from(gallery.querySelectorAll('[data-gallery-pane]'));
+        const indicator = gallery.querySelector('[data-gallery-indicator]');
 
-      if (dualBtn && lyricBar) {
-        dualBtn.addEventListener('click', () => {
-          const next = lyricBar.getAttribute('data-dual') !== 'on';
-          lyricBar.setAttribute('data-dual', next ? 'on' : 'off');
-          dualBtn.classList.toggle('is-active', next);
-        });
-      }
+        const moveIndicator = (btn, animate) => {
+          if (!indicator || !btn) return;
+          const width = btn.offsetWidth;
+          if (width <= 0) return;
 
-      if (passBtn && lyricBar) {
-        passBtn.addEventListener('click', () => {
-          const next = lyricBar.getAttribute('data-passthrough') !== 'on';
-          lyricBar.setAttribute('data-passthrough', next ? 'on' : 'off');
-          passBtn.classList.toggle('is-active', next);
-          if (passHint) {
-            passHint.textContent = next
-              ? '已开启鼠标穿透 · 歌词区不拦截点击，仅保留操作按钮与拉伸边缘'
-              : '悬停显示控制 · 支持锁定、自由拉伸与屏幕边缘吸附';
-          }
-        });
-      }
+          indicator.classList.toggle('is-animated', animate);
+          indicator.style.width = `${width}px`;
+          indicator.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
+          indicator.classList.add('is-ready');
+        };
 
-      if (miniBtn && miniBar && miniDrawer) {
-        miniBtn.addEventListener('click', () => {
-          const next = miniBar.getAttribute('data-hover') !== 'on';
-          miniBar.setAttribute('data-hover', next ? 'on' : 'off');
-          miniDrawer.classList.toggle('is-open', next);
-          miniBtn.classList.toggle('is-active', next);
-        });
-      }
-    });
-
-    // 深度自定义微交互（背景 / 对齐 / 字体 / 高亮色）
-    document.querySelectorAll('[data-customize-demo]').forEach((root) => {
-      const stage = root.querySelector('[data-custom-stage]');
-      const bgLabel = root.querySelector('[data-bg-label]');
-      const alignLabel = root.querySelector('[data-align-label]');
-      if (!stage) return;
-
-      const bindGroup = (selector, attr, onSelect) => {
-        const btns = root.querySelectorAll(selector);
-        btns.forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const val = btn.getAttribute(attr);
-            if (!val) return;
-            btns.forEach((item) => item.classList.toggle('is-active', item === btn));
-            onSelect(val, btn);
+        tabs.forEach((tab) => {
+          tab.addEventListener('click', () => {
+            const target = tab.getAttribute('data-gallery-tab');
+            tabs.forEach((btn) => {
+              const active = btn === tab;
+              btn.classList.toggle('is-active', active);
+              btn.setAttribute('aria-selected', String(active));
+            });
+            panes.forEach((pane) => {
+              const active = pane.getAttribute('data-gallery-pane') === target;
+              pane.classList.toggle('is-active', active);
+              pane.setAttribute('aria-hidden', String(!active));
+            });
+            moveIndicator(tab, true);
           });
         });
-      };
 
-      bindGroup('[data-custom-bg]', 'data-custom-bg', (val, btn) => {
-        stage.setAttribute('data-bg', val);
-        if (bgLabel) bgLabel.textContent = `背景 · ${btn.getAttribute('data-label') || val}`;
-      });
-      bindGroup('[data-custom-align]', 'data-custom-align', (val, btn) => {
-        stage.setAttribute('data-align', val);
-        if (alignLabel) alignLabel.textContent = `对齐 · ${btn.getAttribute('data-label') || val}`;
-      });
-      bindGroup('[data-custom-font]', 'data-custom-font', (val) => {
-        stage.setAttribute('data-font', val);
-      });
-      bindGroup('[data-custom-accent]', 'data-custom-accent', (val) => {
-        stage.setAttribute('data-accent', val);
-      });
-    });
+        const syncResize = () => {
+          const current = tabs.find((btn) => btn.classList.contains('is-active')) ?? tabs[0];
+          if (current) moveIndicator(current, false);
+        };
 
-    // 评论点赞微交互
-    document.querySelectorAll('[data-like-btn]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const liked = btn.getAttribute('aria-pressed') === 'true';
-        const base = Number(btn.getAttribute('data-count') || '2244');
-        const next = !liked;
-        btn.setAttribute('aria-pressed', String(next));
-        btn.classList.toggle('is-liked', next);
-        const label = btn.querySelector('[data-like-count]');
-        if (label) {
-          label.textContent = (next ? base + 1 : base).toLocaleString('en-US');
+        syncResize();
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(syncResize);
+        }
+        window.addEventListener('resize', syncResize, { passive: true });
+      });
+
+      // 桌面歌词与迷你小窗微交互
+      document.querySelectorAll('[data-floating-demo]').forEach((root) => {
+        if (root.getAttribute('data-bound') === '1') return;
+        root.setAttribute('data-bound', '1');
+        const lyricBar = root.querySelector('[data-lyric-bar]');
+        const dualBtn = root.querySelector('[data-toggle-dual]');
+        const passBtn = root.querySelector('[data-toggle-pass]');
+        const passHint = root.querySelector('[data-pass-hint]');
+        const miniBar = root.querySelector('[data-mini-bar]');
+        const miniBtn = root.querySelector('[data-toggle-mini]');
+        const miniDrawer = root.querySelector('[data-mini-drawer]');
+
+        if (dualBtn && lyricBar) {
+          dualBtn.addEventListener('click', () => {
+            const next = lyricBar.getAttribute('data-dual') !== 'on';
+            lyricBar.setAttribute('data-dual', next ? 'on' : 'off');
+            dualBtn.classList.toggle('is-active', next);
+          });
+        }
+
+        if (passBtn && lyricBar) {
+          passBtn.addEventListener('click', () => {
+            const next = lyricBar.getAttribute('data-passthrough') !== 'on';
+            lyricBar.setAttribute('data-passthrough', next ? 'on' : 'off');
+            passBtn.classList.toggle('is-active', next);
+            if (passHint) {
+              passHint.textContent = next
+                ? '已开启鼠标穿透 · 歌词区不拦截点击，仅保留操作按钮与拉伸边缘'
+                : '悬停显示控制 · 支持锁定、自由拉伸与屏幕边缘吸附';
+            }
+          });
+        }
+
+        if (miniBtn && miniBar && miniDrawer) {
+          miniBtn.addEventListener('click', () => {
+            const next = miniBar.getAttribute('data-hover') !== 'on';
+            miniBar.setAttribute('data-hover', next ? 'on' : 'off');
+            miniDrawer.classList.toggle('is-open', next);
+            miniBtn.classList.toggle('is-active', next);
+          });
         }
       });
-    });
 
-    // 音效预设切换微交互
-    const EQ_PRESETS = {
-      vocal: { name: '清澈人声 · 15 套预设', bars: [44, 52, 58, 72, 86, 82, 74, 62, 56, 48] },
-      bass: { name: '重低音 · 15 套预设', bars: [92, 88, 76, 60, 48, 44, 46, 52, 58, 50] },
-      surround: { name: '3D 环绕 · 15 套预设', bars: [62, 70, 56, 68, 78, 74, 84, 88, 76, 68] },
-      vinyl: { name: '黑胶质感 · 15 套预设', bars: [68, 74, 72, 66, 60, 54, 46, 38, 32, 26] },
-    };
+      // 深度自定义微交互（背景 / 对齐 / 字体 / 高亮色）
+      document.querySelectorAll('[data-customize-demo]').forEach((root) => {
+        if (root.getAttribute('data-bound') === '1') return;
+        root.setAttribute('data-bound', '1');
+        const stage = root.querySelector('[data-custom-stage]');
+        const bgLabel = root.querySelector('[data-bg-label]');
+        const alignLabel = root.querySelector('[data-align-label]');
+        if (!stage) return;
 
-    document.querySelectorAll('[data-eq-demo]').forEach((root) => {
-      const bars = root.querySelectorAll('[data-eq-bar]');
-      const nameEl = root.querySelector('[data-eq-name]');
-      const presetBtns = root.querySelectorAll('[data-eq-preset]');
-      const ambientBtns = root.querySelectorAll('[data-ambient-btn]');
+        const bindGroup = (selector, attr, onSelect) => {
+          const btns = root.querySelectorAll(selector);
+          btns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const val = btn.getAttribute(attr);
+              if (!val) return;
+              btns.forEach((item) => item.classList.toggle('is-active', item === btn));
+              onSelect(val, btn);
+            });
+          });
+        };
 
-      presetBtns.forEach((btn) => {
+        bindGroup('[data-custom-bg]', 'data-custom-bg', (val, btn) => {
+          stage.setAttribute('data-bg', val);
+          if (bgLabel) bgLabel.textContent = `背景 · ${btn.getAttribute('data-label') || val}`;
+        });
+        bindGroup('[data-custom-align]', 'data-custom-align', (val, btn) => {
+          stage.setAttribute('data-align', val);
+          if (alignLabel) alignLabel.textContent = `对齐 · ${btn.getAttribute('data-label') || val}`;
+        });
+        bindGroup('[data-custom-font]', 'data-custom-font', (val) => {
+          stage.setAttribute('data-font', val);
+        });
+        bindGroup('[data-custom-accent]', 'data-custom-accent', (val) => {
+          stage.setAttribute('data-accent', val);
+        });
+      });
+
+      // 评论点赞微交互
+      document.querySelectorAll('[data-like-btn]').forEach((btn) => {
+        if (btn.getAttribute('data-bound') === '1') return;
+        btn.setAttribute('data-bound', '1');
         btn.addEventListener('click', () => {
-          const key = btn.getAttribute('data-eq-preset');
-          const preset = key ? EQ_PRESETS[key] : null;
-          if (!preset) return;
+          const liked = btn.getAttribute('aria-pressed') === 'true';
+          const base = Number(btn.getAttribute('data-count') || '2244');
+          const next = !liked;
+          btn.setAttribute('aria-pressed', String(next));
+          btn.classList.toggle('is-liked', next);
+          const label = btn.querySelector('[data-like-count]');
+          if (label) {
+            label.textContent = (next ? base + 1 : base).toLocaleString('en-US');
+          }
+        });
+      });
 
-          presetBtns.forEach((item) => item.classList.toggle('is-active', item === btn));
-          if (nameEl) nameEl.textContent = preset.name;
-          bars.forEach((bar, index) => {
-            bar.style.height = `${preset.bars[index] ?? 50}%`;
+      // 音效预设切换微交互
+      const EQ_PRESETS = {
+        vocal: { name: '清澈人声 · 15 套预设', bars: [44, 52, 58, 72, 86, 82, 74, 62, 56, 48] },
+        bass: { name: '重低音 · 15 套预设', bars: [92, 88, 76, 60, 48, 44, 46, 52, 58, 50] },
+        surround: { name: '3D 环绕 · 15 套预设', bars: [62, 70, 56, 68, 78, 74, 84, 88, 76, 68] },
+        vinyl: { name: '黑胶质感 · 15 套预设', bars: [68, 74, 72, 66, 60, 54, 46, 38, 32, 26] },
+      };
+
+      document.querySelectorAll('[data-eq-demo]').forEach((root) => {
+        if (root.getAttribute('data-bound') === '1') return;
+        root.setAttribute('data-bound', '1');
+        const bars = root.querySelectorAll('[data-eq-bar]');
+        const nameEl = root.querySelector('[data-eq-name]');
+        const presetBtns = root.querySelectorAll('[data-eq-preset]');
+        const ambientBtns = root.querySelectorAll('[data-ambient-btn]');
+
+        presetBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-eq-preset');
+            const preset = key ? EQ_PRESETS[key] : null;
+            if (!preset) return;
+
+            presetBtns.forEach((item) => item.classList.toggle('is-active', item === btn));
+            if (nameEl) nameEl.textContent = preset.name;
+            bars.forEach((bar, index) => {
+              bar.style.height = `${preset.bars[index] ?? 50}%`;
+            });
+          });
+        });
+
+        ambientBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            btn.classList.toggle('is-active');
           });
         });
       });
 
-      ambientBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          btn.classList.toggle('is-active');
+      // 分享海报配色主题切换微交互
+      document.querySelectorAll('[data-poster-demo]').forEach((root) => {
+        if (root.getAttribute('data-bound') === '1') return;
+        root.setAttribute('data-bound', '1');
+        const card = root.querySelector('[data-poster-card]');
+        const btns = root.querySelectorAll('[data-theme-btn]');
+        btns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const theme = btn.getAttribute('data-theme-btn') || 'midnight';
+            btns.forEach((item) => item.classList.toggle('is-active', item === btn));
+            if (card) card.setAttribute('data-poster-theme', theme);
+          });
         });
       });
-    });
+    };
 
-    // 分享海报配色主题切换微交互
-    document.querySelectorAll('[data-poster-demo]').forEach((root) => {
-      const card = root.querySelector('[data-poster-card]');
-      const btns = root.querySelectorAll('[data-theme-btn]');
-      btns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const theme = btn.getAttribute('data-theme-btn') || 'midnight';
-          btns.forEach((item) => item.classList.toggle('is-active', item === btn));
-          if (card) card.setAttribute('data-poster-theme', theme);
-        });
-      });
-    });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initFeaturePreviews, { once: true });
+    } else {
+      initFeaturePreviews();
+    }
   })();
 </script>
 
 <style>
+  .gallery-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
   .shot-card {
     border-radius: var(--radius-lg);
     overflow: hidden;
   }
 
-  .shot-bar {
+  /* 同尺寸多图叠放原地 Crossfade，切换外观时不闪烁、不抖动 */
+  .shot-media {
+    display: grid;
+    background-color: #0b0d11;
+  }
+
+  .shot-pane {
+    grid-area: 1 / 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms ease;
+  }
+
+  .shot-pane.is-active {
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+  }
+
+  .shot-pane img {
+    width: 100%;
+    height: auto;
+  }
+
+  .gallery-controls {
     display: flex;
-    justify-content: flex-end;
-    padding: 10px 14px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-    background-color: rgba(14, 17, 22, 0.9);
+    justify-content: center;
+  }
+
+  /* 桌面歌词与迷你小窗专属暗色展示台：按原图清晰度展示，不强行放大 */
+  .floating-stage {
+    position: relative;
+    border-radius: var(--radius-lg);
+    padding: 26px 24px;
+    overflow: hidden;
+  }
+
+  .floating-stage-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(58% 68% at 18% 20%, rgba(27, 68, 177, 0.24), transparent 68%),
+      radial-gradient(52% 62% at 82% 82%, rgba(92, 225, 230, 0.14), transparent 68%),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: auto, auto, 32px 32px, 32px 32px;
+  }
+
+  .floating-stage-inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .floating-piece {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .floating-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .floating-shot-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(8, 10, 14, 0.62);
+  }
+
+  .floating-shot {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.52);
   }
 
   .shot-tabs {
+    position: relative;
     display: inline-flex;
+    align-items: center;
     gap: 2px;
-    padding: 3px;
+    padding: 4px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     background-color: rgba(255, 255, 255, 0.03);
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .shot-tab-indicator {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.11);
+    box-shadow:
+      inset 0 1px rgba(255, 255, 255, 0.16),
+      0 1px 4px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, width;
+  }
+
+  .shot-tab-indicator.is-ready {
+    opacity: 1;
+  }
+
+  .shot-tab-indicator.is-animated {
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .shot-tab-indicator::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: -1px;
+    height: 1.5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
   }
 
   .shot-tab {
+    position: relative;
+    z-index: 1;
     border: 0;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 12px;
-    padding: 4px 11px;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 5px 13px;
     border-radius: 999px;
     cursor: pointer;
+    white-space: nowrap;
+    transition: color 160ms ease;
   }
 
-  .shot-tab.is-active {
-    background-color: rgba(255, 255, 255, 0.12);
+  .shot-tab:hover {
     color: var(--text-primary);
   }
 
-  .shot-media img {
-    width: 100%;
-    height: auto;
+  .shot-tab.is-active {
+    color: var(--text-primary);
   }
 
   /* 精制交互微演示容器 */

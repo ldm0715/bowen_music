@@ -56,12 +56,15 @@
 
 | 文件名 | 生效位置 | 当前状态 |
 | --- | --- | --- |
-| `main.png` | Hero 展示台「主界面」 | 已就绪（同步自 `docs/images/main.png`） |
-| `lyrics.png` | Hero 展示台「沉浸歌词」+ 卖点 1 | 已就绪（同步自 `docs/images/lyrics.png`） |
-| `lyrics-styles.png` | 卖点 1「封面外观」切换 | 预留槽位 |
-| `desktop-lyrics.png` | Hero 展示台「桌面歌词」标签 + 卖点 2 | 预留槽位（缺图时显示桌面歌词与小窗微演示） |
-| `mini-player.png` | 卖点 2「迷你小窗」切换 | 预留槽位 |
-| `tray-panel.png` | 卖点 2「托盘效率面板」切换 | 预留槽位 |
+| `main.png` | Hero 展示台「主界面」 | 已就绪 |
+| `mv.png` | Hero 展示台「沉浸 MV」 | 已就绪 |
+| `lyrics-cover.png` | Hero 展示台「全屏沉浸歌词」+ 卖点 1「方形封面」 | 已就绪 |
+| `lyrics-Vinyl.png` | 卖点 1「黑胶唱片」切换 | 已就绪 |
+| `lyrics-Mp3.png` | 卖点 1「简易随身听」切换 | 已就绪 |
+| `lycris-Tapes.png` / `lyrics-tapes.png` | 卖点 1「磁带机」切换 | 已就绪 |
+| `desktop-lyrics.png` | 卖点 2：桌面歌词（同框展示） | 已就绪 |
+| `mini-player.png` | 卖点 2：迷你小窗（同框展示） | 已就绪 |
+| `tray-panel.png` | 卖点 2：托盘效率面板（同框追加） | 预留槽位 |
 | `customize.png` | 卖点 3：歌词外观与字体位置调节 | 预留槽位（缺图时显示可实时调节的微演示） |
 | `customize-bg.png` | 卖点 3「外壳背景模式」切换 | 预留槽位 |
 | `comments.png` | 卖点 4：评论、收藏与 SMTC | 预留槽位（缺图时显示可交互微演示） |

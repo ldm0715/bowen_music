@@ -2,8 +2,12 @@ import type { ImageMetadata } from 'astro';
 
 export type ScreenshotSlot =
   | 'main'
+  | 'mv'
   | 'lyrics'
-  | 'lyrics-styles'
+  | 'lyrics-cover'
+  | 'lyrics-vinyl'
+  | 'lyrics-mp3'
+  | 'lyrics-tapes'
   | 'desktop-lyrics'
   | 'mini-player'
   | 'tray-panel'
@@ -28,6 +32,18 @@ for (const [filePath, mod] of Object.entries(modules)) {
   byName.set(baseName, mod.default);
 }
 
+const ALIASES: Partial<Record<ScreenshotSlot, string[]>> = {
+  'lyrics-cover': ['lyrics-cover', 'lyrics'],
+  'lyrics-tapes': ['lyrics-tapes', 'lycris-tapes', 'lyrics-cassette'],
+};
+
 export function getScreenshot(slot: ScreenshotSlot): ImageMetadata | undefined {
-  return byName.get(slot);
+  const candidates = ALIASES[slot] ?? [slot];
+  for (const key of candidates) {
+    const found = byName.get(key);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
 }

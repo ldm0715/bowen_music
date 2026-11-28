@@ -9,7 +9,6 @@ interface Props {
 const { release } = Astro.props;
 const downloadIcon = getFluentIcon('arrow_download', 20);
 const zipIcon = getFluentIcon('folder_zip', 20);
-const checkIcon = getFluentIcon('checkmark', 20);
 const externalIcon = getFluentIcon('open', 20);
 ---
 
@@ -36,15 +35,15 @@ const externalIcon = getFluentIcon('open', 20);
         <p class="dl-desc">不确定选哪个就下这一版，向导安装后自动建好开始菜单与独立 AUMID 快捷方式。</p>
         <ul class="dl-specs">
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span>内置运行环境，无需预装 .NET</span>
           </li>
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span>支持应用内自动检查更新与安装</span>
           </li>
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span><code data-release-setup-name>{release.setupFileName}</code></span>
           </li>
         </ul>
@@ -63,15 +62,15 @@ const externalIcon = getFluentIcon('open', 20);
         <p class="dl-desc">不想走安装向导、又希望在任意机器上解压就能直接打开听歌时选用。</p>
         <ul class="dl-specs">
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span>自带完整运行时，解压即用</span>
           </li>
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span>适合 U 盘随身携带或免安装环境</span>
           </li>
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span><code data-release-portable-name>{release.portableFileName}</code></span>
           </li>
         </ul>
@@ -90,15 +89,15 @@ const externalIcon = getFluentIcon('open', 20);
         <p class="dl-desc">已装过 .NET 10 桌面运行时、或想尽量压缩下载体积时使用，缺环境会弹窗引导。</p>
         <ul class="dl-specs">
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span>体积较自包含版减少近一半</span>
           </li>
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span>需系统已装 .NET 10 Desktop Runtime</span>
           </li>
           <li>
-            <span class="icon spec-icon" set:html={checkIcon} />
+            <span class="spec-dot" aria-hidden="true"></span>
             <span><code data-release-noruntime-name>{release.noRuntimePortableFileName}</code></span>
           </li>
         </ul>
@@ -225,11 +224,13 @@ const externalIcon = getFluentIcon('open', 20);
     word-break: break-all;
   }
 
-  .spec-icon {
-    width: 15px;
-    height: 15px;
-    margin-top: 2px;
-    color: var(--accent);
+  .spec-dot {
+    width: 2px;
+    height: 12px;
+    margin-top: 4px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: linear-gradient(180deg, var(--accent) 0%, rgba(92, 225, 230, 0.32) 100%);
   }
 
   .dl-action {
