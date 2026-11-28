@@ -1281,7 +1281,7 @@
         <Grid
             x:Name="QueueOverlay"
             Grid.Row="1"
-            Visibility="{x:Bind local:Formats.Visible(Queue.IsOpen), Mode=OneWay}">
+            Visibility="Collapsed">
             <Rectangle Fill="Transparent" Tapped="OnQueueDismissTapped" />
             <Border
                 x:Name="QueuePane"

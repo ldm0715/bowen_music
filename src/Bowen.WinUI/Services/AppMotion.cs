@@ -21,6 +21,59 @@ internal static class AppMotion
     public static readonly TimeSpan Expand = TimeSpan.FromMilliseconds(440);
     public static readonly TimeSpan Collapse = TimeSpan.FromMilliseconds(340);
 
+    /// <summary>左右侧滑抽屉的位移与进出时长。</summary>
+    public const float SidePanelSlideDistance = 28;
+    public static readonly TimeSpan SidePanelEnterDuration = TimeSpan.FromMilliseconds(220);
+    public static readonly TimeSpan SidePanelExitDuration = TimeSpan.FromMilliseconds(180);
+
+    /// <summary>打开侧滑面板：恢复命中、显示覆盖层并从指定水平偏移滑入淡入。</summary>
+    public static void OpenSidePanel(FrameworkElement overlay, FrameworkElement pane, float fromX)
+    {
+        overlay.IsHitTestVisible = true;
+        overlay.Visibility = Visibility.Visible;
+        _ = EnterAsync(pane, fromX, 0, SidePanelEnterDuration);
+    }
+
+    /// <summary>
+    /// 关闭侧滑面板：反向滑回并淡出，完成后再收起覆盖层并复位合成状态。
+    /// 若退场中途再次打开，<see cref="ExitAsync"/> 返回 false，后续收起自动放弃。
+    /// </summary>
+    public static async Task CloseSidePanelAsync(
+        FrameworkElement overlay,
+        FrameworkElement pane,
+        float toX,
+        bool immediate = false,
+        Action? onCollapsed = null)
+    {
+        if (overlay.Visibility != Visibility.Visible)
+        {
+            onCollapsed?.Invoke();
+            return;
+        }
+
+        if (immediate || !IsEnabled)
+        {
+            CollapseSidePanel(overlay, pane, onCollapsed);
+            return;
+        }
+
+        // 退场期间不拦截指针，避免遮罩挡住底下交互或重复触发关闭。
+        overlay.IsHitTestVisible = false;
+        if (!await ExitAsync(pane, toX, 0, SidePanelExitDuration))
+            return;
+
+        CollapseSidePanel(overlay, pane, onCollapsed);
+    }
+
+    private static void CollapseSidePanel(FrameworkElement overlay, FrameworkElement pane, Action? onCollapsed)
+    {
+        // 先收树再复位，防止透明度瞬间写回 1 导致收起时闪回一帧。
+        overlay.Visibility = Visibility.Collapsed;
+        overlay.IsHitTestVisible = true;
+        Reset(pane);
+        onCollapsed?.Invoke();
+    }
+
     private sealed class MotionState
     {
         public Action? Cancel;

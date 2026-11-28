@@ -360,6 +360,8 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
             _closed = true;
             _immersiveMotionVersion++;
             AppMotion.Reset(ImmersiveHost);
+            CloseQueue(immediate: true);
+            HidePlaylistsPane(immediate: true);
             _coverMotion?.Dispose();
             _coverTransitions?.Dispose();
             Theme.Transition = null;
@@ -409,8 +411,9 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         _coverTransitions = new CoverTransitionAnimator(ShellRoot, CoverMotionOverlay);
         _coverMotion = new CoverDropAnimation(_coverTransitions, playerBar.CoverAnimationTarget, playback);
 
-        // 抽屉的滑入用 Translation 独立于布局（与歌词页的评论面板同一套），先打开这个通道。
+        // 抽屉的滑入滑出走 AppMotion（Translation 独立于布局），先打开通道。
         ElementCompositionPreview.SetIsTranslationEnabled(QueuePane, true);
+        ElementCompositionPreview.SetIsTranslationEnabled(PlaylistsPane, true);
 
         _login.AccountChanged += OnAccountChanged;
         playback.ScopeSwitched += OnQueueScopeSwitched;
@@ -436,7 +439,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// <summary>播放条上方那条浮层通知。全应用唯一的短提示出口。</summary>
     public NotificationViewModel Notifications { get; }
 
-    /// <summary>右侧播放队列抽屉。绑在 <c>QueueOverlay</c> 的显隐上。</summary>
+    /// <summary>右侧播放队列抽屉的状态；<c>QueueOverlay</c> 的显隐由代码配合侧滑动画接管。</summary>
     public PlayQueueViewModel Queue { get; }
 
     /// <summary>标题栏那颗小窗按钮的开关。</summary>
@@ -1881,25 +1884,32 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         }
 
         Queue.IsOpen = true;
-        _queuePanel ??= new PlayQueuePanel { ViewModel = Queue };
-        _queuePanel.ClearRequested += OnClearQueueRequested;
-        _queuePanel.CloseRequested += OnQueueCloseRequested;
-        QueuePane.Child = _queuePanel;
+        if (_queuePanel is null)
+        {
+            _queuePanel = new PlayQueuePanel { ViewModel = Queue };
+            _queuePanel.ClearRequested += OnClearQueueRequested;
+            _queuePanel.CloseRequested += OnQueueCloseRequested;
+            QueuePane.Child = _queuePanel;
+        }
 
-        // Translation 独立于 XAML 布局，只给抽屉一个轻微的滑入动画。收起时不放动画：
-        // 元素马上就 Collapsed 了，看不着。
-        var visual = ElementCompositionPreview.GetElementVisual(QueuePane);
-        using var slide = visual.Compositor.CreateScalarKeyFrameAnimation();
-        slide.InsertKeyFrame(0, 28);
-        slide.InsertKeyFrame(1, 0);
-        slide.Duration = TimeSpan.FromMilliseconds(220);
-        visual.StartAnimation("Translation.X", slide);
+        AppMotion.OpenSidePanel(QueueOverlay, QueuePane, AppMotion.SidePanelSlideDistance);
     }
 
-    private void CloseQueue()
+    private void CloseQueue(bool immediate = false)
     {
+        if (!Queue.IsOpen && QueueOverlay.Visibility != Visibility.Visible) return;
         Queue.IsOpen = false;
-        if (_queuePanel is null) return;
+        _ = AppMotion.CloseSidePanelAsync(
+            QueueOverlay,
+            QueuePane,
+            AppMotion.SidePanelSlideDistance,
+            immediate,
+            ReleaseQueuePanel);
+    }
+
+    private void ReleaseQueuePanel()
+    {
+        if (Queue.IsOpen || _queuePanel is null) return;
         _queuePanel.ClearRequested -= OnClearQueueRequested;
         _queuePanel.CloseRequested -= OnQueueCloseRequested;
         QueuePane.Child = null;
@@ -2182,7 +2192,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         // 展开态自己有那一段，浮层就没用了；收起时反过来，浮层不该留着。
         if (!compact)
         {
-            HidePlaylistsPane();
+            HidePlaylistsPane(immediate: true);
         }
 
         // 展开之后页脚才量得到高度。
@@ -2192,14 +2202,25 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// <summary>收起态：轨道上那颗图标点一下开、再点一下关。</summary>
     private void TogglePlaylistsPane()
     {
-        _playlistsPaneOpen = !_playlistsPaneOpen;
-        PlaylistsOverlay.Visibility = _playlistsPaneOpen ? Visibility.Visible : Visibility.Collapsed;
+        if (_playlistsPaneOpen)
+        {
+            HidePlaylistsPane();
+            return;
+        }
+
+        _playlistsPaneOpen = true;
+        AppMotion.OpenSidePanel(PlaylistsOverlay, PlaylistsPane, -AppMotion.SidePanelSlideDistance);
     }
 
-    private void HidePlaylistsPane()
+    private void HidePlaylistsPane(bool immediate = false)
     {
+        if (!_playlistsPaneOpen && PlaylistsOverlay.Visibility != Visibility.Visible) return;
         _playlistsPaneOpen = false;
-        PlaylistsOverlay.Visibility = Visibility.Collapsed;
+        _ = AppMotion.CloseSidePanelAsync(
+            PlaylistsOverlay,
+            PlaylistsPane,
+            -AppMotion.SidePanelSlideDistance,
+            immediate);
     }
 
     /// <summary>点面板以外的地方收起。与播放队列抽屉同一种收法。</summary>

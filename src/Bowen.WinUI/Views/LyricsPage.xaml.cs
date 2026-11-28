@@ -419,6 +419,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         AppMotion.Reset(BackdropLayer);
         AppMotion.Reset(ContentLayer);
         AppMotion.Reset(CommentsOverlay);
+        AppMotion.Reset(AppearanceOverlay);
         foreach (var element in new FrameworkElement[]
         {
             LyricsTitleBar, HeadingHost, ControlDeck, PositionSlider, SpectrumHost, CanvasHost, CoverDeck,
@@ -535,6 +536,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             Vector3.One, Vector3.One, ExitContentDuration);
         _ = AppMotion.PlayAsync(CommentsOverlay, Vector3.Zero, rise, 1, 0,
             Vector3.One, Vector3.One, ExitContentDuration);
+        _ = AppMotion.PlayAsync(AppearanceOverlay, Vector3.Zero, rise, 1, 0,
+            Vector3.One, Vector3.One, ExitContentDuration);
         return AppMotion.PlayAsync(BackdropLayer, Vector3.Zero, Vector3.Zero, 1, 0,
             Vector3.One, Vector3.One, ExitBackdropDuration);
     }
@@ -563,7 +566,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         CancelCoverEntrance();
         if (_themeRoot is not null) _themeRoot.ActualThemeChanged -= OnAppThemeChanged;
         _themeRoot = null;
-        CloseComments(restoreFocus: false);
+        CloseComments(restoreFocus: false, immediate: true);
         Comments.CancelBadgeRequest();
         _chromeTimer.Stop();
         _pointerTimer.Stop();
@@ -581,7 +584,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _volumePopupOpen = false;
         _moreFlyoutOpen = false;
         _shareFlyoutOpen = false;
-        CloseAppearance(restoreFocus: false);
+        CloseAppearance(restoreFocus: false, immediate: true);
         MoreFlyout.Hide();
         ShareFlyout.Hide();
         _progressSeeking = _keyboardSeeking = false;
@@ -1778,13 +1781,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         ProgressTimePopup.IsOpen = false;
         ShowChrome();
         _chromeTimer.Stop();
-        // Translation 独立于 XAML 布局，只给抽屉一个轻微的滑入动画。
-        var visual = ElementCompositionPreview.GetElementVisual(CommentsPane);
-        using var slide = visual.Compositor.CreateScalarKeyFrameAnimation();
-        slide.InsertKeyFrame(0, 28);
-        slide.InsertKeyFrame(1, 0);
-        slide.Duration = TimeSpan.FromMilliseconds(220);
-        visual.StartAnimation("Translation.X", slide);
+        AppMotion.OpenSidePanel(CommentsOverlay, CommentsPane, AppMotion.SidePanelSlideDistance);
         // 在点击这一刻取焦点来源：等下一拍时焦点可能已经被面板内部接管。
         var focusState = CurrentFocusVisualState;
         DispatcherQueue.TryEnqueue(() =>
@@ -1794,13 +1791,17 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         await loading;
     }
 
-    private void CloseComments(bool restoreFocus = true)
+    private void CloseComments(bool restoreFocus = true, bool immediate = false)
     {
         var wasOpen = Comments.IsOpen;
-        Comments.Close();
-        // ★ 用 Programmatic 而不是 Keyboard：Keyboard 会画出焦点框，收起评论后那颗按钮上
-        //   留一圈光圈，看着像选中态没清掉。Programmatic 同样把焦点移回去（键盘继续往下走不受影响），
-        //   只是不画那圈框。
+        if (!wasOpen && CommentsOverlay.Visibility != Visibility.Visible) return;
+        if (wasOpen) Comments.Close();
+        _ = AppMotion.CloseSidePanelAsync(
+            CommentsOverlay,
+            CommentsPane,
+            AppMotion.SidePanelSlideDistance,
+            immediate);
+        // 用 Programmatic 而不是 Keyboard：避免收起后按钮上留下焦点框。
         if (wasOpen && restoreFocus) CommentsButton.FocusButton(FocusState.Programmatic);
         ScheduleChromeHide();
     }
@@ -3119,16 +3120,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _chromeTimer.Stop();
         SyncAppearanceControls();
         SyncPanelThemes();
-        AppearanceOverlay.Visibility = Visibility.Visible;
         AppearancePane.MaxHeight = Math.Max(0, ActualHeight - 190);
-
-        // 从左侧滑入，与评论面板从右侧滑入对称。
-        var visual = ElementCompositionPreview.GetElementVisual(AppearancePane);
-        using var slide = visual.Compositor.CreateScalarKeyFrameAnimation();
-        slide.InsertKeyFrame(0, -28);
-        slide.InsertKeyFrame(1, 0);
-        slide.Duration = TimeSpan.FromMilliseconds(220);
-        visual.StartAnimation("Translation.X", slide);
+        AppMotion.OpenSidePanel(AppearanceOverlay, AppearancePane, -AppMotion.SidePanelSlideDistance);
 
         ShowChrome();
         var focusState = CurrentFocusVisualState;
@@ -3138,12 +3131,17 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         });
     }
 
-    private void CloseAppearance(bool restoreFocus = true)
+    private void CloseAppearance(bool restoreFocus = true, bool immediate = false)
     {
-        if (!_appearanceOpen) return;
+        var wasOpen = _appearanceOpen;
+        if (!wasOpen && AppearanceOverlay.Visibility != Visibility.Visible) return;
         _appearanceOpen = false;
-        AppearanceOverlay.Visibility = Visibility.Collapsed;
-        if (restoreFocus) AppearanceButton.Focus(FocusState.Programmatic);
+        _ = AppMotion.CloseSidePanelAsync(
+            AppearanceOverlay,
+            AppearancePane,
+            -AppMotion.SidePanelSlideDistance,
+            immediate);
+        if (wasOpen && restoreFocus) AppearanceButton.Focus(FocusState.Programmatic);
         ScheduleChromeHide();
     }
 

@@ -1954,9 +1954,8 @@
                 </Grid>
             </Border>
         </Grid>
-        <!-- 实色面板保证封面颜色和动态背景不会透过正文；空白区点击收起。 -->
-        <Grid x:Name="CommentsOverlay" Margin="0,72,0,94"
-            Visibility="{x:Bind local:Formats.Visible(Comments.IsOpen), Mode=OneWay}">
+        <!-- 实色面板保证封面颜色和动态背景不会透过正文；空白区点击收起。显隐由代码配合侧滑动画接管。 -->
+        <Grid x:Name="CommentsOverlay" Margin="0,72,0,94" Visibility="Collapsed">
             <Rectangle Fill="Transparent" Tapped="OnCommentsDismissTapped" />
             <Border x:Name="CommentsPane" Width="420" HorizontalAlignment="Right" Margin="12,0,20,12"
                 Background="{ThemeResource CommentPanelBackgroundBrush}" BorderBrush="{ThemeResource CommentBorderBrush}" BorderThickness="1" CornerRadius="16">
