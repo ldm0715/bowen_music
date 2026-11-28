@@ -175,6 +175,9 @@ public sealed partial class SongCommentsViewModel : ObservableObject
     public partial string RepliesError { get; set; } = "";
 
     [ObservableProperty]
+    public partial LoadErrorInfo? LoadError { get; set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PublishCommand))]
     [NotifyPropertyChangedFor(nameof(DraftCount))]
     public partial string DraftText { get; set; } = "";
@@ -226,6 +229,7 @@ public sealed partial class SongCommentsViewModel : ObservableObject
     public bool IsLoadingMore => IsLoading && HasItems;
     public bool ShowInitialError => LoadFailed && !HasItems;
     public bool ShowInitialRetry => ShowInitialError && !CommentsUnavailable;
+    public bool ShowInitialUnavailable => ShowInitialError && CommentsUnavailable;
     public bool ShowMoreError => LoadFailed && HasItems;
     public bool ShowEnd => HasLoaded && HasItems && !HasMore && !IsLoading && !LoadFailed;
     public bool ShowRepliesEmpty => RepliesHasLoaded && Replies.Count == 0 && !IsRepliesLoading && !RepliesLoadFailed;
@@ -372,6 +376,7 @@ public sealed partial class SongCommentsViewModel : ObservableObject
         IsLoading = false;
         LoadFailed = false;
         ErrorMessage = "";
+        LoadError = null;
         return LoadPageAsync();
     }
 
@@ -411,6 +416,7 @@ public sealed partial class SongCommentsViewModel : ObservableObject
         IsLoading = true;
         LoadFailed = false;
         ErrorMessage = "";
+        LoadError = null;
         UpdateState();
         try
         {
@@ -433,12 +439,14 @@ public sealed partial class SongCommentsViewModel : ObservableObject
             if (CommentsUnavailable)
             {
                 HasMore = false;
+                LoadError = null;
                 ErrorMessage = "这首歌的音源暂不支持评论。";
                 _logger.LogInformation("歌曲 {MusicId} 的音源 id 超出评论服务支持范围", _musicId);
             }
             else
             {
                 _logger.LogWarning(ex, "歌曲 {MusicId} 评论加载失败", _musicId);
+                LoadError = LoadErrorInfo.FromException(ex);
                 ErrorMessage = HasItems ? "更多评论暂时加载失败，请重试。" : "评论暂时加载失败，请稍后重试。";
             }
         }
@@ -617,7 +625,7 @@ public sealed partial class SongCommentsViewModel : ObservableObject
     private void UpdateState()
     {
         foreach (var property in new[] { nameof(HasItems), nameof(IsEmpty), nameof(IsInitialLoading), nameof(IsLoadingMore),
-            nameof(ShowInitialError), nameof(ShowInitialRetry), nameof(ShowMoreError), nameof(ShowEnd), nameof(ShowRepliesEmpty),
+            nameof(ShowInitialError), nameof(ShowInitialRetry), nameof(ShowInitialUnavailable), nameof(ShowMoreError), nameof(ShowEnd), nameof(ShowRepliesEmpty),
             nameof(ShowRepliesEnd) }) OnPropertyChanged(property);
         LoadMoreRepliesCommand.NotifyCanExecuteChanged();
     }

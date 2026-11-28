@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Bowen.Core.Api;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.Core.Models.AudioMemory;
 using Bowen.WinUI.Playback;
@@ -50,6 +51,7 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyPropertyChangedFor(nameof(ShowError))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -57,6 +59,10 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
     [NotifyPropertyChangedFor(nameof(ShowEmpty))]
     [NotifyPropertyChangedFor(nameof(ShowError))]
     public partial bool HasError { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowError))]
+    public partial LoadErrorInfo? Error { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
@@ -78,7 +84,7 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
     public bool ShowEmpty => HasLoaded && !HasError && TotalCount == 0;
 
-    public bool ShowError => HasError && !IsBusy;
+    public bool ShowError => HasError && !IsBusy && Error is not null;
 
     public string StatusText
     {
@@ -91,7 +97,7 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
             if (HasError)
             {
-                return "加载失败";
+                return "";
             }
 
             if (!HasLoaded)
@@ -137,6 +143,7 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
         TotalPlays = 0;
         HasLoaded = false;
         HasError = false;
+        Error = null;
         IsBusy = false;
         RaiseRestChanged();
     }
@@ -156,6 +163,7 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
         IsBusy = true;
         HasError = false;
+        Error = null;
 
         try
         {
@@ -168,6 +176,12 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
             if (ranking is null)
             {
+                Error = LoadErrorInfo.Create(
+                    LoadErrorKind.Server,
+                    "加载失败",
+                    "暂时无法获取本周最爱，请稍后重试。",
+                    "EMPTY_RESPONSE",
+                    "服务端未返回排行数据");
                 HasError = true;
                 HasLoaded = false;
                 return;
@@ -183,6 +197,7 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "本周最爱读取失败");
+            Error = LoadErrorInfo.FromException(ex);
             HasError = true;
             HasLoaded = false;
         }

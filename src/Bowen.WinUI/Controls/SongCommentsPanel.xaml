@@ -221,13 +221,15 @@
                 <TextBlock Text="先听听这首歌吧" FontSize="12" Foreground="{ThemeResource CommentSecondaryTextBrush}" HorizontalAlignment="Center" />
             </StackPanel>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="280"
-                Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}">
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialUnavailable), Mode=OneWay}">
                 <controls:Icon Foreground="{ThemeResource CommentSecondaryTextBrush}" Size="28" Data="{StaticResource IconChat}" />
                 <TextBlock Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" FontSize="13"
-                    Foreground="{ThemeResource CommentErrorBrush}" TextWrapping="Wrap" TextAlignment="Center" />
-                <Button Content="重试" Command="{x:Bind ViewModel.RetryCommand}" HorizontalAlignment="Center"
-                    Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialRetry), Mode=OneWay}" />
+                    Foreground="{ThemeResource CommentSecondaryTextBrush}" TextWrapping="Wrap" TextAlignment="Center" />
             </StackPanel>
+            <controls:LoadErrorView
+                Error="{x:Bind ViewModel.LoadError, Mode=OneWay}"
+                RetryCommand="{x:Bind ViewModel.RetryCommand}"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialRetry), Mode=OneWay}" />
         </Grid>
         <controls:VirtualizedListView x:Name="RepliesList" Grid.Row="2" ItemsSource="{x:Bind ViewModel.Replies}"
             controls:AutoPaging.Command="{x:Bind ViewModel.LoadMoreRepliesCommand}"

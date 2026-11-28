@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Bowen.Core.Api;
 using Bowen.Core.Api.Paging;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.Core.Services.Abstractions;
 using Bowen.WinUI.Playback;
@@ -67,6 +68,7 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -78,8 +80,17 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     [NotifyPropertyChangedFor(nameof(CountText))]
     public partial bool LoadFailed { get; set; }
+
+    /// <summary>结构化的失败信息。首屏加载失败时由统一错误页展示。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
+    public partial LoadErrorInfo? Error { get; set; }
+
+    /// <summary>首屏为空且加载失败。页面据此显示居中错误页。</summary>
+    public bool ShowInitialError => LoadFailed && !IsBusy && Tracks.Count == 0 && Error is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CountText))]
@@ -185,6 +196,7 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
         IsBusy = true;
         HasMore = false;
         LoadFailed = false;
+        Error = null;
         CurrentTrack = null;
         Tracks.Clear();
         _cursor = new PagedCursor(PagingConvention.OneBased);
@@ -210,7 +222,8 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
         catch (Exception ex) when (!TryReportNotSignedIn(ex))
         {
             _logger.LogWarning(ex, "加载歌单曲目失败");
-            StatusText = $"加载失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            StatusText = "";
             LoadFailed = true;
         }
         finally
@@ -247,6 +260,7 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
 
         IsBusy = true;
         LoadFailed = false;
+        Error = null;
 
         try
         {
@@ -255,7 +269,11 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
         catch (Exception ex) when (!TryReportNotSignedIn(ex))
         {
             _logger.LogWarning(ex, "加载下一页失败");
-            StatusText = $"加载失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            if (Tracks.Count == 0)
+            {
+                StatusText = "";
+            }
             LoadFailed = true;
         }
         finally

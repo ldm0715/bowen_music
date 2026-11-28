@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using Bowen.Core.Api.Paging;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Services.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -43,6 +44,7 @@ public sealed class PagedList<T> : ObservableObject
     private bool _hasMore;
     private bool _isBusy;
     private bool _loadFailed;
+    private LoadErrorInfo? _error;
     private string _statusText = "";
 
     /// <param name="fetch">取一页。调用方在这里拼请求。</param>
@@ -111,6 +113,22 @@ public sealed class PagedList<T> : ObservableObject
         private set => SetDerived(ref _loadFailed, value);
     }
 
+    /// <summary>结构化的失败信息。列表为空且加载失败时由统一错误页展示。</summary>
+    public LoadErrorInfo? Error
+    {
+        get => _error;
+        private set
+        {
+            if (SetProperty(ref _error, value))
+            {
+                OnPropertyChanged(nameof(ShowInitialError));
+            }
+        }
+    }
+
+    /// <summary>首屏为空且加载失败。页面据此显示居中错误页，而非在计数行里塞报错。</summary>
+    public bool ShowInitialError => LoadFailed && !IsBusy && Items.Count == 0 && Error is not null;
+
     /// <summary>已经取完，且列表非空。页脚据此显示「没有更多了哦~」。</summary>
     public bool ShowEnd => _started && !IsBusy && !HasMore && !LoadFailed && Items.Count > 0;
 
@@ -148,6 +166,7 @@ public sealed class PagedList<T> : ObservableObject
         IsBusy = true;
         HasMore = false;
         LoadFailed = false;
+        Error = null;
         Items.Clear();
         _cursor = new PagedCursor(_convention);
 
@@ -158,7 +177,8 @@ public sealed class PagedList<T> : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "加载{What}失败", _what);
-            StatusText = $"加载失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            StatusText = "";
             LoadFailed = true;
         }
         finally
@@ -205,6 +225,7 @@ public sealed class PagedList<T> : ObservableObject
 
         IsBusy = true;
         LoadFailed = false;
+        Error = null;
 
         try
         {
@@ -213,7 +234,11 @@ public sealed class PagedList<T> : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "加载{What}的下一页失败", _what);
-            StatusText = $"加载失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            if (Items.Count == 0)
+            {
+                StatusText = "";
+            }
             LoadFailed = true;
         }
         finally
@@ -279,6 +304,7 @@ public sealed class PagedList<T> : ObservableObject
         {
             OnPropertyChanged(nameof(ShowEnd));
             OnPropertyChanged(nameof(ShowRetry));
+            OnPropertyChanged(nameof(ShowInitialError));
         }
     }
 

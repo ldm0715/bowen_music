@@ -18,23 +18,17 @@
     -->
     <Grid>
         <Grid.RowDefinitions>
-            <!-- 失败行：平时收起，占 0 高。放在表头下面而不是列表末尾 —— 失败时列表本身是空的 -->
+            <!-- 失败卡片：平时收起，占 0 高。放在表头下面而不是列表末尾 —— 失败时列表本身是空的 -->
             <RowDefinition Height="Auto" />
             <!-- 列表吃剩下的高度并自己滚 -->
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!--
-            拉取失败。**不能是 NavigationViewItem**：页脚里的导航项不触发 ItemInvoked，
-            也不进选中模型。所以这里就是一颗超链接按钮，与搜索面板的重试入口同一种形态。
-        -->
-        <HyperlinkButton
-            x:Name="RetryRow"
-            Margin="8,2,8,4"
-            Padding="0"
-            HorizontalAlignment="Left"
-            Click="OnRetryClick"
-            Content="歌单加载失败，点击重试"
+        <controls:LoadErrorView
+            x:Name="ErrorView"
+            Error="{x:Bind Error, Mode=OneWay}"
+            IsCompact="True"
+            RetryRequested="OnRetryRequested"
             Visibility="Collapsed" />
 
         <ListView

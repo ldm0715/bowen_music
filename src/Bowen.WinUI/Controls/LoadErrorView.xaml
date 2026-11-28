@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Bowen.WinUI.Controls.LoadErrorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bowen.WinUI.Controls"
+    IsTabStop="False">
+
+    <!--
+        统一的加载失败占位视图，支持标准页模式（内容区居中）与紧凑模式（侧栏/浮层窄区域）。
+        两种形态互斥切换，Error 为 null 时自身不占据视觉空间。
+    -->
+    <UserControl.Resources>
+        <Style x:Key="DetailContainerStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource SurfaceStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <!-- 标准页模式：图标 + 标题 + 摘要 + 错误代码/简要原因 + 重试/查看详情 -->
+        <StackPanel
+            x:Name="FullHost"
+            MaxWidth="400"
+            Padding="24,32"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="10"
+            Visibility="Collapsed">
+
+            <Border
+                Width="56"
+                Height="56"
+                HorizontalAlignment="Center"
+                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                CornerRadius="{StaticResource RadiusPill}">
+                <controls:Icon
+                    x:Name="FullIcon"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Size="28" />
+            </Border>
+
+            <TextBlock
+                x:Name="FullTitleText"
+                Margin="0,4,0,0"
+                HorizontalAlignment="Center"
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+
+            <TextBlock
+                x:Name="FullSummaryText"
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource BodyTextBlockStyle}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+
+            <Border
+                x:Name="FullBriefHost"
+                Margin="0,2,0,0"
+                Padding="10,5"
+                HorizontalAlignment="Center"
+                Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusSm}">
+                <TextBlock
+                    x:Name="FullBriefText"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="Wrap"
+                    MaxLines="2" />
+            </Border>
+
+            <StackPanel
+                Margin="0,8,0,0"
+                HorizontalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="FullRetryButton"
+                    MinWidth="84"
+                    Click="OnRetryClick"
+                    Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <controls:Icon Data="{StaticResource IconRefresh}" Size="14" />
+                        <TextBlock Text="重试" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    x:Name="FullDetailButton"
+                    MinWidth="84"
+                    Click="OnDetailClick"
+                    Content="查看详情" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- 紧凑模式：用于侧栏 200px 宽或收起态歌单浮层 -->
+        <Border
+            x:Name="CompactHost"
+            Margin="6,4"
+            Padding="10,10"
+            VerticalAlignment="Center"
+            Background="{ThemeResource ControlFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMd}"
+            Visibility="Collapsed">
+            <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:Icon
+                        x:Name="CompactIcon"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Size="16" />
+                    <TextBlock
+                        x:Name="CompactTitleText"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <TextBlock
+                    x:Name="CompactBriefText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    MaxLines="2"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="Wrap" />
+
+                <StackPanel
+                    Margin="0,4,0,0"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <Button
+                        x:Name="CompactRetryButton"
+                        MinWidth="0"
+                        Padding="10,4"
+                        Click="OnRetryClick"
+                        Content="重试"
+                        FontSize="12"
+                        Style="{StaticResource AccentButtonStyle}" />
+
+                    <Button
+                        x:Name="CompactDetailButton"
+                        MinWidth="0"
+                        Padding="10,4"
+                        Click="OnDetailClick"
+                        Content="查看详情"
+                        FontSize="12" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -180,6 +180,12 @@
             </GridView.Footer>
         </GridView>
 
+        <controls:LoadErrorView
+            Grid.Row="3"
+            Error="{x:Bind ViewModel.Albums.Error, Mode=OneWay}"
+            RetryCommand="{x:Bind ViewModel.Albums.ReloadCommand}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.Albums.ShowInitialError), Mode=OneWay}" />
+
         <Grid Grid.Row="4" Style="{StaticResource BowenPageFooter}">
             <ProgressRing
                 Style="{StaticResource BowenPageBusyRing}"

@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Bowen.Core.Api;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.UI.Xaml;
@@ -276,21 +278,37 @@ public sealed partial class BangListViewModel : ObservableObject
     public ICollectionView GroupedSections => _groupedSections.View;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
+    public partial LoadErrorInfo? Error { get; set; }
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "";
 
+    public bool ShowInitialError => !IsBusy && Sections.Count == 0 && Error is not null;
+
+    /// <summary>重新拉取排行榜。错误页重试按钮调用它。</summary>
+    [RelayCommand]
+    public Task ReloadAsync(CancellationToken cancellationToken = default)
+    {
+        _loaded = false;
+        return EnsureLoadedAsync(cancellationToken);
+    }
+
     /// <summary>首次进入时调。<b>已经加载过就什么都不做。</b></summary>
     public async Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
     {
-        if (_loaded)
+        if (_loaded || IsBusy)
         {
             return;
         }
 
         _loaded = true;
         IsBusy = true;
+        Error = null;
         StatusText = "正在加载排行榜…";
 
         try
@@ -315,7 +333,8 @@ public sealed partial class BangListViewModel : ObservableObject
 
             // 失败要允许重试：把标志放回去，下次进来会再试一次。
             _loaded = false;
-            StatusText = $"加载失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            StatusText = "";
         }
         finally
         {

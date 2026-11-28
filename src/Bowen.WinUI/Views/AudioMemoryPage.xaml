@@ -470,20 +470,14 @@
                             TextWrapping="Wrap"
                             Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.ShowEmpty), Mode=OneWay}" />
 
-                        <StackPanel
-                            Margin="4,24,4,0"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.ShowError), Mode=OneWay}">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="加载失败" />
-                            <Button Command="{x:Bind ViewModel.Weekly.ReloadCommand}" Content="重试" />
-                        </StackPanel>
-
                     </StackPanel>
                 </ScrollViewer>
+
+                <controls:LoadErrorView
+                    Grid.Row="1"
+                    Error="{x:Bind ViewModel.Weekly.Error, Mode=OneWay}"
+                    RetryCommand="{x:Bind ViewModel.Weekly.ReloadCommand}"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.ShowError), Mode=OneWay}" />
 
                 <ProgressRing
                     Grid.Row="2"
@@ -886,20 +880,14 @@
                             TextWrapping="Wrap"
                             Visibility="{x:Bind local:Formats.Visible(ViewModel.Report.ShowEmpty), Mode=OneWay}" />
 
-                        <StackPanel
-                            Margin="4,24,4,0"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            Visibility="{x:Bind local:Formats.Visible(ViewModel.Report.ShowError), Mode=OneWay}">
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="加载失败" />
-                            <Button Command="{x:Bind ViewModel.Report.ReloadCommand}" Content="重试" />
-                        </StackPanel>
-
                     </StackPanel>
                 </ScrollViewer>
+
+                <controls:LoadErrorView
+                    Grid.Row="1"
+                    Error="{x:Bind ViewModel.Report.Error, Mode=OneWay}"
+                    RetryCommand="{x:Bind ViewModel.Report.ReloadCommand}"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.Report.ShowError), Mode=OneWay}" />
 
                 <ProgressRing
                     Grid.Row="2"

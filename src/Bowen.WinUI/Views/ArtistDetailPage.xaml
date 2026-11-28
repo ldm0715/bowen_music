@@ -146,6 +146,12 @@
                 </controls:TrackListView.Footer>
             </controls:TrackListView>
 
+            <controls:LoadErrorView
+                Grid.Row="1"
+                Error="{x:Bind ViewModel.Tracks.Error, Mode=OneWay}"
+                RetryCommand="{x:Bind ViewModel.Tracks.ReloadCommand}"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.Tracks.ShowInitialError), Mode=OneWay}" />
+
             <ProgressRing
                 Grid.Row="2"
                 IsActive="{x:Bind ViewModel.Tracks.IsBusy, Mode=OneWay}"
@@ -340,6 +346,12 @@
                         ShowRetry="{x:Bind ViewModel.Albums.ShowRetry, Mode=OneWay}" />
                 </GridView.Footer>
             </GridView>
+
+            <controls:LoadErrorView
+                Grid.Row="1"
+                Error="{x:Bind ViewModel.Albums.Error, Mode=OneWay}"
+                RetryCommand="{x:Bind ViewModel.Albums.ReloadCommand}"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.Albums.ShowInitialError), Mode=OneWay}" />
 
             <!-- 刷新入口在计数那行的右端，这里只剩转圈（与其余页的页脚同形） -->
             <ProgressRing

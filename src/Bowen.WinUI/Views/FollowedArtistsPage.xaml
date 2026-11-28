@@ -153,6 +153,12 @@
             </GridView.Footer>
         </GridView>
 
+        <controls:LoadErrorView
+            Grid.Row="1"
+            Error="{x:Bind ViewModel.Artists.Error, Mode=OneWay}"
+            RetryCommand="{x:Bind ViewModel.Artists.ReloadCommand}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.Artists.ShowInitialError), Mode=OneWay}" />
+
         <!-- 刷新入口在标题右侧，这里只剩转圈（与其余页的页脚同形） -->
         <ProgressRing
             Grid.Row="2"

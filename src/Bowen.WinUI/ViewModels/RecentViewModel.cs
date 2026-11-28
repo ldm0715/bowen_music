@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.Core.Services.Abstractions;
 using Bowen.WinUI.Playback;
@@ -51,10 +52,17 @@ public sealed partial class RecentViewModel : ObservableObject
     public ObservableCollection<Track> Tracks { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
+    public partial LoadErrorInfo? Error { get; set; }
+
+    [ObservableProperty]
     public partial string StatusText { get; set; } = "";
+
+    public bool ShowInitialError => !IsBusy && Tracks.Count == 0 && Error is not null;
 
     [ObservableProperty]
     public partial Track? CurrentTrack { get; set; }
@@ -67,6 +75,7 @@ public sealed partial class RecentViewModel : ObservableObject
         }
 
         IsBusy = true;
+        Error = null;
 
         try
         {
@@ -86,7 +95,8 @@ public sealed partial class RecentViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "读取播放历史失败");
-            StatusText = $"读取失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            StatusText = "";
         }
         finally
         {

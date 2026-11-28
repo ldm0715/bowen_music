@@ -1223,7 +1223,7 @@
                     Grid.Row="1"
                     AutomationProperties.AutomationId="SidebarPlaylistList"
                     AutomationProperties.Name="创建的歌单"
-                    ErrorText="{x:Bind _sidebar.ErrorText, Mode=OneWay}"
+                    Error="{x:Bind _sidebar.Error, Mode=OneWay}"
                     ItemsSource="{x:Bind _sidebar.Playlists, Mode=OneWay}"
                     PlaylistInvoked="OnSidebarPlaylistInvoked"
                     RetryRequested="OnPlaylistsRetryRequested" />
@@ -1411,22 +1411,26 @@
                         </StackPanel>
                     </Grid>
 
-                    <controls:PlaylistListView
-                        x:Name="PanePlaylistList"
-                        Grid.Row="1"
-                        ItemsSource="{x:Bind _sidebar.Playlists, Mode=OneWay}"
-                        PlaylistInvoked="OnPanePlaylistInvoked" />
+                    <Grid Grid.Row="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                    <HyperlinkButton
-                        x:Name="PaneRetryRow"
-                        Grid.Row="1"
-                        Margin="8,2,8,4"
-                        Padding="0"
-                        VerticalAlignment="Top"
-                        HorizontalAlignment="Left"
-                        Click="OnPaneRetryClick"
-                        Content="歌单加载失败，点击重试"
-                        Visibility="Collapsed" />
+                        <controls:LoadErrorView
+                            x:Name="PaneErrorView"
+                            Grid.Row="0"
+                            Error="{x:Bind _sidebar.Error, Mode=OneWay}"
+                            IsCompact="True"
+                            RetryRequested="OnPlaylistsRetryRequested"
+                            Visibility="Collapsed" />
+
+                        <controls:PlaylistListView
+                            x:Name="PanePlaylistList"
+                            Grid.Row="1"
+                            ItemsSource="{x:Bind _sidebar.Playlists, Mode=OneWay}"
+                            PlaylistInvoked="OnPanePlaylistInvoked" />
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

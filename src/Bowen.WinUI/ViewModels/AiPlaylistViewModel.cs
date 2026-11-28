@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Bowen.Core.Api;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.Core.Models.Home;
 using Bowen.WinUI.Playback;
@@ -76,10 +77,17 @@ public sealed partial class AiPlaylistViewModel : ObservableObject
     public bool HasBigTitle => !string.IsNullOrWhiteSpace(BigTitle);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
+    public partial LoadErrorInfo? Error { get; set; }
+
+    [ObservableProperty]
     public partial string StatusText { get; set; } = "";
+
+    public bool ShowInitialError => !IsBusy && Tracks.Count == 0 && Error is not null;
 
     /// <summary>首次进入时调。<b>已经加载过就什么都不做。</b></summary>
     public async Task EnsureLoadedAsync(CancellationToken cancellationToken = default)
@@ -115,6 +123,7 @@ public sealed partial class AiPlaylistViewModel : ObservableObject
     private async Task LoadCoreAsync(CancellationToken cancellationToken)
     {
         IsBusy = true;
+        Error = null;
         StatusText = "正在加载…";
 
         try
@@ -147,7 +156,8 @@ public sealed partial class AiPlaylistViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "加载 AI 歌单 {Target} 失败", _target);
-            StatusText = $"加载失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            StatusText = "";
         }
         finally
         {

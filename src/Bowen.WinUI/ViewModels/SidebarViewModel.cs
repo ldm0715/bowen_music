@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Bowen.Core.Api;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
@@ -40,6 +41,10 @@ public sealed partial class SidebarViewModel : ObservableObject
     [ObservableProperty]
     public partial string? ErrorText { get; set; }
 
+    /// <summary>拉取失败的结构化错误，供侧栏与收起态浮层渲染统一错误块。</summary>
+    [ObservableProperty]
+    public partial LoadErrorInfo? Error { get; set; }
+
     /// <summary>
     /// 新建失败的原因。
     /// </summary>
@@ -74,6 +79,7 @@ public sealed partial class SidebarViewModel : ObservableObject
 
         IsBusy = true;
         ErrorText = null;
+        Error = null;
 
         try
         {
@@ -97,11 +103,14 @@ public sealed partial class SidebarViewModel : ObservableObject
             if (ex is BodianNotSignedInException)
             {
                 ErrorText = null;
+                Error = null;
             }
             else
             {
                 _logger.LogWarning(ex, "拉取自建歌单失败");
-                ErrorText = ex.Message;
+                var info = LoadErrorInfo.FromException(ex);
+                Error = info;
+                ErrorText = info.BriefText;
             }
         }
         finally
@@ -115,6 +124,7 @@ public sealed partial class SidebarViewModel : ObservableObject
     {
         Playlists.Clear();
         ErrorText = null;
+        Error = null;
         CreateErrorText = null;
     }
 

@@ -1,4 +1,5 @@
 using Bowen.Core.Api;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models.Login;
 using Bowen.Core.Services;
 using Bowen.WinUI.Services;
@@ -225,7 +226,7 @@ public sealed partial class LoginViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "扫码登录失败");
-            QrStatusText = $"登录出错：{ex.Message}";
+            QrStatusText = $"登录出错：{LoadErrorInfo.FromException(ex).BriefText}";
         }
         finally
         {
@@ -311,7 +312,7 @@ public sealed partial class LoginViewModel : ObservableObject
         {
             // 不记手机号。
             _logger.LogWarning(ex, "发送短信验证码失败");
-            PhoneStatusText = $"发送验证码出错：{ex.Message}";
+            PhoneStatusText = $"发送验证码出错：{LoadErrorInfo.FromException(ex).BriefText}";
         }
         finally
         {
@@ -338,7 +339,7 @@ public sealed partial class LoginViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "手机号登录失败");
-            PhoneStatusText = $"登录出错：{ex.Message}";
+            PhoneStatusText = $"登录出错：{LoadErrorInfo.FromException(ex).BriefText}";
         }
         finally
         {

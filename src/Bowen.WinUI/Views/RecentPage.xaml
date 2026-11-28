@@ -3,7 +3,8 @@
     x:Class="Bowen.WinUI.Views.RecentPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Bowen.WinUI.Controls">
+    xmlns:controls="using:Bowen.WinUI.Controls"
+    xmlns:local="using:Bowen.WinUI">
 
     <Grid Style="{StaticResource BowenPageRoot}">
         <Grid.RowDefinitions>
@@ -45,6 +46,12 @@
             Grid.Row="2"
             ItemsSource="{x:Bind ViewModel.Tracks}"
             TrackInvoked="OnTrackInvoked" />
+
+        <controls:LoadErrorView
+            Grid.Row="2"
+            Error="{x:Bind ViewModel.Error, Mode=OneWay}"
+            RetryCommand="{x:Bind ViewModel.ReloadCommand}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
 
         <ProgressRing
             Grid.Row="3"

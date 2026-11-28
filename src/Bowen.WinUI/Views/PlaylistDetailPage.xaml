@@ -228,6 +228,12 @@
             </controls:TrackListView.Footer>
         </controls:TrackListView>
 
+        <controls:LoadErrorView
+            Grid.Row="3"
+            Error="{x:Bind ViewModel.Error, Mode=OneWay}"
+            RetryCommand="{x:Bind ViewModel.ReloadCommand}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
+
         <!-- 页脚只剩进度环：刷新入口已经挪到上面的工具栏，「重新加载」按钮删掉了。 -->
         <ProgressRing
             Grid.Row="4"

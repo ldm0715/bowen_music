@@ -1,5 +1,6 @@
-using Bowen.WinUI.Services;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
+using Bowen.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -28,13 +29,13 @@ public sealed partial class SidebarPlaylistList : UserControl
             typeof(SidebarPlaylistList),
             new PropertyMetadata(null));
 
-    /// <summary>拉取失败的原因。非空时显示重试行，并把它挂在这一行的提示上。</summary>
-    public static readonly DependencyProperty ErrorTextProperty =
+    /// <summary>拉取失败的结构化错误。非空时显示紧凑错误卡片。</summary>
+    public static readonly DependencyProperty ErrorProperty =
         DependencyProperty.Register(
-            nameof(ErrorText),
-            typeof(string),
+            nameof(Error),
+            typeof(LoadErrorInfo),
             typeof(SidebarPlaylistList),
-            new PropertyMetadata(null, OnErrorTextChanged));
+            new PropertyMetadata(null, OnErrorChanged));
 
     public SidebarPlaylistList()
     {
@@ -53,10 +54,10 @@ public sealed partial class SidebarPlaylistList : UserControl
         set => SetValue(ItemsSourceProperty, value);
     }
 
-    public string? ErrorText
+    public LoadErrorInfo? Error
     {
-        get => (string?)GetValue(ErrorTextProperty);
-        set => SetValue(ErrorTextProperty, value);
+        get => (LoadErrorInfo?)GetValue(ErrorProperty);
+        set => SetValue(ErrorProperty, value);
     }
 
     /// <summary>
@@ -81,13 +82,11 @@ public sealed partial class SidebarPlaylistList : UserControl
         }
     }
 
-    private static void OnErrorTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    private static void OnErrorChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var control = (SidebarPlaylistList)d;
-        var error = e.NewValue as string;
-
-        control.RetryRow.Visibility = string.IsNullOrEmpty(error) ? Visibility.Collapsed : Visibility.Visible;
-        ToolTipService.SetToolTip(control.RetryRow, error);
+        var hasError = e.NewValue is LoadErrorInfo;
+        control.ErrorView.Visibility = hasError ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnItemClick(object sender, ItemClickEventArgs e)
@@ -99,5 +98,5 @@ public sealed partial class SidebarPlaylistList : UserControl
         }
     }
 
-    private void OnRetryClick(object sender, RoutedEventArgs e) => RetryRequested?.Invoke(this, EventArgs.Empty);
+    private void OnRetryRequested(object? sender, EventArgs e) => RetryRequested?.Invoke(this, EventArgs.Empty);
 }

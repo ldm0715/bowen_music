@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Bowen.Core.Api;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.Core.Models.AudioMemory;
 using Bowen.WinUI.Playback;
@@ -98,6 +99,10 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
     public partial bool HasError { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowError))]
+    public partial LoadErrorInfo? Error { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCreatePlaylist))]
     public partial bool IsCreatingPlaylist { get; set; }
 
@@ -145,7 +150,7 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
 
     public bool ShowEmpty => !HasReport && !HasError && !IsBusy;
 
-    public bool ShowError => HasError && !IsBusy;
+    public bool ShowError => HasError && !IsBusy && Error is not null;
 
     public string StatusText
     {
@@ -158,7 +163,7 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
 
             if (HasError)
             {
-                return "加载失败";
+                return "";
             }
 
             return HasReport ? "" : "暂无月报";
@@ -321,6 +326,12 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "月报预览读取失败，退回当前月");
+            if (generation == _generation)
+            {
+                _loaded = false;
+                Error = LoadErrorInfo.FromException(ex);
+                HasError = true;
+            }
         }
         finally
         {
@@ -373,6 +384,8 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
     {
         if (SelectedYearOption is not { } year || SelectedMonthChoice is not { } month)
         {
+            _loaded = false;
+            await EnsureLoadedAsync().ConfigureAwait(true);
             return;
         }
 
@@ -456,6 +469,7 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
         _loaded = false;
         IsBusy = false;
         HasError = false;
+        Error = null;
         IsCreatingPlaylist = false;
         Report = null;
         TopRest.Clear();
@@ -490,6 +504,7 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
 
         IsBusy = true;
         HasError = false;
+        Error = null;
 
         if (_cache.TryGetValue(period, out var cached))
         {
@@ -519,6 +534,7 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
             if (generation == _generation)
             {
                 _logger.LogDebug(ex, "月报读取失败：{Month}", period.Value);
+                Error = LoadErrorInfo.FromException(ex);
                 HasError = true;
                 Apply(period, null);
             }

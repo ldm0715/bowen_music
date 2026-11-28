@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using Bowen.Core.Api;
 using Bowen.Core.Api.Paging;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.Core.Services.Abstractions;
 using Bowen.WinUI.Playback;
@@ -210,6 +211,7 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -217,13 +219,21 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
     public partial bool HasMore { get; set; }
 
-    /// <summary>上一次加载下一页失败了。页脚据此让出「重试」入口。</summary>
+    /// <summary>上一次加载失败了。首屏失败显示居中错误页，翻页失败在页脚显示「重试」。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool LoadFailed { get; set; }
 
-    [ObservableProperty] public partial bool HasSearch { get; set; }
+    /// <summary>结构化的失败信息。首屏加载失败时由统一错误页展示。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
+    public partial LoadErrorInfo? Error { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
+    public partial bool HasSearch { get; set; }
     [ObservableProperty] public partial bool HistoryIsEmpty { get; set; }
     [ObservableProperty] public partial string StatusText { get; set; } = "输入关键词，或选择热搜词";
     [ObservableProperty] public partial string HotWordsStatus { get; set; } = "搜索热榜";
@@ -243,6 +253,14 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
         _ => 0,
     };
 
+    private bool HasCurrentTabResults => SelectedCategory == 0
+        ? OverviewItems.Count > 0
+        : SelectedCategoryCount > 0;
+
+    /// <summary>当前页签首屏为空且加载失败。页面据此显示居中错误页。</summary>
+    public bool ShowInitialError =>
+        HasSearch && LoadFailed && !IsBusy && !HasCurrentTabResults && Error is not null;
+
     /// <summary>已经取完，且当前页签非空。页脚据此显示「没有更多了哦~」。</summary>
     public bool ShowEnd =>
         HasSearch && !IsBusy && !HasMore && !LoadFailed && SelectedCategoryCount > 0;
@@ -254,6 +272,7 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
     {
         OnPropertyChanged(nameof(ShowEnd));
         OnPropertyChanged(nameof(ShowRetry));
+        OnPropertyChanged(nameof(ShowInitialError));
 
         if (HasSearch && !_resettingCategory && value >= 0) _ = SearchCoreAsync(_searchedKeyword);
     }
@@ -358,6 +377,7 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
         Results.Clear(); Playlists.Clear(); Albums.Clear(); Artists.Clear();
         HasMore = false;
         LoadFailed = false;
+        Error = null;
         CurrentTrack = null;
         _searchedKeyword = keyword;
         HasSearch = keyword.Length > 0;
@@ -398,7 +418,9 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
             if (!cancellation.IsCancellationRequested)
             {
                 _logger.LogWarning(ex, "搜索失败：{Keyword}", keyword);
-                StatusText = $"搜索失败：{ex.Message}";
+                Error = LoadErrorInfo.FromException(ex);
+                StatusText = "";
+                LoadFailed = true;
             }
         }
         finally
@@ -419,13 +441,18 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
         _searchCancellation = cancellation;
         IsBusy = true;
         LoadFailed = false;
+        Error = null;
         try { await AppendNextPageAsync(_searchedKeyword, SelectedCategory, _cursor, cancellation.Token); }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception ex)
         {
             if (!cancellation.IsCancellationRequested)
             {
-                StatusText = $"加载失败：{ex.Message}";
+                Error = LoadErrorInfo.FromException(ex);
+                if (!HasCurrentTabResults)
+                {
+                    StatusText = "";
+                }
                 LoadFailed = true;
             }
 

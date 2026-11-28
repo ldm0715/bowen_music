@@ -2119,9 +2119,8 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     {
         UpdateSidebarPaneMode();
 
-        // 浮层里那份列表没有失败行控件（它复用 PlaylistListView），自己的重试行单独管。
-        PaneRetryRow.Visibility = _sidebar.ErrorText is null ? Visibility.Collapsed : Visibility.Visible;
-        ToolTipService.SetToolTip(PaneRetryRow, _sidebar.ErrorText);
+        // 浮层里复用 PlaylistListView，自己的错误视图单独控制显隐。
+        PaneErrorView.Visibility = _sidebar.Error is null ? Visibility.Collapsed : Visibility.Visible;
 
         // 列表换了，原来那一行可能已经不在里面。
         SyncSelection();
@@ -2234,8 +2233,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         => await ShowCreatePlaylistDialogAsync();
 
     /// <summary>
-    /// 两颗「刷新」。与两处失败重试（<see cref="OnPlaylistsRetryRequested"/> /
-    /// <see cref="OnPaneRetryClick"/>）是同一个动作，只是那两行只在失败时才出现。
+    /// 两颗「刷新」。与失败重试（<see cref="OnPlaylistsRetryRequested"/>）是同一个动作。
     /// </summary>
     private void OnRefreshPlaylistsClick(object sender, RoutedEventArgs e) => _ = LoadSidebarAsync();
 
@@ -2671,9 +2669,6 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         _navigation.NavigateRoot(_playlistDetailFactory(playlist, SidebarPlaylistSource));
 
     private void OnPlaylistsRetryRequested(object? sender, EventArgs e) => _ = LoadSidebarAsync();
-
-    /// <summary>浮层里的重试行。与 <see cref="OnPlaylistsRetryRequested"/> 同一个动作，只是委托签名不同。</summary>
-    private void OnPaneRetryClick(object sender, RoutedEventArgs e) => _ = LoadSidebarAsync();
 
     public event EventHandler? RenderingStateChanged;
     private bool _windowVisible = true;

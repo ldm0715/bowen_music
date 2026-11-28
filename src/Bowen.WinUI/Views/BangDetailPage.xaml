@@ -85,6 +85,12 @@
             </controls:TrackListView.Footer>
         </controls:TrackListView>
 
+        <controls:LoadErrorView
+            Grid.Row="2"
+            Error="{x:Bind ViewModel.Tracks.Error, Mode=OneWay}"
+            RetryCommand="{x:Bind ViewModel.Tracks.ReloadCommand}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.Tracks.ShowInitialError), Mode=OneWay}" />
+
         <Grid Grid.Row="3" Style="{StaticResource BowenPageFooter}">
             <ProgressRing
                 Style="{StaticResource BowenPageBusyRing}"

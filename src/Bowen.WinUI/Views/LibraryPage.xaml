@@ -107,6 +107,12 @@
             </GridView.ItemTemplate>
         </GridView>
 
+        <controls:LoadErrorView
+            Grid.Row="1"
+            Error="{x:Bind ViewModel.Error, Mode=OneWay}"
+            RetryCommand="{x:Bind ViewModel.ReloadCommand}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
+
         <ProgressRing
             Grid.Row="2"
             Style="{StaticResource BowenPageBusyRing}"

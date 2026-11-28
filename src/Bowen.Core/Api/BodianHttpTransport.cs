@@ -215,10 +215,12 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("{Method} {Url} 返回 HTTP {Status}", method.Method, safeUrl, (int)response.StatusCode);
-                throw new HttpRequestException(
+                var statusEx = new HttpRequestException(
                     $"{safeUrl} 返回 HTTP {(int)response.StatusCode}",
                     inner: null,
                     response.StatusCode);
+                AttachDiagnostics(statusEx, method, safeUrl, path, _time.GetElapsedTime(started));
+                throw statusEx;
             }
 
             var raw = await ReadLimitedAsync(response, path, timeout.Token).ConfigureAwait(false);
@@ -235,7 +237,7 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
 
             if (!envelope.IsSuccess && !acceptedCodes.Contains(envelope.ErrorCode))
             {
-                ThrowFor(envelope, path, raw);
+                ThrowFor(envelope, method, safeUrl, path, raw, _time.GetElapsedTime(started));
             }
 
             return envelope;
@@ -244,11 +246,15 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
         {
             // 外层没取消，那就是我们的超时。抛 TimeoutException 更好排查，
             // 也避免调用方把超时误当成「用户取消」。
+            var elapsed = _time.GetElapsedTime(started);
             _logger.LogWarning("{Method} {Url} 超时（{Seconds}s）", method.Method, safeUrl, _options.RequestTimeout.TotalSeconds);
-            throw new TimeoutException($"{safeUrl} 在 {_options.RequestTimeout.TotalSeconds} 秒内没有完成");
+            var timeoutEx = new TimeoutException($"{safeUrl} 在 {_options.RequestTimeout.TotalSeconds} 秒内没有完成");
+            AttachDiagnostics(timeoutEx, method, safeUrl, path, elapsed);
+            throw timeoutEx;
         }
         catch (HttpRequestException ex)
         {
+            AttachDiagnostics(ex, method, safeUrl, path, _time.GetElapsedTime(started));
             _logger.LogWarning(ex, "{Method} {Url} 网络错误", method.Method, safeUrl);
             throw;
         }
@@ -256,6 +262,14 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
         {
             _logger.LogTrace("{Method} {Url} 会话版本 {Revision}", method.Method, safeUrl, revision);
         }
+    }
+
+    private static void AttachDiagnostics(Exception ex, HttpMethod method, SafeUrl safeUrl, string path, TimeSpan elapsed)
+    {
+        ex.Data[LoadErrorInfo.RequestMethodKey] = method.Method;
+        ex.Data[LoadErrorInfo.RequestUrlKey] = safeUrl.ToString();
+        ex.Data[LoadErrorInfo.RequestPathKey] = path;
+        ex.Data[LoadErrorInfo.ElapsedMsKey] = (long)elapsed.TotalMilliseconds;
     }
 
     /// <summary>
@@ -340,7 +354,13 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
         }
     }
 
-    private void ThrowFor<T>(BodianEnvelope<T> envelope, string path, string raw)
+    private void ThrowFor<T>(
+        BodianEnvelope<T> envelope,
+        HttpMethod method,
+        SafeUrl safeUrl,
+        string path,
+        string raw,
+        TimeSpan elapsed)
     {
         if (envelope.ErrorCode == BodianErrorCode.NeedAuth)
         {
@@ -348,13 +368,15 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
             _session.NotifyUnauthorized();
         }
 
-        throw new BodianApiException(
+        var ex = new BodianApiException(
             envelope.ErrorCode,
             envelope.Code,
             path,
             envelope.Message,
             envelope.RequestId,
             raw);
+        AttachDiagnostics(ex, method, safeUrl, path, elapsed);
+        throw ex;
     }
 
     /// <summary>只释放这里建的 <see cref="HttpClient"/>；传入的 handler 由调用方（DI）负责。</summary>

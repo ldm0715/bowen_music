@@ -54,6 +54,12 @@
             ItemsSource="{x:Bind ViewModel.Tracks}"
             TrackInvoked="OnTrackInvoked" />
 
+        <controls:LoadErrorView
+            Grid.Row="2"
+            Error="{x:Bind ViewModel.Error, Mode=OneWay}"
+            RetryCommand="{x:Bind ViewModel.ReloadCommand}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
+
         <ProgressRing
             Grid.Row="3"
             Style="{StaticResource BowenPageBusyRing}"

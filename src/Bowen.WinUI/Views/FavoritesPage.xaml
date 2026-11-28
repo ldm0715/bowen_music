@@ -3,7 +3,8 @@
     x:Class="Bowen.WinUI.Views.FavoritesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:Bowen.WinUI.Controls">
+    xmlns:controls="using:Bowen.WinUI.Controls"
+    xmlns:local="using:Bowen.WinUI">
 
     <Grid Style="{StaticResource BowenPageRoot}">
         <Grid.RowDefinitions>
@@ -42,6 +43,12 @@
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </controls:TrackListView.Footer>
         </controls:TrackListView>
+
+        <controls:LoadErrorView
+            Grid.Row="2"
+            Error="{x:Bind ViewModel.Error, Mode=OneWay}"
+            RetryCommand="{x:Bind ViewModel.ReloadCommand}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
 
         <!-- 页脚只剩进度环：刷新入口已经挪到上面的工具栏，「重新加载」按钮删掉了。 -->
         <ProgressRing

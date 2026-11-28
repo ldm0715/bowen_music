@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Bowen.Core.Api;
+using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.Core.Models.Home;
 using Bowen.WinUI.Services;
@@ -93,6 +94,7 @@ public sealed partial class DiscoverViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
     /// <summary>还没取完的模块还有没有。</summary>
@@ -105,10 +107,19 @@ public sealed partial class DiscoverViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool LoadFailed { get; set; }
+
+    /// <summary>结构化的失败信息。首屏加载失败时由统一错误页展示。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialError))]
+    public partial LoadErrorInfo? Error { get; set; }
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "";
+
+    /// <summary>首屏为空且加载失败。页面据此显示居中错误页。</summary>
+    public bool ShowInitialError => LoadFailed && !IsBusy && Feeds.Count == 0 && Error is not null;
 
     /// <summary>已经取完，且列表非空。页脚据此显示「没有更多了哦~」。</summary>
     public bool ShowEnd => Feeds.Count > 0 && !HasMore && !IsBusy && !LoadFailed;
@@ -134,6 +145,7 @@ public sealed partial class DiscoverViewModel : ObservableObject
         }
 
         LoadFailed = false;
+        Error = null;
 
         try
         {
@@ -142,7 +154,8 @@ public sealed partial class DiscoverViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "发现页加载下一批失败");
-            StatusText = $"加载失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            StatusText = "";
             LoadFailed = true;
         }
     }
@@ -167,6 +180,7 @@ public sealed partial class DiscoverViewModel : ObservableObject
         _layoutLoaded = false;
         _consumed = 0;
         LoadFailed = false;
+        Error = null;
         Feeds.Clear();
         Rows.Clear();
         _loaded.Clear();
@@ -190,6 +204,8 @@ public sealed partial class DiscoverViewModel : ObservableObject
     private async Task LoadLayoutAsync(CancellationToken cancellationToken)
     {
         IsBusy = true;
+        LoadFailed = false;
+        Error = null;
         StatusText = "正在加载发现页…";
 
         try
@@ -204,7 +220,8 @@ public sealed partial class DiscoverViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "加载发现页布局失败");
-            StatusText = $"加载失败：{ex.Message}";
+            Error = LoadErrorInfo.FromException(ex);
+            StatusText = "";
             LoadFailed = true;
             _layoutLoaded = false;
             return;
@@ -230,6 +247,7 @@ public sealed partial class DiscoverViewModel : ObservableObject
         try
         {
             var end = Math.Min(_consumed + count, _supported.Count);
+            Exception? lastBatchError = null;
 
             for (var i = _consumed; i < end; i++)
             {
@@ -265,6 +283,7 @@ public sealed partial class DiscoverViewModel : ObservableObject
                 catch (Exception ex)
                 {
                     // 单个模块失败只跳过它：发现页是一堆并列内容，一个挂掉不该让整页空白。
+                    lastBatchError = ex;
                     _logger.LogWarning(ex, "发现页模块 {Id}（{Name}）加载失败，跳过", module.Id, module.Name);
                 }
             }
@@ -272,8 +291,18 @@ public sealed partial class DiscoverViewModel : ObservableObject
             _consumed = end;
             HasMore = _consumed < _supported.Count;
 
-            // 「（滚动加载）」已去掉 —— 理由同 PagedList 里那一处。
-            StatusText = Feeds.Count == 0 ? "这次没有取到内容。" : $"{Feeds.Count} 个模块";
+            if (Feeds.Count == 0 && lastBatchError is not null)
+            {
+                Error = LoadErrorInfo.FromException(lastBatchError);
+                LoadFailed = true;
+                _layoutLoaded = false;
+                StatusText = "";
+            }
+            else
+            {
+                // 「（滚动加载）」已去掉 —— 理由同 PagedList 里那一处。
+                StatusText = Feeds.Count == 0 ? "这次没有取到内容。" : $"{Feeds.Count} 个模块";
+            }
         }
         finally
         {
@@ -314,7 +343,9 @@ public sealed partial class DiscoverViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "发现页模块 {Id}（{Name}）刷新失败", loaded.Module.Id, loaded.Module.Name);
-            StatusText = $"刷新失败：{ex.Message}";
+            var info = LoadErrorInfo.FromException(ex);
+            StatusText = $"刷新失败：{info.BriefText}";
+            _notices.Show($"刷新「{header.Title}」失败：{info.Title}", NoticeSeverity.Error);
         }
         finally
         {
