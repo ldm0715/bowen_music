@@ -35,6 +35,8 @@ public sealed class PagedList<T> : ObservableObject
     private readonly PagingConvention _convention;
     private readonly string? _countUnit;
     private readonly ICurrentAccount? _account;
+    private readonly Func<T, long>? _keySelector;
+    private readonly HashSet<long>? _seenKeys;
 
     private PagedCursor? _cursor;
     private bool _started;
@@ -58,6 +60,9 @@ public sealed class PagedList<T> : ObservableObject
     /// 当前账号。列表内容多数是服务端按账号给的，加载过一次的判据里要带上它。
     /// 为 <c>null</c> 时退化成「加载过就不再拉」（离线测试与无账号概念的宿主）。
     /// </param>
+    /// <param name="keySelector">
+    /// 可选主键提取器。提供后在追加分页条目时按正整数主键去重，避免同页或跨页重复。
+    /// </param>
     public PagedList(
         Func<PagedCursor, CancellationToken, Task<PagedResult<T>>> fetch,
         ILogger logger,
@@ -65,7 +70,8 @@ public sealed class PagedList<T> : ObservableObject
         string emptyText,
         PagingConvention? pagingConvention = null,
         string? countUnit = null,
-        ICurrentAccount? account = null)
+        ICurrentAccount? account = null,
+        Func<T, long>? keySelector = null)
     {
         ArgumentNullException.ThrowIfNull(fetch);
         ArgumentNullException.ThrowIfNull(logger);
@@ -76,6 +82,8 @@ public sealed class PagedList<T> : ObservableObject
         _convention = pagingConvention ?? PagingConvention.OneBased;
         _countUnit = countUnit;
         _account = account;
+        _keySelector = keySelector;
+        _seenKeys = keySelector is not null ? [] : null;
         EmptyText = emptyText;
 
         // 手写命令而不是 [RelayCommand]：源生成器在泛型类上要额外折腾，这里两个命令不值得。
@@ -175,6 +183,7 @@ public sealed class PagedList<T> : ObservableObject
         Error = null;
         StatusText = "";
         Items.Clear();
+        _seenKeys?.Clear();
         OnPropertyChanged(nameof(ShowInitialLoading));
         OnPropertyChanged(nameof(ShowLoadingMore));
         _cursor = new PagedCursor(_convention);
@@ -212,12 +221,22 @@ public sealed class PagedList<T> : ObservableObject
 
         for (var index = 0; index < Items.Count; index++)
         {
-            if (!match(Items[index]))
+            var item = Items[index];
+            if (!match(item))
             {
                 continue;
             }
 
             Items.RemoveAt(index);
+            if (_keySelector is not null && _seenKeys is not null)
+            {
+                var key = _keySelector(item);
+                if (key > 0)
+                {
+                    _seenKeys.Remove(key);
+                }
+            }
+
             UpdateStatusText();
             return true;
         }
@@ -328,12 +347,24 @@ public sealed class PagedList<T> : ObservableObject
 
         var page = await _fetch(_cursor, cancellationToken).ConfigureAwait(true);
 
+        var added = 0;
         foreach (var item in page.Items)
         {
+            if (_keySelector is not null && _seenKeys is not null)
+            {
+                var key = _keySelector(item);
+                if (key > 0 && !_seenKeys.Add(key))
+                {
+                    continue;
+                }
+            }
+
             Items.Add(item);
+            added++;
         }
 
-        HasMore = !_cursor.Exhausted && page.Items.Count > 0;
+        // 整页条目均已存在时停止继续翻页，防止服务端翻页异常导致无限重复拉取。
+        HasMore = !_cursor.Exhausted && added > 0;
 
         // 只说条数。曾经在还有下一页时补一个「（滚动加载）」，那是滚到底自动翻页刚上线时
         // 用来提示行为变化的，现在列表末尾本来就有「没有更多了哦~」，这句纯属噪音。

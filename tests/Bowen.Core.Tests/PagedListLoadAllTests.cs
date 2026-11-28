@@ -161,4 +161,98 @@ public sealed class PagedListLoadAllTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => ListOver(new PagedSource([1])).LoadAllAsync(maxPages, Ct));
     }
+
+    /// <summary>提供主键提取器时，同页与跨页的重复正整数主键会被跳过，计数按去重后条目更新。</summary>
+    [Fact]
+    public async Task KeySelector_SkipsDuplicateItemsWithinAndAcrossPages()
+    {
+        var source = new PagedSource([1, 2, 2, 3], [3, 4, 1], [5]);
+        var list = new PagedList<int>(
+            source.FetchAsync,
+            NullLogger.Instance,
+            "测试列表",
+            "暂无内容",
+            PagingConvention.OneBased,
+            countUnit: "张",
+            keySelector: static item => item);
+
+        var complete = await list.LoadAllAsync(cancellationToken: Ct);
+
+        Assert.True(complete);
+        Assert.Equal([1, 2, 3, 4, 5], list.Items);
+        Assert.Equal("共 5 张", list.StatusText);
+    }
+
+    /// <summary>当整页返回都是已存在的重复项时，停止继续翻页。</summary>
+    [Fact]
+    public async Task KeySelector_AllDuplicatePage_StopsPagination()
+    {
+        var source = new PagedSource([1, 2], [1, 2], [3, 4]);
+        var list = new PagedList<int>(
+            source.FetchAsync,
+            NullLogger.Instance,
+            "测试列表",
+            "暂无内容",
+            PagingConvention.OneBased,
+            keySelector: static item => item);
+
+        await list.ReloadAsync(Ct);
+        Assert.True(list.HasMore);
+
+        await list.LoadMoreAsync(Ct);
+        Assert.False(list.HasMore);
+        Assert.Equal([1, 2], list.Items);
+        Assert.Equal(2, source.Calls);
+    }
+
+    /// <summary>Reload 清空去重表；Remove 释放已移除项的主键，允许后续再次加入。</summary>
+    [Fact]
+    public async Task KeySelector_ReloadAndRemove_KeepSeenKeysInSync()
+    {
+        var round = 0;
+        var list = new PagedList<int>(
+            (cursor, _) =>
+            {
+                round++;
+                int[] items = round switch
+                {
+                    1 => [10, 20],
+                    2 => [20, 30],
+                    _ => [10, 20],
+                };
+                return Task.FromResult(new PagedResult<int>(items, cursor.Offset, cursor.PageSize, null));
+            },
+            NullLogger.Instance,
+            "测试列表",
+            "暂无内容",
+            PagingConvention.OneBased,
+            keySelector: static item => item);
+
+        await list.ReloadAsync(Ct);
+        Assert.Equal([10, 20], list.Items);
+
+        Assert.True(list.Remove(item => item == 20));
+        await list.LoadMoreAsync(Ct);
+        Assert.Equal([10, 20, 30], list.Items);
+
+        await list.ReloadAsync(Ct);
+        Assert.Equal([10, 20], list.Items);
+    }
+
+    /// <summary>非正主键（如缺失 ID 时的 0）不参与去重，避免误丢条目。</summary>
+    [Fact]
+    public async Task KeySelector_NonPositiveKeys_AreNotDeduplicated()
+    {
+        var source = new PagedSource([0, 0, -1, -1]);
+        var list = new PagedList<int>(
+            source.FetchAsync,
+            NullLogger.Instance,
+            "测试列表",
+            "暂无内容",
+            PagingConvention.OneBased,
+            keySelector: static item => item);
+
+        await list.ReloadAsync(Ct);
+        Assert.Equal([0, 0, -1, -1], list.Items);
+    }
 }

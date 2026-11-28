@@ -76,7 +76,8 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
         Tracks = new((cursor, token) => api.GetArtistTracksAsync(artist.Id, cursor, token),
             _logger, "歌手歌曲", "暂无歌曲", PagingConvention.OneBased, countUnit: "首");
         Albums = new((cursor, token) => api.GetArtistAlbumsAsync(artist.Id, cursor, token),
-            _logger, "歌手专辑", "暂无专辑", PagingConvention.OneBased, countUnit: "张");
+            _logger, "歌手专辑", "暂无专辑", PagingConvention.OneBased, countUnit: "张",
+            keySelector: static album => album.Id);
     }
 
     /// <summary>歌手。<b>详情拉回来后会整体换掉</b>，头部那几个绑定要写成 OneWay。</summary>
