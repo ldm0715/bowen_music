@@ -8,10 +8,27 @@
     <!--
         列表末尾的状态提示。放进列表自己的 Footer，跟着内容一起滚。
 
-        Margin 写在子元素上而不是容器的 Padding 上：两者都隐藏时容器要能量到 0 高，
+        Margin 写在子元素上而不是容器的 Padding 上：全部隐藏时容器要能量到 0 高，
         否则列表末尾会多出一块空白。
     -->
     <StackPanel HorizontalAlignment="Center" Spacing="8">
+        <StackPanel
+            Margin="0,16,0,8"
+            HorizontalAlignment="Center"
+            Orientation="Horizontal"
+            Spacing="8"
+            Visibility="{x:Bind ShowLoading, Mode=OneWay}">
+            <ProgressRing
+                Width="16"
+                Height="16"
+                VerticalAlignment="Center"
+                IsActive="{x:Bind ShowLoading, Mode=OneWay}" />
+            <TextBlock
+                VerticalAlignment="Center"
+                Style="{StaticResource BowenPageEndNote}"
+                Text="正在加载更多…" />
+        </StackPanel>
+
         <TextBlock
             Margin="0,16,0,8"
             Style="{StaticResource BowenPageEndNote}"
@@ -24,7 +41,10 @@
             Orientation="Horizontal"
             Spacing="8"
             Visibility="{x:Bind ShowRetry, Mode=OneWay}">
-            <TextBlock Style="{StaticResource BowenPageEndNote}" Text="加载失败" />
+            <TextBlock
+                VerticalAlignment="Center"
+                Style="{StaticResource BowenPageEndNote}"
+                Text="加载失败" />
             <Button Command="{x:Bind RetryCommand, Mode=OneWay}" Content="重试" />
         </StackPanel>
     </StackPanel>

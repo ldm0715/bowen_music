@@ -58,10 +58,14 @@ public sealed partial class SidebarViewModel : ObservableObject
     /// <summary>正在拉取。刷新按钮据此禁用，也挡住重复进入。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRefresh))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     public partial bool IsBusy { get; set; }
 
     /// <summary>刷新按钮可用。</summary>
     public bool CanRefresh => !IsBusy;
+
+    /// <summary>列表为空且正在拉取。侧栏与收起态浮层据此显示紧凑加载指示。</summary>
+    public bool ShowInitialLoading => IsBusy && Playlists.Count == 0;
 
     /// <summary>
     /// 拉取自建歌单。**可以重复调**（登录、切号之后都要重来）。

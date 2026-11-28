@@ -18,6 +18,14 @@ namespace Bowen.WinUI.Controls;
 /// </remarks>
 public sealed partial class PagingEndNote : UserControl
 {
+    /// <summary>正在加载下一页。显示进度环与「正在加载更多…」。</summary>
+    public static readonly DependencyProperty ShowLoadingProperty =
+        DependencyProperty.Register(
+            nameof(ShowLoading),
+            typeof(bool),
+            typeof(PagingEndNote),
+            new PropertyMetadata(false));
+
     /// <summary>已经取完。显示「没有更多了哦~」。</summary>
     public static readonly DependencyProperty ShowEndProperty =
         DependencyProperty.Register(
@@ -45,6 +53,12 @@ public sealed partial class PagingEndNote : UserControl
     public PagingEndNote()
     {
         InitializeComponent();
+    }
+
+    public bool ShowLoading
+    {
+        get => (bool)GetValue(ShowLoadingProperty);
+        set => SetValue(ShowLoadingProperty, value);
     }
 
     public bool ShowEnd

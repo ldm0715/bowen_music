@@ -77,6 +77,7 @@ public sealed partial class AiPlaylistViewModel : ObservableObject
     public bool HasBigTitle => !string.IsNullOrWhiteSpace(BigTitle);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
@@ -86,6 +87,8 @@ public sealed partial class AiPlaylistViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "";
+
+    public bool ShowInitialLoading => IsBusy && Tracks.Count == 0;
 
     public bool ShowInitialError => !IsBusy && Tracks.Count == 0 && Error is not null;
 
@@ -124,7 +127,7 @@ public sealed partial class AiPlaylistViewModel : ObservableObject
     {
         IsBusy = true;
         Error = null;
-        StatusText = "正在加载…";
+        StatusText = "";
 
         try
         {

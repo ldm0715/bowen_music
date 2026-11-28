@@ -120,7 +120,6 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- 曲目数在工具栏左侧，不再占上面一整行 -->
@@ -142,20 +141,20 @@
                     <controls:PagingEndNote
                         RetryCommand="{x:Bind ViewModel.Tracks.LoadMoreCommand}"
                         ShowEnd="{x:Bind ViewModel.Tracks.ShowEnd, Mode=OneWay}"
+                        ShowLoading="{x:Bind ViewModel.Tracks.ShowLoadingMore, Mode=OneWay}"
                         ShowRetry="{x:Bind ViewModel.Tracks.ShowRetry, Mode=OneWay}" />
                 </controls:TrackListView.Footer>
             </controls:TrackListView>
+
+            <controls:LoadingView
+                Grid.Row="1"
+                IsLoading="{x:Bind ViewModel.Tracks.ShowInitialLoading, Mode=OneWay}" />
 
             <controls:LoadErrorView
                 Grid.Row="1"
                 Error="{x:Bind ViewModel.Tracks.Error, Mode=OneWay}"
                 RetryCommand="{x:Bind ViewModel.Tracks.ReloadCommand}"
                 Visibility="{x:Bind local:Formats.Visible(ViewModel.Tracks.ShowInitialError), Mode=OneWay}" />
-
-            <ProgressRing
-                Grid.Row="2"
-                IsActive="{x:Bind ViewModel.Tracks.IsBusy, Mode=OneWay}"
-                Style="{StaticResource BowenPageBusyRing}" />
         </Grid>
 
         <!-- ── 专辑（卡片网格）───────────────────────────────────────────── -->
@@ -163,7 +162,6 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- 左计数、右刷新，与歌曲页签那条工具栏同一套排法 -->
@@ -343,21 +341,20 @@
                     <controls:PagingEndNote
                         RetryCommand="{x:Bind ViewModel.Albums.LoadMoreCommand}"
                         ShowEnd="{x:Bind ViewModel.Albums.ShowEnd, Mode=OneWay}"
+                        ShowLoading="{x:Bind ViewModel.Albums.ShowLoadingMore, Mode=OneWay}"
                         ShowRetry="{x:Bind ViewModel.Albums.ShowRetry, Mode=OneWay}" />
                 </GridView.Footer>
             </GridView>
+
+            <controls:LoadingView
+                Grid.Row="1"
+                IsLoading="{x:Bind ViewModel.Albums.ShowInitialLoading, Mode=OneWay}" />
 
             <controls:LoadErrorView
                 Grid.Row="1"
                 Error="{x:Bind ViewModel.Albums.Error, Mode=OneWay}"
                 RetryCommand="{x:Bind ViewModel.Albums.ReloadCommand}"
                 Visibility="{x:Bind local:Formats.Visible(ViewModel.Albums.ShowInitialError), Mode=OneWay}" />
-
-            <!-- 刷新入口在计数那行的右端，这里只剩转圈（与其余页的页脚同形） -->
-            <ProgressRing
-                Grid.Row="2"
-                Style="{StaticResource BowenPageBusyRing}"
-                IsActive="{x:Bind ViewModel.Albums.IsBusy, Mode=OneWay}" />
         </Grid>
 
         <!-- ── 介绍 ─────────────────────────────────────────────────────── -->

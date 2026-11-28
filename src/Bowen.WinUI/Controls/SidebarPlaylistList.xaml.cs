@@ -29,6 +29,14 @@ public sealed partial class SidebarPlaylistList : UserControl
             typeof(SidebarPlaylistList),
             new PropertyMetadata(null));
 
+    /// <summary>列表为空且正在拉取时显示紧凑加载指示。</summary>
+    public static readonly DependencyProperty IsLoadingProperty =
+        DependencyProperty.Register(
+            nameof(IsLoading),
+            typeof(bool),
+            typeof(SidebarPlaylistList),
+            new PropertyMetadata(false));
+
     /// <summary>拉取失败的结构化错误。非空时显示紧凑错误卡片。</summary>
     public static readonly DependencyProperty ErrorProperty =
         DependencyProperty.Register(
@@ -52,6 +60,12 @@ public sealed partial class SidebarPlaylistList : UserControl
     {
         get => GetValue(ItemsSourceProperty);
         set => SetValue(ItemsSourceProperty, value);
+    }
+
+    public bool IsLoading
+    {
+        get => (bool)GetValue(IsLoadingProperty);
+        set => SetValue(IsLoadingProperty, value);
     }
 
     public LoadErrorInfo? Error

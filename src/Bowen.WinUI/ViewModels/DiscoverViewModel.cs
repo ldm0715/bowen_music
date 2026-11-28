@@ -94,6 +94,8 @@ public sealed partial class DiscoverViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
+    [NotifyPropertyChangedFor(nameof(ShowLoadingMore))]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
@@ -117,6 +119,12 @@ public sealed partial class DiscoverViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "";
+
+    /// <summary>首屏为空且正在加载。页面据此显示居中加载视图。</summary>
+    public bool ShowInitialLoading => IsBusy && Feeds.Count == 0;
+
+    /// <summary>已有内容、正在加载下一批。列表页脚据此显示「正在加载更多…」。</summary>
+    public bool ShowLoadingMore => IsBusy && Feeds.Count > 0;
 
     /// <summary>首屏为空且加载失败。页面据此显示居中错误页。</summary>
     public bool ShowInitialError => LoadFailed && !IsBusy && Feeds.Count == 0 && Error is not null;
@@ -206,7 +214,7 @@ public sealed partial class DiscoverViewModel : ObservableObject
         IsBusy = true;
         LoadFailed = false;
         Error = null;
-        StatusText = "正在加载发现页…";
+        StatusText = "";
 
         try
         {
@@ -216,6 +224,8 @@ public sealed partial class DiscoverViewModel : ObservableObject
             _supported = [.. modules.Where(module => module.IsSupported)];
             _consumed = 0;
             _layoutLoaded = true;
+
+            await LoadBatchCoreAsync(InitialBatch, cancellationToken).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -224,14 +234,12 @@ public sealed partial class DiscoverViewModel : ObservableObject
             StatusText = "";
             LoadFailed = true;
             _layoutLoaded = false;
-            return;
         }
         finally
         {
             IsBusy = false;
+            RunPendingReload();
         }
-
-        await LoadBatchAsync(InitialBatch, cancellationToken).ConfigureAwait(true);
     }
 
     /// <summary>取接下来 <paramref name="count"/> 个模块的内容。</summary>
@@ -246,68 +254,78 @@ public sealed partial class DiscoverViewModel : ObservableObject
 
         try
         {
-            var end = Math.Min(_consumed + count, _supported.Count);
-            Exception? lastBatchError = null;
-
-            for (var i = _consumed; i < end; i++)
-            {
-                var module = _supported[i];
-
-                try
-                {
-                    // 顺序请求，不并发 —— 一批只有两三个，顺序发对服务端更友好，
-                    // 而且能保证界面上的顺序与服务端给的布局一致。
-                    if (await _api.GetHomeModuleAsync(module, cancellationToken).ConfigureAwait(true) is { } feed)
-                    {
-                        var header = new ListSectionHeader { Title = feed.Title };
-
-                        // 只有这两个单曲推荐模块能刷新：重调一次同一个接口就换一批。
-                        if (SupportsRefresh(module))
-                        {
-                            header.RefreshCommand = new AsyncRelayCommand(
-                                () => RefreshModuleAsync(header),
-                                () => !_refreshing.Contains(header));
-                            // 整组都是可播曲目，给出一个「全部加入播放列表」的入口。
-                            // 刷新期间禁用：这一组马上会被整批换掉，此时加入拿到的可能是旧数据。
-                            header.QueueAllCommand = new AsyncRelayCommand(
-                                () => QueueModuleAsync(header),
-                                () => !_queueing.Contains(header) && !_refreshing.Contains(header));
-                        }
-
-                        _loaded[header] = new LoadedModule(module, feed);
-                        Feeds.Add(feed);
-                        Rows.Add(header);
-                        foreach (var section in feed.Sections) Rows.Add(section);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    // 单个模块失败只跳过它：发现页是一堆并列内容，一个挂掉不该让整页空白。
-                    lastBatchError = ex;
-                    _logger.LogWarning(ex, "发现页模块 {Id}（{Name}）加载失败，跳过", module.Id, module.Name);
-                }
-            }
-
-            _consumed = end;
-            HasMore = _consumed < _supported.Count;
-
-            if (Feeds.Count == 0 && lastBatchError is not null)
-            {
-                Error = LoadErrorInfo.FromException(lastBatchError);
-                LoadFailed = true;
-                _layoutLoaded = false;
-                StatusText = "";
-            }
-            else
-            {
-                // 「（滚动加载）」已去掉 —— 理由同 PagedList 里那一处。
-                StatusText = Feeds.Count == 0 ? "这次没有取到内容。" : $"{Feeds.Count} 个模块";
-            }
+            await LoadBatchCoreAsync(count, cancellationToken).ConfigureAwait(true);
         }
         finally
         {
             IsBusy = false;
             RunPendingReload();
+        }
+    }
+
+    private async Task LoadBatchCoreAsync(int count, CancellationToken cancellationToken)
+    {
+        var end = Math.Min(_consumed + count, _supported.Count);
+        Exception? lastBatchError = null;
+
+        for (var i = _consumed; i < end; i++)
+        {
+            var module = _supported[i];
+
+            try
+            {
+                // 顺序请求，不并发 —— 一批只有两三个，顺序发对服务端更友好，
+                // 而且能保证界面上的顺序与服务端给的布局一致。
+                if (await _api.GetHomeModuleAsync(module, cancellationToken).ConfigureAwait(true) is { } feed)
+                {
+                    var header = new ListSectionHeader { Title = feed.Title };
+
+                    // 只有这两个单曲推荐模块能刷新：重调一次同一个接口就换一批。
+                    if (SupportsRefresh(module))
+                    {
+                        header.RefreshCommand = new AsyncRelayCommand(
+                            () => RefreshModuleAsync(header),
+                            () => !_refreshing.Contains(header));
+                        // 整组都是可播曲目，给出一个「全部加入播放列表」的入口。
+                        // 刷新期间禁用：这一组马上会被整批换掉，此时加入拿到的可能是旧数据。
+                        header.QueueAllCommand = new AsyncRelayCommand(
+                            () => QueueModuleAsync(header),
+                            () => !_queueing.Contains(header) && !_refreshing.Contains(header));
+                    }
+
+                    _loaded[header] = new LoadedModule(module, feed);
+                    Feeds.Add(feed);
+                    if (Feeds.Count == 1)
+                    {
+                        OnPropertyChanged(nameof(ShowInitialLoading));
+                        OnPropertyChanged(nameof(ShowLoadingMore));
+                    }
+                    Rows.Add(header);
+                    foreach (var section in feed.Sections) Rows.Add(section);
+                }
+            }
+            catch (Exception ex)
+            {
+                // 单个模块失败只跳过它：发现页是一堆并列内容，一个挂掉不该让整页空白。
+                lastBatchError = ex;
+                _logger.LogWarning(ex, "发现页模块 {Id}（{Name}）加载失败，跳过", module.Id, module.Name);
+            }
+        }
+
+        _consumed = end;
+        HasMore = _consumed < _supported.Count;
+
+        if (Feeds.Count == 0 && lastBatchError is not null)
+        {
+            Error = LoadErrorInfo.FromException(lastBatchError);
+            LoadFailed = true;
+            _layoutLoaded = false;
+            StatusText = "";
+        }
+        else
+        {
+            // 「（滚动加载）」已去掉 —— 理由同 PagedList 里那一处。
+            StatusText = Feeds.Count == 0 ? "这次没有取到内容。" : $"{Feeds.Count} 个模块";
         }
     }
 

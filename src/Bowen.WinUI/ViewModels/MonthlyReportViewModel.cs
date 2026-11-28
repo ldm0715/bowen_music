@@ -86,6 +86,7 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     [NotifyPropertyChangedFor(nameof(ShowEmpty))]
     [NotifyPropertyChangedFor(nameof(ShowError))]
     [NotifyPropertyChangedFor(nameof(CanCreatePlaylist))]
@@ -148,6 +149,8 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
 
     public bool CanExport => HasReport && !IsBusy;
 
+    public bool ShowInitialLoading => IsBusy && !HasReport;
+
     public bool ShowEmpty => !HasReport && !HasError && !IsBusy;
 
     public bool ShowError => HasError && !IsBusy && Error is not null;
@@ -158,7 +161,7 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
         {
             if (IsBusy)
             {
-                return "正在加载…";
+                return HasReport ? "正在加载…" : "";
             }
 
             if (HasError)
@@ -596,6 +599,7 @@ public sealed partial class MonthlyReportViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(HasReport));
         OnPropertyChanged(nameof(CanCreatePlaylist));
         OnPropertyChanged(nameof(CanExport));
+        OnPropertyChanged(nameof(ShowInitialLoading));
         OnPropertyChanged(nameof(ShowEmpty));
         OnPropertyChanged(nameof(ListenTotalText));
         OnPropertyChanged(nameof(PlayCountText));

@@ -70,8 +70,12 @@ public sealed partial class AlbumDetailViewModel : ObservableObject
             Bowen.Core.Api.Paging.PagingConvention.OneBased,
             account: session);
 
-        // 工具栏左侧那段文案读的是列表状态，列表一变就转发一次通知。
-        Tracks.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CountText));
+        // 工具栏左侧那段文案和首屏加载态读的是列表状态，列表一变就转发一次通知。
+        Tracks.PropertyChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(CountText));
+            OnPropertyChanged(nameof(ShowInitialLoading));
+        };
     }
 
     /// <summary>
@@ -127,7 +131,11 @@ public sealed partial class AlbumDetailViewModel : ObservableObject
     public partial bool HasDescription { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     public partial bool IsBusy { get; set; }
+
+    /// <summary>详情或曲目首屏正在加载且曲目列表为空。内容区据此居中展示加载态。</summary>
+    public bool ShowInitialLoading => (IsBusy || Tracks.IsBusy) && Tracks.Items.Count == 0;
 
     /// <summary>「播放全部」正在把剩下的页拉完。与 <see cref="IsBusy"/> 分开，两者不是一件事。</summary>
     [ObservableProperty]

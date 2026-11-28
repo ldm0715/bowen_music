@@ -68,6 +68,8 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
+    [NotifyPropertyChangedFor(nameof(ShowLoadingMore))]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
@@ -88,6 +90,12 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial LoadErrorInfo? Error { get; set; }
+
+    /// <summary>首屏为空且正在加载。页面据此显示居中加载视图。</summary>
+    public bool ShowInitialLoading => IsBusy && Tracks.Count == 0;
+
+    /// <summary>已有数据、正在加载下一页。列表页脚据此显示「正在加载更多…」。</summary>
+    public bool ShowLoadingMore => IsBusy && Tracks.Count > 0;
 
     /// <summary>首屏为空且加载失败。页面据此显示居中错误页。</summary>
     public bool ShowInitialError => LoadFailed && !IsBusy && Tracks.Count == 0 && Error is not null;
@@ -197,8 +205,11 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
         HasMore = false;
         LoadFailed = false;
         Error = null;
+        StatusText = "";
         CurrentTrack = null;
         Tracks.Clear();
+        OnPropertyChanged(nameof(ShowInitialLoading));
+        OnPropertyChanged(nameof(ShowLoadingMore));
         _cursor = new PagedCursor(PagingConvention.OneBased);
 
         try

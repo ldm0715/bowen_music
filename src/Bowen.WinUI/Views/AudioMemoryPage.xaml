@@ -423,7 +423,6 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0" Margin="0,0,0,8">
@@ -473,18 +472,15 @@
                     </StackPanel>
                 </ScrollViewer>
 
+                <controls:LoadingView
+                    Grid.Row="1"
+                    IsLoading="{x:Bind ViewModel.Weekly.ShowInitialLoading, Mode=OneWay}" />
+
                 <controls:LoadErrorView
                     Grid.Row="1"
                     Error="{x:Bind ViewModel.Weekly.Error, Mode=OneWay}"
                     RetryCommand="{x:Bind ViewModel.Weekly.ReloadCommand}"
                     Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.ShowError), Mode=OneWay}" />
-
-                <ProgressRing
-                    Grid.Row="2"
-                    Margin="4,8"
-                    HorizontalAlignment="Left"
-                    IsActive="{x:Bind ViewModel.Weekly.IsBusy, Mode=OneWay}"
-                    Style="{StaticResource BowenPageBusyRing}" />
             </Grid>
 
             <!-- ── 听歌月报 ─────────────────────────────────────────────── -->
@@ -494,7 +490,6 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0" Margin="0,0,0,8" ColumnSpacing="12">
@@ -883,18 +878,15 @@
                     </StackPanel>
                 </ScrollViewer>
 
+                <controls:LoadingView
+                    Grid.Row="1"
+                    IsLoading="{x:Bind ViewModel.Report.ShowInitialLoading, Mode=OneWay}" />
+
                 <controls:LoadErrorView
                     Grid.Row="1"
                     Error="{x:Bind ViewModel.Report.Error, Mode=OneWay}"
                     RetryCommand="{x:Bind ViewModel.Report.ReloadCommand}"
                     Visibility="{x:Bind local:Formats.Visible(ViewModel.Report.ShowError), Mode=OneWay}" />
-
-                <ProgressRing
-                    Grid.Row="2"
-                    Margin="4,8"
-                    HorizontalAlignment="Left"
-                    IsActive="{x:Bind ViewModel.Report.IsBusy, Mode=OneWay}"
-                    Style="{StaticResource BowenPageBusyRing}" />
             </Grid>
         </Grid>
     </Grid>

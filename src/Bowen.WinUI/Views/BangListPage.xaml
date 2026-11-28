@@ -271,7 +271,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Spacing="2">
@@ -378,16 +377,14 @@
             </GridView.GroupStyle>
         </GridView>
 
+        <controls:LoadingView
+            Grid.Row="1"
+            IsLoading="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
+
         <controls:LoadErrorView
             Grid.Row="1"
             Error="{x:Bind ViewModel.Error, Mode=OneWay}"
             RetryCommand="{x:Bind ViewModel.ReloadCommand}"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
-
-        <ProgressRing
-            Grid.Row="2"
-            Style="{StaticResource BowenPageBusyRing}"
-            HorizontalAlignment="Left"
-            IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
     </Grid>
 </Page>

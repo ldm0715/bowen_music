@@ -52,6 +52,7 @@ public sealed partial class RecentViewModel : ObservableObject
     public ObservableCollection<Track> Tracks { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
@@ -61,6 +62,8 @@ public sealed partial class RecentViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "";
+
+    public bool ShowInitialLoading => IsBusy && Tracks.Count == 0;
 
     public bool ShowInitialError => !IsBusy && Tracks.Count == 0 && Error is not null;
 

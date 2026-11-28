@@ -278,6 +278,7 @@ public sealed partial class BangListViewModel : ObservableObject
     public ICollectionView GroupedSections => _groupedSections.View;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
@@ -287,6 +288,8 @@ public sealed partial class BangListViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "";
+
+    public bool ShowInitialLoading => IsBusy && Sections.Count == 0;
 
     public bool ShowInitialError => !IsBusy && Sections.Count == 0 && Error is not null;
 
@@ -309,7 +312,7 @@ public sealed partial class BangListViewModel : ObservableObject
         _loaded = true;
         IsBusy = true;
         Error = null;
-        StatusText = "正在加载排行榜…";
+        StatusText = "";
 
         try
         {

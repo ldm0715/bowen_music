@@ -126,6 +126,12 @@ public sealed class PagedList<T> : ObservableObject
         }
     }
 
+    /// <summary>首屏为空且正在加载。页面据此显示居中加载视图。</summary>
+    public bool ShowInitialLoading => IsBusy && Items.Count == 0;
+
+    /// <summary>已有数据、正在加载下一页。列表页脚据此显示「正在加载更多…」。</summary>
+    public bool ShowLoadingMore => IsBusy && Items.Count > 0;
+
     /// <summary>首屏为空且加载失败。页面据此显示居中错误页，而非在计数行里塞报错。</summary>
     public bool ShowInitialError => LoadFailed && !IsBusy && Items.Count == 0 && Error is not null;
 
@@ -167,7 +173,10 @@ public sealed class PagedList<T> : ObservableObject
         HasMore = false;
         LoadFailed = false;
         Error = null;
+        StatusText = "";
         Items.Clear();
+        OnPropertyChanged(nameof(ShowInitialLoading));
+        OnPropertyChanged(nameof(ShowLoadingMore));
         _cursor = new PagedCursor(_convention);
 
         try
@@ -304,6 +313,8 @@ public sealed class PagedList<T> : ObservableObject
         {
             OnPropertyChanged(nameof(ShowEnd));
             OnPropertyChanged(nameof(ShowRetry));
+            OnPropertyChanged(nameof(ShowInitialLoading));
+            OnPropertyChanged(nameof(ShowLoadingMore));
             OnPropertyChanged(nameof(ShowInitialError));
         }
     }

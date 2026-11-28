@@ -11,7 +11,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- 计数那行在下面的工具栏左侧，这里只留标题 -->
@@ -40,20 +39,19 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </controls:TrackListView.Footer>
         </controls:TrackListView>
+
+        <controls:LoadingView
+            Grid.Row="2"
+            IsLoading="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
 
         <controls:LoadErrorView
             Grid.Row="2"
             Error="{x:Bind ViewModel.Error, Mode=OneWay}"
             RetryCommand="{x:Bind ViewModel.ReloadCommand}"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
-
-        <!-- 页脚只剩进度环：刷新入口已经挪到上面的工具栏，「重新加载」按钮删掉了。 -->
-        <ProgressRing
-            Grid.Row="3"
-            Style="{StaticResource BowenPageBusyRing}"
-            IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
     </Grid>
 </Page>

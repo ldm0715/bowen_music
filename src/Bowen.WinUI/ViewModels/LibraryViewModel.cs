@@ -47,6 +47,7 @@ public sealed partial class LibraryViewModel : ObservableObject
     public ObservableCollection<MusicCategoryGroup> Groups { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
@@ -56,6 +57,8 @@ public sealed partial class LibraryViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "";
+
+    public bool ShowInitialLoading => IsBusy && Groups.Count == 0;
 
     public bool ShowInitialError => !IsBusy && Groups.Count == 0 && Error is not null;
 
@@ -78,7 +81,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         _loaded = true;
         IsBusy = true;
         Error = null;
-        StatusText = "正在加载乐库…";
+        StatusText = "";
 
         try
         {

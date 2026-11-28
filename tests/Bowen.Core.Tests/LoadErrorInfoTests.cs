@@ -126,4 +126,36 @@ public sealed class LoadErrorInfoTests
         Assert.Equal([1, 2], list.Items);
         Assert.Equal("2 项", list.StatusText);
     }
+
+    [Fact]
+    public async Task PagedList_LoadingStates_DistinguishInitialLoadAndLoadMore()
+    {
+        var firstGate = new TaskCompletionSource<PagedResult<int>>();
+        var secondGate = new TaskCompletionSource<PagedResult<int>>();
+        var calls = 0;
+
+        var list = new PagedList<int>(
+            (_, _) => calls++ == 0 ? firstGate.Task : secondGate.Task,
+            NullLogger.Instance,
+            "测试列表",
+            "暂无内容");
+
+        var firstTask = list.ReloadAsync(Ct);
+        Assert.True(list.ShowInitialLoading);
+        Assert.False(list.ShowLoadingMore);
+
+        firstGate.SetResult(new PagedResult<int>([1, 2], 0, 2, null));
+        await firstTask;
+        Assert.False(list.ShowInitialLoading);
+        Assert.False(list.ShowLoadingMore);
+
+        var secondTask = list.LoadMoreAsync(Ct);
+        Assert.False(list.ShowInitialLoading);
+        Assert.True(list.ShowLoadingMore);
+
+        secondGate.SetResult(new PagedResult<int>([3], 2, 2, null));
+        await secondTask;
+        Assert.False(list.ShowInitialLoading);
+        Assert.False(list.ShowLoadingMore);
+    }
 }

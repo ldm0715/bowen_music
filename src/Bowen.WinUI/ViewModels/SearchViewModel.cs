@@ -211,6 +211,8 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
     [NotifyPropertyChangedFor(nameof(ShowRetry))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
+    [NotifyPropertyChangedFor(nameof(ShowLoadingMore))]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool IsBusy { get; set; }
 
@@ -232,6 +234,8 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
     public partial LoadErrorInfo? Error { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
+    [NotifyPropertyChangedFor(nameof(ShowLoadingMore))]
     [NotifyPropertyChangedFor(nameof(ShowInitialError))]
     public partial bool HasSearch { get; set; }
     [ObservableProperty] public partial bool HistoryIsEmpty { get; set; }
@@ -257,6 +261,14 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
         ? OverviewItems.Count > 0
         : SelectedCategoryCount > 0;
 
+    /// <summary>当前页签首屏为空且正在搜索。页面据此显示居中加载视图。</summary>
+    public bool ShowInitialLoading =>
+        HasSearch && IsBusy && !HasCurrentTabResults;
+
+    /// <summary>当前分页页签已有结果、正在加载下一页。页脚据此显示「正在加载更多…」。</summary>
+    public bool ShowLoadingMore =>
+        HasSearch && IsBusy && SelectedCategory != 0 && SelectedCategoryCount > 0;
+
     /// <summary>当前页签首屏为空且加载失败。页面据此显示居中错误页。</summary>
     public bool ShowInitialError =>
         HasSearch && LoadFailed && !IsBusy && !HasCurrentTabResults && Error is not null;
@@ -272,6 +284,8 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
     {
         OnPropertyChanged(nameof(ShowEnd));
         OnPropertyChanged(nameof(ShowRetry));
+        OnPropertyChanged(nameof(ShowInitialLoading));
+        OnPropertyChanged(nameof(ShowLoadingMore));
         OnPropertyChanged(nameof(ShowInitialError));
 
         if (HasSearch && !_resettingCategory && value >= 0) _ = SearchCoreAsync(_searchedKeyword);
@@ -393,7 +407,7 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
                 await EnsureHotWordsAsync();
                 return;
             }
-            StatusText = "搜索中…";
+            StatusText = "";
             if (category == 0)
             {
                 var sections = await _api.SearchComprehensiveAsync(keyword, cancellation.Token);

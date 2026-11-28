@@ -31,6 +31,12 @@
             RetryRequested="OnRetryRequested"
             Visibility="Collapsed" />
 
+        <controls:LoadingView
+            x:Name="LoadingView"
+            Grid.Row="1"
+            IsCompact="True"
+            IsLoading="{x:Bind IsLoading, Mode=OneWay}" />
+
         <ListView
             x:Name="List"
             Grid.Row="1"

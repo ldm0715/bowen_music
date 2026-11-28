@@ -209,11 +209,9 @@
                     </StackPanel>
                 </controls:VirtualizedListView.Footer>
             </controls:VirtualizedListView>
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14"
-                Visibility="{x:Bind local:Formats.Visible(ViewModel.IsInitialLoading), Mode=OneWay}">
-                <ProgressRing Width="26" Height="26" IsActive="{x:Bind ViewModel.IsInitialLoading, Mode=OneWay}" />
-                <TextBlock Text="正在加载评论" FontSize="13" Foreground="{ThemeResource CommentSecondaryTextBrush}" />
-            </StackPanel>
+            <controls:LoadingView
+                IsLoading="{x:Bind ViewModel.IsInitialLoading, Mode=OneWay}"
+                Text="正在加载评论…" />
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12"
                 Visibility="{x:Bind local:Formats.Visible(ViewModel.IsEmpty), Mode=OneWay}">
                 <controls:Icon Foreground="{ThemeResource CommentPlaceholderBrush}" Size="30" Data="{StaticResource IconComment}" />

@@ -64,7 +64,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" ColumnSpacing="12">
@@ -153,16 +152,14 @@
             </GridView.Footer>
         </GridView>
 
+        <controls:LoadingView
+            Grid.Row="1"
+            IsLoading="{x:Bind ViewModel.Artists.ShowInitialLoading, Mode=OneWay}" />
+
         <controls:LoadErrorView
             Grid.Row="1"
             Error="{x:Bind ViewModel.Artists.Error, Mode=OneWay}"
             RetryCommand="{x:Bind ViewModel.Artists.ReloadCommand}"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.Artists.ShowInitialError), Mode=OneWay}" />
-
-        <!-- 刷新入口在标题右侧，这里只剩转圈（与其余页的页脚同形） -->
-        <ProgressRing
-            Grid.Row="2"
-            Style="{StaticResource BowenPageBusyRing}"
-            IsActive="{x:Bind ViewModel.Artists.IsBusy, Mode=OneWay}" />
     </Grid>
 </Page>

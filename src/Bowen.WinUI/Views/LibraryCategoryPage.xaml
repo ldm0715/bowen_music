@@ -20,7 +20,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- ── 头部 ─────────────────────────────────────────────────────── -->
@@ -176,20 +175,19 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.Albums.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.Albums.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.Albums.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.Albums.ShowRetry, Mode=OneWay}" />
             </GridView.Footer>
         </GridView>
+
+        <controls:LoadingView
+            Grid.Row="3"
+            IsLoading="{x:Bind ViewModel.Albums.ShowInitialLoading, Mode=OneWay}" />
 
         <controls:LoadErrorView
             Grid.Row="3"
             Error="{x:Bind ViewModel.Albums.Error, Mode=OneWay}"
             RetryCommand="{x:Bind ViewModel.Albums.ReloadCommand}"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.Albums.ShowInitialError), Mode=OneWay}" />
-
-        <Grid Grid.Row="4" Style="{StaticResource BowenPageFooter}">
-            <ProgressRing
-                Style="{StaticResource BowenPageBusyRing}"
-                IsActive="{x:Bind ViewModel.Albums.IsBusy, Mode=OneWay}" />
-        </Grid>
     </Grid>
 </Page>

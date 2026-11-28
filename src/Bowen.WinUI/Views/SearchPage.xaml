@@ -335,7 +335,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel Spacing="4">
             <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="搜索" />
@@ -450,6 +449,7 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </controls:TrackListView.Footer>
         </controls:TrackListView>
@@ -468,6 +468,7 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </controls:VirtualizedListView.Footer>
         </controls:VirtualizedListView>
@@ -492,6 +493,7 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </GridView.Footer>
         </GridView>
@@ -510,6 +512,7 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </controls:VirtualizedListView.Footer>
         </controls:VirtualizedListView>
@@ -533,6 +536,7 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </GridView.Footer>
         </GridView>
@@ -551,6 +555,7 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </controls:VirtualizedListView.Footer>
         </controls:VirtualizedListView>
@@ -574,18 +579,20 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.ShowRetry, Mode=OneWay}" />
             </GridView.Footer>
         </GridView>
+
+        <controls:LoadingView
+            Grid.Row="3"
+            IsLoading="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}"
+            Text="正在搜索…" />
 
         <controls:LoadErrorView
             Grid.Row="3"
             Error="{x:Bind ViewModel.Error, Mode=OneWay}"
             RetryCommand="{x:Bind ViewModel.ReloadCommand}"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
-
-        <Grid Grid.Row="4" Style="{StaticResource BowenPageFooter}">
-            <ProgressRing Style="{StaticResource BowenPageBusyRing}" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
-        </Grid>
     </Grid>
 </Page>

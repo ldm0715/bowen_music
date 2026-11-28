@@ -11,7 +11,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" ColumnSpacing="12">
@@ -54,16 +53,14 @@
             ItemsSource="{x:Bind ViewModel.Tracks}"
             TrackInvoked="OnTrackInvoked" />
 
+        <controls:LoadingView
+            Grid.Row="2"
+            IsLoading="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
+
         <controls:LoadErrorView
             Grid.Row="2"
             Error="{x:Bind ViewModel.Error, Mode=OneWay}"
             RetryCommand="{x:Bind ViewModel.ReloadCommand}"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowInitialError), Mode=OneWay}" />
-
-        <ProgressRing
-            Grid.Row="3"
-            Style="{StaticResource BowenPageBusyRing}"
-            HorizontalAlignment="Left"
-            IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
     </Grid>
 </Page>

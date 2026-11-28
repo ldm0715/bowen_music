@@ -12,7 +12,6 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- ── 头部：封面 + 名字 + 歌手入口 + 操作 ──────────────────────── -->
@@ -165,20 +164,19 @@
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.Tracks.LoadMoreCommand}"
                     ShowEnd="{x:Bind ViewModel.Tracks.ShowEnd, Mode=OneWay}"
+                    ShowLoading="{x:Bind ViewModel.Tracks.ShowLoadingMore, Mode=OneWay}"
                     ShowRetry="{x:Bind ViewModel.Tracks.ShowRetry, Mode=OneWay}" />
             </controls:TrackListView.Footer>
         </controls:TrackListView>
+
+        <controls:LoadingView
+            Grid.Row="3"
+            IsLoading="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
 
         <controls:LoadErrorView
             Grid.Row="3"
             Error="{x:Bind ViewModel.Tracks.Error, Mode=OneWay}"
             RetryCommand="{x:Bind ViewModel.Tracks.ReloadCommand}"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.Tracks.ShowInitialError), Mode=OneWay}" />
-
-        <Grid Grid.Row="4" Style="{StaticResource BowenPageFooter}">
-            <ProgressRing
-                Style="{StaticResource BowenPageBusyRing}"
-                IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
-        </Grid>
     </Grid>
 </Page>

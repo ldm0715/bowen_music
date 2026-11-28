@@ -51,6 +51,7 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     [NotifyPropertyChangedFor(nameof(ShowError))]
     public partial bool IsBusy { get; set; }
 
@@ -82,6 +83,8 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
     public bool HasRest => Rest.Count > 0;
 
+    public bool ShowInitialLoading => IsBusy && !HasHero && !HasRest;
+
     public bool ShowEmpty => HasLoaded && !HasError && TotalCount == 0;
 
     public bool ShowError => HasError && !IsBusy && Error is not null;
@@ -92,7 +95,7 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
         {
             if (IsBusy)
             {
-                return HasLoaded ? "正在刷新…" : "正在加载…";
+                return HasHero || HasRest ? "正在刷新…" : "";
             }
 
             if (HasError)
