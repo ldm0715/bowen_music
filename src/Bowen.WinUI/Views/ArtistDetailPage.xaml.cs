@@ -11,11 +11,18 @@ public sealed partial class ArtistDetailPage : Page, INavigationAware, INavigati
 {
     private readonly INavigationService _navigation;
     private readonly Func<Album, AlbumDetailPage> _albumFactory;
-    public ArtistDetailPage(ArtistDetailViewModel viewModel, INavigationService navigation, Func<Album, AlbumDetailPage> albumFactory)
+    private readonly Func<Artist, ArtistDetailPage> _artistFactory;
+
+    public ArtistDetailPage(
+        ArtistDetailViewModel viewModel,
+        INavigationService navigation,
+        Func<Album, AlbumDetailPage> albumFactory,
+        Func<Artist, ArtistDetailPage> artistFactory)
     {
         ViewModel = viewModel;
         _navigation = navigation;
         _albumFactory = albumFactory;
+        _artistFactory = artistFactory;
         InitializeComponent();
     }
     public ArtistDetailViewModel ViewModel { get; }
@@ -29,6 +36,17 @@ public sealed partial class ArtistDetailPage : Page, INavigationAware, INavigati
     private void OnAlbumClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is Album album) _navigation.Navigate(_albumFactory(album));
+    }
+
+    private void OnSimilarArtistClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element || element.Tag is not Artist artist)
+        {
+            return;
+        }
+
+        CoverTransitionAnimator.PrepareFromClick(element, Formats.ArtistCoverKey(artist.Id));
+        _navigation.Navigate(_artistFactory(artist));
     }
 
     /// <summary>

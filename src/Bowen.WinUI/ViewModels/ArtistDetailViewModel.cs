@@ -31,6 +31,15 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
     /// <summary>页签名。顺序与下标的含义绑死在 <see cref="SelectedTab"/> 上，改这里要一并改分支。</summary>
     private static readonly string[] TabHeaders = ["歌曲", "专辑", "介绍"];
 
+    /// <summary>简介折叠态预览最多截取的字符数，保证填满 5 行同时避免对上万字生平全文排版。</summary>
+    internal const int IntroPreviewMaxLength = 400;
+
+    /// <summary>折叠态最多展示的行数，与 XAML 中预览 TextBlock 的 MaxLines 保持一致。</summary>
+    internal const int IntroCollapsedMaxLines = 5;
+
+    /// <summary>超过此字符数或行数超过 <see cref="IntroCollapsedMaxLines"/> 时提供折叠/展开开关。</summary>
+    internal const int IntroCollapsibleThreshold = 200;
+
     private readonly IBodianApi _api;
     private readonly PlaybackCoordinator _coordinator;
     private readonly BodianSession _session;
@@ -40,6 +49,7 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
     private readonly ILogger<ArtistDetailViewModel> _logger;
 
     private bool _infoRequested;
+    private bool _similarRequested;
 
     public ArtistDetailViewModel(
         IBodianApi api,
@@ -84,38 +94,88 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
     [ObservableProperty]
     public partial Artist Artist { get; set; }
 
-    /// <summary>介绍按行拆开的段落，交给虚拟化列表逐段排版。</summary>
-    /// <remarks>
-    /// <b>不要把整篇塞进一个 TextBlock</b>：介绍是整篇人物生平（周杰伦那条实测 12466 字符），
-    /// 整篇放进一个 TextBlock 时，折叠再展开要重新排版全部文字（实测首次切换 565 ms）。
-    /// 拆行后交给虚拟化列表，只有视口内的几行参与排版。
-    /// </remarks>
+    /// <summary>介绍按行拆开的段落，展开时交给虚拟化列表逐段排版。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIntro))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyIntro))]
     public partial IReadOnlyList<string> IntroLines { get; private set; } = [];
+
+    /// <summary>介绍折叠态的短预览文案，防止上万字文本直接进入单 TextBlock 排版。</summary>
+    [ObservableProperty]
+    public partial string IntroPreview { get; private set; } = "";
+
+    /// <summary>简介是否足够长，需要折叠与展开开关。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowIntroCollapsed))]
+    [NotifyPropertyChangedFor(nameof(ShowIntroExpanded))]
+    public partial bool CanExpandIntro { get; private set; }
+
+    /// <summary>介绍是否已展开全文，默认收起以便直接露出下方相似歌手。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowIntroCollapsed))]
+    [NotifyPropertyChangedFor(nameof(ShowIntroExpanded))]
+    [NotifyPropertyChangedFor(nameof(IntroToggleLabel))]
+    public partial bool IsIntroExpanded { get; private set; }
+
+    /// <summary>相似歌手推荐列表（切到「介绍」页签时按需加载一次）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSimilarArtists))]
+    public partial IReadOnlyList<Artist> SimilarArtists { get; private set; } = [];
+
+    public bool HasIntro => IntroLines.Count > 0;
+
+    public bool ShowEmptyIntro => !HasIntro;
+
+    public bool ShowIntroCollapsed => HasIntro && (!CanExpandIntro || !IsIntroExpanded);
+
+    public bool ShowIntroExpanded => HasIntro && CanExpandIntro && IsIntroExpanded;
+
+    public string IntroToggleLabel => IsIntroExpanded ? "收起" : "展开全部";
+
+    public bool HasSimilarArtists => SimilarArtists.Count > 0;
 
     public IReadOnlyList<string> Tabs => TabHeaders;
 
-    partial void OnArtistChanged(Artist value) => IntroLines = SplitIntroLines(value.Description);
-
-    private static IReadOnlyList<string> SplitIntroLines(string description)
+    partial void OnArtistChanged(Artist value)
     {
-        if (string.IsNullOrEmpty(description))
+        var (lines, preview, collapsible) = BuildIntroState(value.Description);
+        IntroLines = lines;
+        IntroPreview = preview;
+        CanExpandIntro = collapsible;
+        IsIntroExpanded = false;
+    }
+
+    [RelayCommand]
+    private void ToggleIntroExpanded()
+    {
+        if (CanExpandIntro)
         {
-            return [];
+            IsIntroExpanded = !IsIntroExpanded;
+        }
+    }
+
+    private static (IReadOnlyList<string> Lines, string Preview, bool Collapsible) BuildIntroState(string description)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return ([], "", false);
         }
 
-        var lines = description.ReplaceLineEndings("\n").Split('\n');
-
-        // 空行留一个空格：TextBlock 的空文本量出来高度是 0，会把原来的空行吃掉。
-        for (var index = 0; index < lines.Length; index++)
+        var normalized = description.ReplaceLineEndings("\n").Trim();
+        var rawLines = normalized.Split('\n');
+        var lines = new string[rawLines.Length];
+        for (var index = 0; index < rawLines.Length; index++)
         {
-            if (lines[index].Length == 0)
-            {
-                lines[index] = " ";
-            }
+            // 空行留一个空格：TextBlock 的空文本量出来高度是 0，会把原来的空行吃掉。
+            lines[index] = rawLines[index].Length == 0 ? " " : rawLines[index];
         }
 
-        return lines;
+        var preview = normalized.Length > IntroPreviewMaxLength
+            ? string.Concat(normalized.AsSpan(0, IntroPreviewMaxLength).TrimEnd(), "…")
+            : normalized;
+
+        var collapsible = rawLines.Length > IntroCollapsedMaxLines || normalized.Length > IntroCollapsibleThreshold;
+        return (lines, preview, collapsible);
     }
 
     /// <summary>当前页签的下标，与 <see cref="Tabs"/> 一一对应。</summary>
@@ -267,6 +327,7 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
 
             case 2:
                 _ = LoadInfoAsync(CancellationToken.None);
+                _ = LoadSimilarArtistsAsync(CancellationToken.None);
                 break;
         }
     }
@@ -299,6 +360,32 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "加载歌手 {ArtistId} 详情失败", Artist.Id);
+        }
+    }
+
+    /// <summary>按需加载相似歌手推荐，仅请求一次，失败时保持空列表隐藏该区块。</summary>
+    public async Task LoadSimilarArtistsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_similarRequested)
+        {
+            return;
+        }
+
+        _similarRequested = true;
+
+        try
+        {
+            var similar = await _api.GetSimilarArtistsAsync(Artist.Id, cancellationToken).ConfigureAwait(true);
+            SimilarArtists = similar;
+        }
+        catch (OperationCanceledException)
+        {
+            _similarRequested = false;
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "加载歌手 {ArtistId} 相似歌手失败", Artist.Id);
         }
     }
 

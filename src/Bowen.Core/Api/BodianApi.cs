@@ -203,6 +203,31 @@ public sealed class BodianApi : IBodianApi
         return envelope.Data?.ArtistInfo is { } dto ? MapArtistInfo(artistId, dto) : null;
     }
 
+    public async Task<IReadOnlyList<Artist>> GetSimilarArtistsAsync(
+        long artistId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(artistId);
+
+        var envelope = await _transport.SendAsync(
+            new BodianRequest
+            {
+                Path = Endpoints.SimilarArtists(artistId),
+                Query = [],
+                Signed = false,
+            },
+            BodianJsonContext.Default.SimilarArtistsPayload,
+            cancellationToken).ConfigureAwait(false);
+
+        var artists = envelope.Data?.ResultList?
+            .Where(dto => dto.Id > 0)
+            .Select(MapFollowedArtist)
+            .ToArray() ?? [];
+
+        _logger.LogInformation("歌手 {ArtistId} 的相似歌手返回 {Count} 位", artistId, artists.Length);
+        return artists;
+    }
+
     public async Task<IReadOnlyList<ArtistCategoryDimension>> GetArtistCategoriesAsync(
         CancellationToken cancellationToken = default)
     {

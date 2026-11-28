@@ -1,0 +1,121 @@
+{
+    "code": 200,
+    "msg": "success",
+    "reqId": "d09c2906d96f74b4a7723256e67baaba",
+    "data": {
+        "resultList": [
+            {
+                "id": 1062,
+                "name": "林俊杰",
+                "aliasName": "JJ Lin",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/s4s75/55/1654692628.jpg",
+                "fansCnt": 0,
+                "musicCnt": 1223,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 82
+            },
+            {
+                "id": 47,
+                "name": "陈奕迅",
+                "aliasName": "Eason Chan",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/37/26/3816222178.jpg",
+                "fansCnt": 0,
+                "musicCnt": 1842,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 152
+            },
+            {
+                "id": 947,
+                "name": "薛之谦",
+                "aliasName": "Joker Xue",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/s4s3/97/3476806853.jpg",
+                "fansCnt": 0,
+                "musicCnt": 493,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 34
+            },
+            {
+                "id": 61144,
+                "name": "李荣浩",
+                "aliasName": "Ronghao Li",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/s4s61/56/1743763333.jpg",
+                "fansCnt": 0,
+                "musicCnt": 366,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 29
+            },
+            {
+                "id": 5357,
+                "name": "汪苏泷",
+                "aliasName": "Silence.W",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/s4s7/99/2159206183.jpg",
+                "fansCnt": 0,
+                "musicCnt": 1004,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 129
+            },
+            {
+                "id": 1416,
+                "name": "王力宏",
+                "aliasName": "Leehom Wang",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/s4s63/78/3965267796.jpg",
+                "fansCnt": 0,
+                "musicCnt": 940,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 89
+            },
+            {
+                "id": 680,
+                "name": "张杰",
+                "aliasName": "Jason",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/76/9/646457804.jpg",
+                "fansCnt": 0,
+                "musicCnt": 1117,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 141
+            },
+            {
+                "id": 978,
+                "name": "蔡依林",
+                "aliasName": "Jolin Cai",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/s4s67/8/3629759113.jpg",
+                "fansCnt": 0,
+                "musicCnt": 1121,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 73
+            },
+            {
+                "id": 5359,
+                "name": "田馥甄",
+                "aliasName": "Hebe",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/s4s2/59/338773283.png",
+                "fansCnt": 0,
+                "musicCnt": 532,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 29
+            },
+            {
+                "id": 32584,
+                "name": "袁娅维TIA RAY",
+                "aliasName": "",
+                "pic": "https://img3.kuwo.cn/star/starheads/700/s4s42/26/204976558.jpg",
+                "fansCnt": 0,
+                "musicCnt": 630,
+                "desc": "",
+                "isshowtype": 0,
+                "albumCnt": 130
+            }
+        ]
+    },
+    "profileId": "site",
+    "curTime": 1795876065439
+}

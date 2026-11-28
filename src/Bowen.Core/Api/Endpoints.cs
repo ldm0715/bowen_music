@@ -49,6 +49,10 @@ internal static class Endpoints
     /// </remarks>
     public static string ArtistInfo(long id) => $"service/artist/{id}";
 
+    /// <summary>相似歌手推荐。无 query、无分页，匿名桌面头实测可用，响应 <c>{ resultList: [...] }</c>。</summary>
+    public static string SimilarArtists(long id) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"service/artist/similar/{id}");
+
     /// <summary>歌手分类筛选项（地区 / 性别 / 曲风）。无 query，匿名桌面头实测可用。</summary>
     public const string ArtistCategories = "service/artist/categories";
 

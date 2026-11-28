@@ -46,12 +46,14 @@
     <Compile Include="..\..\src\Bowen.WinUI\ViewModels\ArtistChoice.cs" Link="ViewModels\ArtistChoice.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\Services\ITrackNavigator.cs" Link="Services\ITrackNavigator.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\Services\INoticeSink.cs" Link="Services\INoticeSink.cs" />
+    <Compile Include="..\..\src\Bowen.WinUI\Services\IClipboardService.cs" Link="Services\IClipboardService.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\Services\IQueueSink.cs" Link="Services\IQueueSink.cs" />
     <!-- 歌词滚动只依赖纯数学，链接正式动画器验证当前行不回弹以及错峰延迟。 -->
     <Compile Include="..\..\src\Bowen.WinUI\LyricRenderer\LyricsScrollAnimator.cs" Link="LyricRenderer\LyricsScrollAnimator.cs" />
     <!-- 通用分页列表。只依赖 Core 的游标与 CommunityToolkit.Mvvm，不含 WinUI 类型，
          所以「播放全部」要用的 LoadAllAsync（拉完全部、触顶、中途失败）能离屏测。 -->
     <Compile Include="..\..\src\Bowen.WinUI\ViewModels\PagedList.cs" Link="ViewModels\PagedList.cs" />
+    <Compile Include="..\..\src\Bowen.WinUI\ViewModels\ArtistDetailViewModel.cs" Link="ViewModels\ArtistDetailViewModel.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\ViewModels\LibraryViewModel.cs" Link="ViewModels\LibraryViewModel.cs" />
     <!-- 歌单/「我喜欢的」那一族的「播放全部」走的是手写游标，不是 PagedList，
          它的 LoadAllAsync 语义要单独验。同样只依赖 Core 与 PlaybackCoordinator。 -->

@@ -57,6 +57,7 @@ namespace Bowen.Core.Api;
 [JsonSerializable(typeof(MusicLibraryNavDto[]))]
 [JsonSerializable(typeof(MusicLibraryAlbumsPayload))]
 [JsonSerializable(typeof(ArtistInfoPayload))]
+[JsonSerializable(typeof(SimilarArtistsPayload))]
 [JsonSerializable(typeof(ArtistCategoriesPayload))]
 [JsonSerializable(typeof(ArtistCategoryListPayload))]
 [JsonSerializable(typeof(AlbumInfoPayload))]

@@ -316,7 +316,9 @@ public partial class App : Application
                 sp.GetRequiredService<BodianSession>(), sp.GetRequiredService<IClipboardService>(), artist,
                 sp.GetRequiredService<INoticeSink>(), sp.GetRequiredService<IFollowedArtistsService>(),
                 sp.GetRequiredService<ILogger<ArtistDetailViewModel>>()),
-                sp.GetRequiredService<INavigationService>(), sp.GetRequiredService<Func<Album, AlbumDetailPage>>()));
+                sp.GetRequiredService<INavigationService>(),
+                sp.GetRequiredService<Func<Album, AlbumDetailPage>>(),
+                sp.GetRequiredService<Func<Artist, ArtistDetailPage>>()));
         builder.Services.AddSingleton<ThemeViewModel>();
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<LoginPage>();

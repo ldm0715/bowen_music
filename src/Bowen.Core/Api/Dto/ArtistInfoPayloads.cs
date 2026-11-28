@@ -44,3 +44,9 @@ internal sealed class ArtistInfoDto
     /// <summary>歌手介绍，整篇人物生平。</summary>
     [JsonPropertyName("desc")] public string? Description { get; init; }
 }
+
+/// <summary>相似歌手响应（<c>service/artist/similar/{id}</c>）：<c>{ resultList: [...] }</c>。</summary>
+internal sealed class SimilarArtistsPayload
+{
+    [JsonPropertyName("resultList")] public FollowedArtistDto[]? ResultList { get; init; }
+}

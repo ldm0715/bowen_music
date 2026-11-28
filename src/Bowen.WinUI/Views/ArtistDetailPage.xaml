@@ -357,29 +357,123 @@
                 Visibility="{x:Bind local:Formats.Visible(ViewModel.Albums.ShowInitialError), Mode=OneWay}" />
         </Grid>
 
-        <!-- ── 介绍 ─────────────────────────────────────────────────────── -->
-        <!--
-            ★ 必须逐行虚拟化，不能把整篇塞进一个 TextBlock。
-              介绍是整篇人物生平（周杰伦那条实测 12466 字符），一个 TextBlock 在每次
-              折叠/展开时都要重新排版整篇（实测首次切过去 565 ms、之后每次多拖一截）。
-              ItemsRepeater + StackLayout 在 ScrollViewer 里只排版视口内的几行。
-              拆分在 ViewModel 的 IntroLines 里做。
-        -->
+        <!-- ── 介绍（默认折叠简介 + 下方相似歌手推荐）────────────────────── -->
         <ScrollViewer
             controls:Motion.TabContent="True"
             Grid.Row="2"
-            Padding="0,0,24,0"
+            Padding="0,0,16,0"
             VerticalScrollBarVisibility="Auto"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.IsIntroTab), Mode=OneWay}">
-            <ItemsRepeater
-                Margin="0,0,0,16"
-                ItemsSource="{x:Bind ViewModel.IntroLines, Mode=OneWay}">
-                <ItemsRepeater.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                        <TextBlock Text="{x:Bind}" TextWrapping="Wrap" />
-                    </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
+            <StackPanel Margin="0,0,0,24" Spacing="24">
+                <!-- 歌手简介：默认显示截断后的短预览，展开后走逐行虚拟化 ItemsRepeater 避免大段文本卡顿 -->
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="歌手简介" />
+
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="暂无歌手介绍"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowEmptyIntro), Mode=OneWay}" />
+
+                    <TextBlock
+                        LineHeight="22"
+                        MaxLines="5"
+                        Text="{x:Bind ViewModel.IntroPreview, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowIntroCollapsed), Mode=OneWay}" />
+
+                    <ItemsRepeater
+                        ItemsSource="{x:Bind ViewModel.IntroLines, Mode=OneWay}"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowIntroExpanded), Mode=OneWay}">
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock LineHeight="22" Text="{x:Bind}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+
+                    <HyperlinkButton
+                        Padding="0,4"
+                        HorizontalAlignment="Left"
+                        Command="{x:Bind ViewModel.ToggleIntroExpandedCommand}"
+                        Content="{x:Bind ViewModel.IntroToggleLabel, Mode=OneWay}"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.CanExpandIntro), Mode=OneWay}" />
+                </StackPanel>
+
+                <!-- 相似歌手推荐：用 ItemsRepeater + UniformGridLayout 接入外层 ScrollViewer，避免嵌套滚动 -->
+                <StackPanel
+                    Spacing="12"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.HasSimilarArtists), Mode=OneWay}">
+                    <TextBlock
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="相似歌手" />
+
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.SimilarArtists, Mode=OneWay}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout
+                                ItemsStretch="None"
+                                MinColumnSpacing="8"
+                                MinItemHeight="152"
+                                MinItemWidth="108"
+                                MinRowSpacing="8" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="models:Artist">
+                                <Button
+                                    Width="108"
+                                    Padding="6,6,6,8"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Top"
+                                    AutomationProperties.Name="{x:Bind Name}"
+                                    Click="OnSimilarArtistClick"
+                                    CornerRadius="{StaticResource RadiusMd}"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    Tag="{x:Bind}">
+                                    <Grid
+                                        Width="96"
+                                        RowSpacing="6"
+                                        VerticalAlignment="Top">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <PersonPicture
+                                            controls:Motion.SharedCoverKey="{x:Bind local:Formats.ArtistCoverKey(Id)}"
+                                            Width="96"
+                                            Height="96"
+                                            DisplayName="{x:Bind Name}"
+                                            ProfilePicture="{x:Bind local:Formats.CoverSource(CoverImage)}" />
+
+                                        <StackPanel Grid.Row="1" Spacing="2">
+                                            <TextBlock
+                                                HorizontalAlignment="Center"
+                                                MaxLines="1"
+                                                Text="{x:Bind Name}"
+                                                TextAlignment="Center"
+                                                TextTrimming="CharacterEllipsis" />
+
+                                            <TextBlock
+                                                HorizontalAlignment="Center"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                MaxLines="1"
+                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Text="{x:Bind local:Formats.ArtistSongCount(SongCount)}"
+                                                TextAlignment="Center"
+                                                TextTrimming="CharacterEllipsis"
+                                                Visibility="{x:Bind local:Formats.HasTracks(SongCount)}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </Page>
