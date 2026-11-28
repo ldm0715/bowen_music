@@ -14,10 +14,11 @@
         DWMWA_WINDOW_CORNER_PREFERENCE 在本机 Win10 上返回 E_INVALIDARG（Win11 专有），
         所以这里只用 XAML 的 CornerRadius，见 docs/mini-player.md。
 
-        三行都是 Auto：面板朝上住第 0 行，内容条永远在第 1 行，面板朝下住第 2 行。
-        换方向只改 Grid.Row，不重建元素；没占用的那一行因为没有子元素自动塌成 0 高。
-        顶部角半径与底部角半径由 code-behind 的 ApplyChrome 按下表统一改，
-        三个卡片（条 / 面板 / 封面兜底）必须一起改，否则衔接处会露出两个直角。
+        两行布局：内容条永远在第 0 行（固定 64 DIP），悬停抽屉固定朝下住在第 1 行（*，收起时高置 0）。
+        播放队列由独立的透明伴随窗 MiniPlayerQueueWindow 承担，紧贴内容条正上方或正下方拼接，
+        展开/收起队列时内容条窗口本身不移动、不缩放。
+        顶部角半径与底部角半径由 code-behind 的 ApplyChrome 按方向统一改，
+        条与封面必须一起改，否则衔接处会露出直角。
     -->
     <Grid x:Name="Root" Background="Transparent" RequestedTheme="{x:Bind Theme.RequestedTheme, Mode=OneWay}">
         <Grid.Resources>
@@ -68,9 +69,8 @@
         </Grid.Resources>
 
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition x:Name="BarRow" Height="64" />
+            <RowDefinition x:Name="DrawerRow" Height="0" />
         </Grid.RowDefinitions>
 
         <!--
@@ -80,63 +80,48 @@
         -->
         <Border
             x:Name="CollapsedStrip"
-            Grid.RowSpan="3"
+            Grid.RowSpan="2"
             Visibility="Collapsed"
             Background="{ThemeResource CommentPanelBackgroundBrush}"
             BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
             BorderThickness="1" />
 
         <!--
-            面板与悬停抽屉共用这一块地方，靠 Grid.Row 在内容条的上/下之间换位。
-
-            高度由 code-behind 按方案给（队列面板向空间大的那边自适应，悬停抽屉固定向下
-            并压到可用高度）；两侧只显示一个。
+            悬停抽屉：鼠标进来时固定向下弹出，显示歌名 + 歌手。
+            因为那时内容条上的那块位置已经换成传输按钮了，曲名得另找地方放。
+            **一行就够了** —— 两行那种块状抽屉在一条 64 DIP 的横条旁边显得很重。
         -->
-        <Grid x:Name="PanelHost" Grid.Row="2" Visibility="Collapsed">
-            <Border
-                x:Name="QueueCard"
-                Visibility="Collapsed"
-                Background="{ThemeResource CommentPanelBackgroundBrush}">
-                <!-- 打开队列时才创建列表，关闭后释放实现的容器。 -->
-            </Border>
-
+        <Border
+            x:Name="TrackDrawer"
+            Grid.Row="1"
+            Visibility="Collapsed"
+            Background="{ThemeResource CommentPanelBackgroundBrush}"
+            Padding="14,0">
             <!--
-                悬停抽屉：鼠标进来时弹出，显示歌名 + 歌手。
-                因为那时内容条上的那块位置已经换成传输按钮了，曲名得另找地方放。
-
-                **一行就够了** —— 两行那种块状抽屉在一条 64 DIP 的横条旁边显得很重。
+                歌名与歌手必须放在同一个 TextBlock 里用 Run 排：
+                两个 TextBlock 并排时各按自己的盒顶对齐，13px 与 11px 的基线会错开。
+                Run 共享同一条基线；TextAlignment 居中，超长时整行一起截断。
             -->
-            <Border
-                x:Name="TrackDrawer"
-                Visibility="Collapsed"
-                Background="{ThemeResource CommentPanelBackgroundBrush}"
-                Padding="14,0">
-                <!--
-                    歌名与歌手必须放在同一个 TextBlock 里用 Run 排：
-                    两个 TextBlock 并排时各按自己的盒顶对齐，13px 与 11px 的基线会错开。
-                    Run 共享同一条基线；TextAlignment 居中，超长时整行一起截断。
-                -->
-                <TextBlock
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Center"
-                    FontSize="13"
-                    TextAlignment="Center"
-                    TextTrimming="CharacterEllipsis"
-                    TextWrapping="NoWrap">
-                    <Run FontWeight="SemiBold" Text="{x:Bind Player.Title, Mode=OneWay}" />
-                    <Run Text="   " />
-                    <Run
-                        FontSize="11"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="{x:Bind Player.ArtistText, Mode=OneWay}" />
-                </TextBlock>
-            </Border>
-
-        </Grid>
+            <TextBlock
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                FontSize="13"
+                TextAlignment="Center"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap">
+                <Run FontWeight="SemiBold" Text="{x:Bind Player.Title, Mode=OneWay}" />
+                <Run Text="   " />
+                <Run
+                    FontSize="11"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind Player.ArtistText, Mode=OneWay}" />
+            </TextBlock>
+        </Border>
 
         <Border
             x:Name="Bar"
-            Grid.Row="1"
+            Grid.Row="0"
+            Height="64"
             Background="{ThemeResource CommentPanelBackgroundBrush}"
             CornerRadius="12">
             <Grid x:Name="BarContent">

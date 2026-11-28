@@ -325,4 +325,38 @@ public sealed class MiniPlayerGeometryTests
         Assert.Equal(expectedHeight, plan.Value.PanelHeight);
     }
 
+    // ── 伴随队列窗口矩形 ────────────────────────────────────────────────────
+
+    [Fact]
+    public void PanelBounds_Down_AttachesFlushBelowBar()
+    {
+        var bar = new WindowPlacement(400, 300, 420, 80);
+        var plan = Plan(bar)!.Value;
+
+        Assert.Equal(new WindowPlacement(400, 380, 420, 320), MiniPlayerGeometry.PanelBounds(bar, plan));
+    }
+
+    [Fact]
+    public void PanelBounds_Up_AttachesFlushAboveBar()
+    {
+        var bar = new WindowPlacement(400, 451, 420, 80);
+        var plan = Plan(bar)!.Value;
+        var bounds = MiniPlayerGeometry.PanelBounds(bar, plan);
+
+        Assert.Equal(new WindowPlacement(400, 451 - 320, 420, 320), bounds);
+        Assert.Equal(bar.Y, bounds.Y + bounds.Height);
+    }
+
+    [Fact]
+    public void PanelBounds_WithGap_RespectsGapOnBothSides()
+    {
+        var downBar = new WindowPlacement(400, 300, 420, 80);
+        var downPlan = MiniPlayerGeometry.PlanPanel(downBar, WorkArea, 200, 8, 120)!.Value;
+        Assert.Equal(new WindowPlacement(400, 388, 420, 200), MiniPlayerGeometry.PanelBounds(downBar, downPlan));
+
+        var upBar = new WindowPlacement(400, 700, 420, 80);
+        var upPlan = MiniPlayerGeometry.PlanPanel(upBar, WorkArea, 200, 8, 120)!.Value;
+        Assert.Equal(new WindowPlacement(400, 492, 420, 200), MiniPlayerGeometry.PanelBounds(upBar, upPlan));
+    }
+
 }

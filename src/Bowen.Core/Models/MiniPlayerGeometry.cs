@@ -152,6 +152,22 @@ public static class MiniPlayerGeometry
     }
 
     /// <summary>
+    /// 按已算出的面板方案得出独立伴随面板窗口自身的矩形（不含内容条）。
+    /// </summary>
+    /// <remarks>
+    /// 伴随面板与内容条分属两个窗口时，小窗本体不需要移动或改尺寸：
+    /// 向下展开时面板顶边紧贴内容条底边，向上展开时面板底边紧贴内容条顶边。
+    /// </remarks>
+    public static WindowPlacement PanelBounds(WindowPlacement bar, MiniPlayerPanelPlan plan)
+    {
+        var y = plan.Side == MiniPlayerPanelSide.Up
+            ? plan.Window.Y
+            : plan.Window.Y + plan.Window.Height - plan.PanelHeight;
+
+        return new WindowPlacement(bar.X, y, bar.Width, plan.PanelHeight);
+    }
+
+    /// <summary>
     /// 悬停抽屉的方案：**固定向下**，下方放不下整个抽屉时把抽屉压到可用高度。
     /// </summary>
     /// <remarks>

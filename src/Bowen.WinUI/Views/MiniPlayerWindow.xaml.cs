@@ -84,7 +84,7 @@ public sealed partial class MiniPlayerWindow : Window
     private DispatcherQueueTimer? _lyricTimer;
     private bool _subscriptionsActive;
     private bool _bindingsSuspended;
-    private PlayQueuePanel? _queueView;
+    private MiniPlayerQueueWindow? _queueWindow;
     private readonly nint _handle;
 
     private DispatcherQueueTimer? _pollTimer;
@@ -193,7 +193,7 @@ public sealed partial class MiniPlayerWindow : Window
         VolumeFlyout.Hide();
         _edge = MiniPlayerDockEdge.None;
         Queue.IsMiniPlayerOpen = false;
-        ReleaseQueueView();
+        _queueWindow?.HidePanel();
         SuspendVisualUpdates();
 
         StopTimers();
@@ -318,7 +318,6 @@ public sealed partial class MiniPlayerWindow : Window
         {
             case MiniPlayerPanelSide.Down:
                 Bar.CornerRadius = top;
-                QueueCard.CornerRadius = bottom;
                 TrackDrawer.CornerRadius = bottom;
                 Cover.CornerRadius = coverTop;
                 CoverFallback.CornerRadius = coverTop;
@@ -326,7 +325,6 @@ public sealed partial class MiniPlayerWindow : Window
 
             case MiniPlayerPanelSide.Up:
                 Bar.CornerRadius = bottom;
-                QueueCard.CornerRadius = top;
                 TrackDrawer.CornerRadius = top;
                 Cover.CornerRadius = coverBottom;
                 CoverFallback.CornerRadius = coverBottom;
@@ -334,7 +332,6 @@ public sealed partial class MiniPlayerWindow : Window
 
             default:
                 Bar.CornerRadius = all;
-                QueueCard.CornerRadius = all;
                 TrackDrawer.CornerRadius = all;
                 Cover.CornerRadius = coverAll;
                 CoverFallback.CornerRadius = coverAll;
@@ -348,17 +345,19 @@ public sealed partial class MiniPlayerWindow : Window
     /// 由 <see cref="_bar"/> 与当前状态（收起 / 队列面板 / 悬停抽屉）算出窗口矩形并应用。
     /// </summary>
     /// <remarks>
-    /// <b>一切的源头是 <see cref="_bar"/>。</b> 队列面板与抽屉只是让窗口在某个方向上变高，
-    /// 条本身的屏幕位置一动不动；贴边收起则只是把宽度缩到窄条、贴边那一侧不动。
-    /// 这样「条的位置」与「窗口多大」是两件事，不会互相污染，也不会把窄条尺寸写进磁盘。
+    /// <b>一切的源头是 <see cref="_bar"/>。</b> 播放队列由独立伴随窗口 <see cref="MiniPlayerQueueWindow"/>
+    /// 紧贴小窗正上方或正下方拼接，所以展开或收起队列时小窗本体不移动、不缩放；
+    /// 悬停抽屉固定向下长高，贴边收起则只缩宽度、贴边那一侧不动。
     /// </remarks>
     private void ApplyLayout()
     {
+        RefreshScale();
         var work = WorkArea();
 
         WindowPlacement rect;
-        MiniPlayerPanelPlan? plan = null;
-        var queue = false;
+        MiniPlayerPanelSide? chromeSide = null;
+        MiniPlayerPanelPlan? queuePlan = null;
+        MiniPlayerPanelPlan? drawerPlan = null;
 
         if (_collapsed && _edge != MiniPlayerDockEdge.None)
         {
@@ -366,81 +365,100 @@ public sealed partial class MiniPlayerWindow : Window
         }
         else if (_panelOpen)
         {
-            plan = MiniPlayerGeometry.PlanPanel(
+            queuePlan = MiniPlayerGeometry.PlanPanel(
                 _bar, work, Scaled(QueuePanelHeightDip), Scaled(PanelGapDip), Scaled(QueueMinimumHeightDip));
 
-            if (plan is null)
+            if (queuePlan is null)
             {
                 // 上下都塞不下面板就不开 —— 与其挤成一条缝，不如什么都不发生。
                 _panelOpen = false;
                 Queue.IsMiniPlayerOpen = false;
             }
+            else
+            {
+                chromeSide = queuePlan.Value.Side;
+            }
 
-            queue = true;
-            rect = plan?.Window ?? _bar;
+            // 队列放在独立伴随窗里，小窗本体永远保持内容条原矩形不动。
+            rect = _bar;
         }
         else if (_drawerOpen)
         {
-            plan = MiniPlayerGeometry.PlanDrawer(
+            drawerPlan = MiniPlayerGeometry.PlanDrawer(
                 _bar, work, Scaled(DrawerHeightDip), Scaled(PanelGapDip), Scaled(DrawerMinimumHeightDip));
 
-            if (plan is null)
+            if (drawerPlan is null)
             {
                 _drawerOpen = false;
             }
+            else
+            {
+                chromeSide = drawerPlan.Value.Side;
+            }
 
-            rect = plan?.Window ?? _bar;
+            rect = drawerPlan?.Window ?? _bar;
         }
         else
         {
             rect = _bar;
         }
 
-        ShowPanel(plan, queue);
-        ApplyChrome(plan?.Side);
+        ShowDrawer(drawerPlan);
+        ApplyChrome(chromeSide);
         ApplyWindowRect(rect);
+        ShowQueueWindow(queuePlan);
     }
 
-    private void ShowPanel(MiniPlayerPanelPlan? plan, bool queue)
+    private void ShowDrawer(MiniPlayerPanelPlan? plan)
     {
         if (plan is null)
         {
-            PanelHost.Visibility = Visibility.Collapsed;
-            ReleaseQueueView();
+            DrawerRow.Height = new GridLength(0);
+            TrackDrawer.Visibility = Visibility.Collapsed;
             return;
         }
-        if (queue) EnsureQueueView();
-        else ReleaseQueueView();
 
-        PanelHost.Visibility = Visibility.Visible;
-        PanelHost.Height = plan.Value.PanelHeight;
-        Grid.SetRow(PanelHost, plan.Value.Side == MiniPlayerPanelSide.Up ? 0 : 2);
-        PanelHost.Margin = plan.Value.Side == MiniPlayerPanelSide.Up
-            ? new Thickness(0, 0, 0, Scaled(PanelGapDip))
-            : new Thickness(0, Scaled(PanelGapDip), 0, 0);
-
-        // 抽屉里一次只装一样：队列面板优先，其次是歌名那一行。
-        QueueCard.Visibility = queue ? Visibility.Visible : Visibility.Collapsed;
-        TrackDrawer.Visibility = queue ? Visibility.Collapsed : Visibility.Visible;
+        DrawerRow.Height = new GridLength(1, GridUnitType.Star);
+        TrackDrawer.Margin = new Thickness(0, PanelGapDip, 0, 0);
+        TrackDrawer.Visibility = Visibility.Visible;
     }
 
-    private void EnsureQueueView()
+    private void ShowQueueWindow(MiniPlayerPanelPlan? plan)
     {
-        if (_queueView is not null) return;
-        _queueView = new PlayQueuePanel { ViewModel = Queue };
-        _queueView.ClearRequested += OnClearQueueRequested;
-        _queueView.CloseRequested += OnCloseQueueRequested;
-        QueueCard.Child = _queueView;
+        if (plan is null)
+        {
+            _queueWindow?.HidePanel();
+            return;
+        }
+
+        var window = EnsureQueueWindow();
+        var bounds = MiniPlayerGeometry.PanelBounds(_bar, plan.Value);
+        window.ShowPanel(bounds, plan.Value.Side);
     }
 
-    private void ReleaseQueueView()
+    private MiniPlayerQueueWindow EnsureQueueWindow()
     {
-        if (_queueView is null) return;
-        _queueView.ClearRequested -= OnClearQueueRequested;
-        _queueView.CloseRequested -= OnCloseQueueRequested;
-        QueueCard.Child = null;
-        _queueView.ClearValue(PlayQueuePanel.ViewModelProperty);
-        _queueView = null;
+        if (_queueWindow is not null)
+        {
+            return _queueWindow;
+        }
+
+        _queueWindow = new MiniPlayerQueueWindow(Queue, Theme, _logger);
+        _queueWindow.CloseRequested += OnCloseQueueRequested;
+        return _queueWindow;
+    }
+
+    private void CloseQueueWindow()
+    {
+        if (_queueWindow is null)
+        {
+            return;
+        }
+
+        var window = _queueWindow;
+        _queueWindow = null;
+        window.CloseRequested -= OnCloseQueueRequested;
+        window.Close();
     }
 
     private void ApplyWindowRect(WindowPlacement rect)
@@ -480,6 +498,11 @@ public sealed partial class MiniPlayerWindow : Window
                 if (!_dragging && !_panelOpen)
                 {
                     KeepOnTop();
+                }
+                else if (!_dragging && _panelOpen)
+                {
+                    KeepOnTop();
+                    _queueWindow?.KeepOnTop();
                 }
             };
         }
@@ -544,13 +567,12 @@ public sealed partial class MiniPlayerWindow : Window
     private void PollCursor()
     {
         if (!NativeMethods.GetCursorPos(out var cursor)) return;
-        var nearWindow = cursor.X >= _windowRect.X - Scaled(WakeSlackDip)
-            && cursor.X < _windowRect.X + _windowRect.Width + Scaled(WakeSlackDip)
-            && cursor.Y >= _windowRect.Y - Scaled(WakeSlackDip)
-            && cursor.Y < _windowRect.Y + _windowRect.Height + Scaled(WakeSlackDip);
+        var slack = Scaled(WakeSlackDip);
+        var queueRect = _queueWindow is { IsOpen: true } queueWindow ? queueWindow.CurrentRect : null;
+        var nearWindow = IsNear(_windowRect, cursor, slack) || (queueRect is not null && IsNear(queueRect, cursor, slack));
         var interval = nearWindow || _dragging ? PollInterval : IdlePollInterval;
         if (_pollTimer is not null && _pollTimer.Interval != interval) _pollTimer.Interval = interval;
-        if (nearWindow || _dragging) _scale = NativeMethods.GetDpiForWindow(_handle) / 96.0;
+        if (nearWindow || _dragging) RefreshScale();
 
         if (_collapsed && _edge != MiniPlayerDockEdge.None)
         {
@@ -569,7 +591,8 @@ public sealed partial class MiniPlayerWindow : Window
             return;
         }
 
-        var inside = MiniPlayerGeometry.Contains(_windowRect, cursor.X, cursor.Y);
+        var inside = MiniPlayerGeometry.Contains(_windowRect, cursor.X, cursor.Y)
+            || (queueRect is not null && MiniPlayerGeometry.Contains(queueRect, cursor.X, cursor.Y));
         SetHover(inside);
 
         if (_edge == MiniPlayerDockEdge.None || _dragging || _panelOpen || _flyoutOpen)
@@ -675,8 +698,17 @@ public sealed partial class MiniPlayerWindow : Window
         _drawerOpen = hovering && !_dragging && !_panelOpen;
 
         RefreshInfoSlot();
-        ApplyLayout();
+        if (!_panelOpen)
+        {
+            ApplyLayout();
+        }
     }
+
+    private static bool IsNear(WindowPlacement rect, NativeMethods.NativePoint cursor, int slack)
+        => cursor.X >= rect.X - slack
+            && cursor.X < rect.X + rect.Width + slack
+            && cursor.Y >= rect.Y - slack
+            && cursor.Y < rect.Y + rect.Height + slack;
 
     private void OnVolumeFlyoutOpened(object? sender, object e) => _flyoutOpen = true;
 
@@ -1046,26 +1078,6 @@ public sealed partial class MiniPlayerWindow : Window
         ApplyLayout();
     }
 
-    /// <remarks>
-    /// 确认框放在窗口而不是 ViewModel：那是一个界面决策（要不要弹、按钮怎么摆），
-    /// 而 <c>XamlRoot</c> 也拿不到 ViewModel 里去。与主窗口的 <c>OnClearQueueRequested</c> 同一做法。
-    /// </remarks>
-    private async void OnClearQueueRequested(object? sender, EventArgs args)
-    {
-        var dialog = AppDialogs.Create("清空播放列表？", Root.XamlRoot, Root.ActualTheme);
-        dialog.Content = "只会清掉这一份播放队列，正在播的这首会继续放完。";
-        dialog.PrimaryButtonText = "清空";
-        dialog.CloseButtonText = "取消";
-        dialog.DefaultButton = ContentDialogButton.Close;
-
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-        {
-            return;
-        }
-
-        Queue.Clear();
-    }
-
     // ── 传输区 / 进度 / 收尾 ────────────────────────────────────────────────
 
     private void OnPreviousClick(object sender, RoutedEventArgs e) => Player.PreviousCommand.Execute(null);
@@ -1107,7 +1119,7 @@ public sealed partial class MiniPlayerWindow : Window
         _windowVisible = false;
         StopTimers();
         SuspendVisualUpdates();
-        ReleaseQueueView();
+        CloseQueueWindow();
         SavePlacement();
 
         // ViewModel 比窗口活得久（它们常驻），不退订就是让窗口被这些事件引用着不放。
@@ -1117,6 +1129,21 @@ public sealed partial class MiniPlayerWindow : Window
     }
 
     // ── 坐标换算 ────────────────────────────────────────────────────────────
+
+    private void RefreshScale()
+    {
+        var scale = NativeMethods.GetDpiForWindow(_handle) / 96.0;
+        if (scale <= 0 || Math.Abs(scale - _scale) < 0.001)
+        {
+            return;
+        }
+
+        _scale = scale;
+        if (!_dragging)
+        {
+            _bar = _bar with { Width = Scaled(BarWidthDip), Height = Scaled(BarHeightDip) };
+        }
+    }
 
     private int Scaled(double dip) => (int)Math.Round(dip * _scale);
 
