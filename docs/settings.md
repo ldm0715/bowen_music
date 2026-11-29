@@ -661,15 +661,18 @@ YOASOBI 的 256×256 缩略图，以及失败位图移除后重新请求。
 `FontSettingsViewModel` 构造时（组合根在**主窗口创建之前**解析它）读偏好，把字体写入应用资源
 `ContentControlThemeFontFamily`，整棵可视树经属性继承拿到。设置页改动只落盘，不触碰当前窗口。
 
-**但覆盖这一个资源不够**。WinUI 框架有三类样式把字体写成字面量 `XamlAutoFontFamily`
-（哨兵值，不走资源查找），每类都要单独收口到 `Themes/FontOverride.xaml`：
+**但覆盖这一个资源不够**。WinUI 框架有四条路径会绕开资源查找、退回字面量 `XamlAutoFontFamily`
+（哨兵值，不走资源查找），都要单独收口到 `Themes/FontOverride.xaml`：
 
 1. `BaseTextBlockStyle` 及全部派生排版样式（Title / Subtitle / Body / Caption / BodyStrong…，
    含 RichTextBlock 两条）—— 页面标题、列表文字用的都是它们；
 2. `BaseContentPresenterStyle` / `BaseContentControlStyle`（**带 SemiBold**）——
    ListBoxItem / ListView 项模板经 `BodyContentPresenterStyle` 显示文字，设置页左侧分类栏的粗体就在这条路径上；
-3. `TextBlock.FontFamily` 的依赖属性默认值本身就是哨兵值 —— **无样式的裸 TextBlock**
-   （设置行标题/说明、歌词条设置面板、小窗播放器）两条都沾不上，由 FontOverride 里的
+3. `NavigationViewItemHeader` 及其模板引用的 `NavigationViewItemHeaderTextStyle` ——
+   框架字典加载时已通过 `StaticResource` 锁死框架版 `BaseTextBlockStyle`，仅覆盖基类影响不到侧栏分组头
+   （「我的音乐」「创建的歌单」），需要连同控件模板一起覆盖；
+4. `TextBlock.FontFamily` 的依赖属性默认值本身就是哨兵值 —— **无样式的裸 TextBlock**
+   （设置行标题/说明、歌词条设置面板、小窗播放器）前几条都沾不上，由 FontOverride 里的
    **隐式 TextBlock 样式**兜底。
 
 FontOverride 按框架定义原样重抄、唯一差别是字体走 `{ThemeResource ContentControlThemeFontFamily}`。
@@ -677,7 +680,7 @@ FontOverride 按框架定义原样重抄、唯一差别是字体走 `{ThemeResou
 （`StaticResource` 在字典加载时一次性解析，`BowenPageTitle` 等 `BasedOn` 要解析到覆盖版）。
 
 **升级 Windows App SDK 的同步义务**：框架若增改这些样式，FontOverride 要跟着抄；
-对照方法：generic.xaml 里 `Select-String 'TextBlockStyle|ContentPresenterStyle|ContentControlStyle'` 对照该文件。
+对照方法：generic.xaml 里 `Select-String 'TextBlockStyle|ContentPresenterStyle|ContentControlStyle|NavigationViewItemHeader'` 对照该文件。
 
 ### 10.3 歌词字体链
 
