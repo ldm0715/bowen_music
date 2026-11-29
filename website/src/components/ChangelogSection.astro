@@ -31,7 +31,7 @@ function getCategoryKind(category: string): string {
         <p class="section-kicker">最近更新</p>
         <h2 class="section-heading heading-gradient">版本演进</h2>
         <p class="section-lead">
-          自动同步 GitHub Releases 最近 3 次正式版本，更多历史记录见仓库的 <code>changes.md</code>。
+          自动同步 GitHub&nbsp;Releases 最近 3&nbsp;次正式版本。
         </p>
       </div>
 
@@ -126,14 +126,6 @@ function getCategoryKind(category: string): string {
         })
       }
     </ol>
-
-    <div class="timeline-foot">
-      <span class="timeline-source">自动同步自 GitHub Releases</span>
-      <a class="timeline-more-link" href={release.changelogUrl} target="_blank" rel="noreferrer">
-        <span>在 GitHub 查看全部历史版本（changes.md）</span>
-        <span class="icon icon-xs" set:html={externalIcon} />
-      </a>
-    </div>
   </div>
 </section>
 
@@ -211,7 +203,7 @@ function getCategoryKind(category: string): string {
 
     const formatMib = (bytes) => {
       if (!Number.isFinite(bytes) || bytes <= 0) return null;
-      return `约 ${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+      return `约 ${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
     };
 
     const syncDownloadLinks = (latest) => {
@@ -477,12 +469,6 @@ function getCategoryKind(category: string): string {
     margin-bottom: 52px;
   }
 
-  .changelog-head code {
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-    color: var(--text-primary);
-  }
-
   .changelog-all-btn {
     height: 38px;
     padding: 0 16px;
@@ -611,6 +597,7 @@ function getCategoryKind(category: string): string {
     line-height: 1.7;
     color: #e4e8ee;
     max-width: 720px;
+    text-wrap: pretty;
   }
 
   .timeline :global(.tl-release-link) {
@@ -748,34 +735,6 @@ function getCategoryKind(category: string): string {
 
   .timeline :global(.tl-more summary:hover) {
     color: var(--accent);
-  }
-
-  .timeline-foot {
-    margin-top: 12px;
-    padding-top: 20px;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 12.5px;
-  }
-
-  .timeline-source {
-    color: var(--text-tertiary);
-  }
-
-  .timeline-more-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--accent);
-    font-weight: 500;
-  }
-
-  .timeline-more-link:hover {
-    text-decoration: underline;
   }
 
   .icon-xs {

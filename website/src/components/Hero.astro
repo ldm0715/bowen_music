@@ -56,16 +56,17 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
 
   <div class="container hero-inner">
     <a class="release-badge" href={release.latestReleaseUrl} data-release-page target="_blank" rel="noreferrer">
-      <span class="badge-dot" aria-hidden="true"></span>
-      <span class="badge-ver" data-release-tag>{release.tag}</span>
-      <span class="badge-sep" aria-hidden="true"></span>
-      <span>WinUI 3 + 精简 libmpv</span>
+      <span class="badge-ver">
+        <span class="badge-dot" aria-hidden="true"></span>
+        <span data-release-tag>{release.tag}</span>
+      </span>
+      <span class="badge-label">已发布，欢迎体验！</span>
     </a>
 
     <h1 class="hero-title heading-gradient">为 Windows 重塑的波点音乐</h1>
 
     <p class="hero-subtitle">
-      把官方 PC 端缺失的评论、听歌识曲与 SMTC 系统媒体控制一次补齐。原生 WinUI 3
+      把官方 PC&nbsp;端缺失的评论、听歌识曲与 SMTC 系统媒体控制一次补齐。原生 WinUI&nbsp;3
       界面、沉浸逐字歌词与自建精简音频栈，克制而流畅。
     </p>
 
@@ -78,9 +79,9 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
     </div>
 
     <div class="hero-facts" aria-label="核心规格">
-      <span>适用于 Windows 10 / 11 (x64)</span>
-      <span>WinUI 3 原生界面</span>
-      <span>8.07 MiB 精简 libmpv</span>
+      <span>适用于 Windows&nbsp;10 / 11 (x64)</span>
+      <span>WinUI&nbsp;3 原生界面</span>
+      <span>8.07&nbsp;MiB 精简 libmpv</span>
       <span>GPL-3.0 免费开源</span>
     </div>
 
@@ -260,8 +261,8 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
   .release-badge {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
-    padding: 6px 14px;
+    gap: 8px;
+    padding: 4px 13px 4px 4px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.09);
     background-color: rgba(255, 255, 255, 0.03);
@@ -277,6 +278,21 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
     color: var(--text-primary);
   }
 
+  .badge-ver {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-tint);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--accent);
+  }
+
   .badge-dot {
     width: 6px;
     height: 6px;
@@ -285,16 +301,9 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
     box-shadow: 0 0 10px rgba(92, 225, 230, 0.85);
   }
 
-  .badge-ver {
-    font-family: var(--font-mono);
-    color: var(--text-primary);
+  .badge-label {
+    color: inherit;
     font-weight: 500;
-  }
-
-  .badge-sep {
-    width: 1px;
-    height: 11px;
-    background-color: rgba(255, 255, 255, 0.14);
   }
 
   .hero-title {
@@ -304,6 +313,7 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
     line-height: 1.12;
     letter-spacing: -0.032em;
     font-weight: 600;
+    text-wrap: balance;
   }
 
   .hero-subtitle {
@@ -312,6 +322,7 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
     font-size: clamp(15px, 1.8vw, 18px);
     line-height: 1.7;
     color: var(--text-secondary);
+    text-wrap: balance;
   }
 
   .hero-actions {
@@ -530,6 +541,7 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
     max-width: 640px;
     font-size: 13px;
     color: var(--text-tertiary);
+    text-wrap: balance;
   }
 
   @media (max-width: 680px) {

@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import logo from '../assets/ripple.png';
+import { getFluentIcon } from '../data/icons';
 import type { ReleaseInfo } from '../data/release';
 
 interface Props {
@@ -8,67 +9,310 @@ interface Props {
 }
 
 const { release } = Astro.props;
+const externalIcon = getFluentIcon('open', 20);
+const arrowUpIcon = getFluentIcon('arrow_up', 20);
+const stackItems = [
+  { label: 'WinUI 3', icon: getFluentIcon('window', 20) },
+  { label: '.NET 10', icon: getFluentIcon('code', 20) },
+  { label: 'libmpv', icon: getFluentIcon('sound_wave_circle', 20) },
+  { label: 'GPL-3.0', icon: getFluentIcon('scales', 20) },
+];
 ---
 
 <footer class="site-footer">
-  <div class="container footer-inner">
-    <div class="footer-copy">
-      <div class="footer-brand-row">
-        <Image src={logo} alt="" width={20} height={20} class="footer-logo" loading="lazy" />
-        <span class="footer-brand">波纹音乐</span>
-        <span class="footer-year">Copyright © 2026 gcnanmu</span>
+  <div class="footer-top-line" aria-hidden="true"></div>
+  <div class="footer-glow" aria-hidden="true"></div>
+
+  <div class="container footer-shell">
+    <div class="footer-main">
+      <div class="footer-brand-col">
+        <a class="footer-brand-row" href="#top" aria-label="波纹音乐首页">
+          <Image src={logo} alt="" width={28} height={28} class="footer-logo" loading="lazy" />
+          <span class="footer-brand">波纹音乐</span>
+          <span class="footer-ver" data-release-tag>{release.tag}</span>
+        </a>
+
+        <p class="footer-tagline">为 Windows 原生重塑的波点音乐客户端。</p>
+
+        <div class="footer-stack" aria-label="技术栈与许可">
+          {
+            stackItems.map((item) => (
+              <span class="footer-stack-chip">
+                <span class="icon icon-stack" set:html={item.icon} />
+                <span>{item.label}</span>
+              </span>
+            ))
+          }
+        </div>
       </div>
-      <p class="footer-disclaimer">
-        个人学习用途的非官方第三方客户端，与波点音乐官方无任何关联；不打包官方二进制，请通过官方渠道支持正版。
-      </p>
+
+      <div class="footer-nav-grid">
+        <div class="footer-col">
+          <h4>页面导航</h4>
+          <ul>
+            <li><a href="#top">概览</a></li>
+            <li><a href="#features">核心特性</a></li>
+            <li><a href="#highlights">更多细节</a></li>
+            <li><a href="#changelog">版本演进</a></li>
+            <li><a href="#download">下载</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>开源项目</h4>
+          <ul>
+            <li>
+              <a href={release.repoUrl} target="_blank" rel="noreferrer">
+                <span>GitHub 仓库</span>
+                <span class="icon icon-ext" set:html={externalIcon} />
+              </a>
+            </li>
+            <li>
+              <a href={release.releasesUrl} target="_blank" rel="noreferrer">
+                <span>Releases</span>
+                <span class="icon icon-ext" set:html={externalIcon} />
+              </a>
+            </li>
+            <li>
+              <a href={release.changelogUrl} target="_blank" rel="noreferrer">
+                <span>更新日志</span>
+                <span class="icon icon-ext" set:html={externalIcon} />
+              </a>
+            </li>
+            <li>
+              <a href={release.docsUrl} target="_blank" rel="noreferrer">
+                <span>设计文档</span>
+                <span class="icon icon-ext" set:html={externalIcon} />
+              </a>
+            </li>
+            <li>
+              <a href={release.licenseUrl} target="_blank" rel="noreferrer">
+                <span>GPL-3.0 协议</span>
+                <span class="icon icon-ext" set:html={externalIcon} />
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
     </div>
 
-    <div class="footer-links">
-      <a href={release.repoUrl} target="_blank" rel="noreferrer">GitHub</a>
-      <a href={release.releasesUrl} target="_blank" rel="noreferrer">Releases</a>
-      <a href={release.changelogUrl} target="_blank" rel="noreferrer">更新日志</a>
-      <a href={release.docsUrl} target="_blank" rel="noreferrer">设计文档</a>
-      <a href={release.licenseUrl} target="_blank" rel="noreferrer">GPL-3.0</a>
+    <div class="footer-bottom">
+      <p class="footer-disclaimer">
+        个人学习用途的非官方第三方客户端，与波点音乐官方无任何关联，不打包官方二进制，请通过官方渠道支持正版
+      </p>
+
+      <div class="footer-meta">
+        <span class="footer-year">Copyright © 2026 gcnanmu</span>
+        <a class="footer-top-btn" href="#top" aria-label="回到顶部">
+          <span class="icon icon-up" set:html={arrowUpIcon} />
+          <span>回到顶部</span>
+        </a>
+      </div>
     </div>
   </div>
 </footer>
 
 <style>
   .site-footer {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    padding: 36px 0 48px;
-    background-color: #060708;
+    position: relative;
+    overflow: hidden;
+    padding: 56px 0 36px;
+    background-color: #06070a;
   }
 
-  .footer-inner {
+  .footer-top-line {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.08) 20%,
+      rgba(255, 255, 255, 0.08) 80%,
+      transparent 100%
+    );
+  }
+
+  /* 底部极光向上柔和漫出，与 Hero 顶部极光首尾镜像呼应 */
+  .footer-glow {
+    position: absolute;
+    bottom: -170px;
+    left: 50%;
+    width: min(960px, 120vw);
+    height: 300px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    background:
+      radial-gradient(46% 68% at 34% 58%, rgba(27, 68, 177, 0.28), rgba(27, 68, 177, 0.06) 48%, transparent 74%),
+      radial-gradient(42% 64% at 66% 54%, rgba(92, 225, 230, 0.17), rgba(92, 225, 230, 0.04) 46%, transparent 74%),
+      radial-gradient(38% 58% at 50% 62%, rgba(39, 100, 231, 0.18), transparent 72%);
+  }
+
+  .footer-shell {
+    position: relative;
+    z-index: 1;
+  }
+
+  .footer-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+    padding-bottom: 36px;
+  }
+
+  .footer-brand-col {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     align-items: flex-start;
-    justify-content: space-between;
-    gap: 24px;
-  }
-
-  .footer-copy {
-    max-width: 640px;
+    gap: 14px;
   }
 
   .footer-brand-row {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: 10px;
   }
 
   .footer-logo {
-    width: 20px;
-    height: 20px;
-    border-radius: 5px;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    flex-shrink: 0;
   }
 
   .footer-brand {
-    font-size: 13.5px;
+    font-size: 16px;
     font-weight: 600;
+    letter-spacing: -0.015em;
     color: var(--text-primary);
+  }
+
+  .footer-ver {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-tint);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--accent);
+  }
+
+  .footer-tagline {
+    margin: 0;
+    max-width: 380px;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--text-secondary);
+    text-wrap: pretty;
+  }
+
+  .footer-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 2px;
+  }
+
+  .footer-stack-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.025);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .icon-stack {
+    width: 13px;
+    height: 13px;
+    color: var(--accent);
+    opacity: 0.82;
+  }
+
+  .footer-nav-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 36px;
+    justify-self: end;
+    width: min(100%, 360px);
+  }
+
+  .footer-col h4 {
+    margin: 0 0 14px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--text-primary);
+  }
+
+  .footer-col ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .footer-col a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    transition: color 150ms ease;
+  }
+
+  .footer-col a:hover {
+    color: var(--text-primary);
+  }
+
+  .icon-ext {
+    width: 12px;
+    height: 12px;
+    color: var(--text-tertiary);
+    transition: color 150ms ease, transform 150ms ease;
+  }
+
+  .footer-col a:hover .icon-ext {
+    color: var(--accent);
+    transform: translate(1px, -1px);
+  }
+
+  .footer-bottom {
+    padding-top: 22px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+  }
+
+  .footer-disclaimer {
+    margin: 0;
+    max-width: 620px;
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--text-tertiary);
+    text-wrap: pretty;
+  }
+
+  .footer-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
   }
 
   .footer-year {
@@ -76,23 +320,58 @@ const { release } = Astro.props;
     color: var(--text-tertiary);
   }
 
-  .footer-disclaimer {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.65;
-    color: var(--text-tertiary);
-  }
-
-  .footer-links {
-    display: flex;
-    flex-wrap: wrap;
+  .footer-top-btn {
+    display: inline-flex;
     align-items: center;
-    gap: 18px;
-    font-size: 13px;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.03);
+    font-size: 12px;
     color: var(--text-secondary);
+    transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
   }
 
-  .footer-links a:hover {
-    color: var(--text-primary);
+  .footer-top-btn:hover {
+    border-color: var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+  }
+
+  .icon-up {
+    width: 13px;
+    height: 13px;
+  }
+
+  @media (max-width: 780px) {
+    .site-footer {
+      padding: 44px 0 32px;
+    }
+
+    .footer-main {
+      grid-template-columns: 1fr;
+      gap: 32px;
+      padding-bottom: 28px;
+    }
+
+    .footer-nav-grid {
+      justify-self: start;
+      width: 100%;
+      max-width: 360px;
+    }
+
+    .footer-meta {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .footer-col a,
+    .icon-ext,
+    .footer-top-btn {
+      transition: none;
+    }
   }
 </style>

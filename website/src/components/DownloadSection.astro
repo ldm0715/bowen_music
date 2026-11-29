@@ -17,19 +17,34 @@ const externalIcon = getFluentIcon('open', 20);
 <section id="download" class="download-section">
   <div class="container">
     <div class="download-head">
-      <p class="section-kicker">获取波纹音乐 · <span data-release-tag>{release.tag}</span></p>
-      <h2 class="section-heading heading-gradient">三个发布包，按你的环境直接下载</h2>
-      <p class="section-lead">
-        支持 Windows 10 2004（19041）或更高版本 / Windows 11（x64）。每个产物均在 GitHub
-        Releases 附带 SHA-256 校验和。
-      </p>
+      <div>
+        <p class="section-kicker">
+          <span>获取波纹音乐</span>
+          <span class="dl-ver-pill" data-release-tag>{release.tag}</span>
+        </p>
+        <h2 class="section-heading heading-gradient">三个发布包，按你的环境直接下载</h2>
+        <p class="section-lead">
+          支持 Windows&nbsp;10&nbsp;2004（19041）或更高版本 / Windows&nbsp;11（x64），暂不支持 ARM64。
+        </p>
+      </div>
+
+      <a
+        class="btn btn-secondary download-release-btn"
+        href={release.latestReleaseUrl}
+        data-release-page
+        target="_blank"
+        rel="noreferrer"
+      >
+        <span>查看 SHA-256 校验与发布页</span>
+        <span class="icon icon-xs" set:html={externalIcon} />
+      </a>
     </div>
 
     <div class="download-grid">
       <article class="dl-card surface-card specular-top is-recommended">
         <div class="dl-top">
           <span class="dl-badge">推荐</span>
-          <span class="dl-size" data-release-setup-size>约 49.8 MiB</span>
+          <span class="dl-size" data-release-setup-size>约 49.8&nbsp;MiB</span>
         </div>
         <h3>安装版</h3>
         <p class="dl-desc">不确定选哪个就下这一版，向导安装后自动建好开始菜单与独立 AUMID 快捷方式。</p>
@@ -56,7 +71,7 @@ const externalIcon = getFluentIcon('open', 20);
       <article class="dl-card surface-card">
         <div class="dl-top">
           <span class="dl-badge is-neutral">免安装</span>
-          <span class="dl-size" data-release-portable-size>约 69.7 MiB</span>
+          <span class="dl-size" data-release-portable-size>约 69.7&nbsp;MiB</span>
         </div>
         <h3>自包含便携版</h3>
         <p class="dl-desc">不想走安装向导、又希望在任意机器上解压就能直接打开听歌时选用。</p>
@@ -67,7 +82,7 @@ const externalIcon = getFluentIcon('open', 20);
           </li>
           <li>
             <span class="spec-dot" aria-hidden="true"></span>
-            <span>适合 U 盘随身携带或免安装环境</span>
+            <span>适合 U&nbsp;盘随身携带或免安装环境</span>
           </li>
           <li>
             <span class="spec-dot" aria-hidden="true"></span>
@@ -83,10 +98,10 @@ const externalIcon = getFluentIcon('open', 20);
       <article class="dl-card surface-card">
         <div class="dl-top">
           <span class="dl-badge is-neutral">轻量包</span>
-          <span class="dl-size" data-release-noruntime-size>约 37.0 MiB</span>
+          <span class="dl-size" data-release-noruntime-size>约 37.0&nbsp;MiB</span>
         </div>
         <h3>无运行时便携版</h3>
-        <p class="dl-desc">已装过 .NET 10 桌面运行时、或想尽量压缩下载体积时使用，缺环境会弹窗引导。</p>
+        <p class="dl-desc">已装过 .NET&nbsp;10 桌面运行时、或想尽量压缩下载体积时使用，缺环境会弹窗引导。</p>
         <ul class="dl-specs">
           <li>
             <span class="spec-dot" aria-hidden="true"></span>
@@ -94,7 +109,7 @@ const externalIcon = getFluentIcon('open', 20);
           </li>
           <li>
             <span class="spec-dot" aria-hidden="true"></span>
-            <span>需系统已装 .NET 10 Desktop Runtime</span>
+            <span>需系统已装 .NET&nbsp;10 Desktop&nbsp;Runtime</span>
           </li>
           <li>
             <span class="spec-dot" aria-hidden="true"></span>
@@ -107,16 +122,6 @@ const externalIcon = getFluentIcon('open', 20);
         </a>
       </article>
     </div>
-
-    <div class="download-foot">
-      <span>系统要求：Windows 10 2004+ / Windows 11（x64） · 暂不支持 ARM64</span>
-      <div class="download-links">
-        <a href={release.latestReleaseUrl} data-release-page target="_blank" rel="noreferrer">
-          查看 SHA-256 校验与发布页
-          <span class="icon icon-xs" set:html={externalIcon} />
-        </a>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -126,7 +131,35 @@ const externalIcon = getFluentIcon('open', 20);
   }
 
   .download-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
     margin-bottom: 40px;
+  }
+
+  .download-release-btn {
+    height: 38px;
+    padding: 0 16px;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .dl-ver-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-tint);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--accent);
   }
 
   .download-grid {
@@ -196,6 +229,7 @@ const externalIcon = getFluentIcon('open', 20);
     font-size: 13.5px;
     line-height: 1.65;
     color: var(--text-secondary);
+    text-wrap: pretty;
   }
 
   .dl-specs {
@@ -240,41 +274,9 @@ const externalIcon = getFluentIcon('open', 20);
     font-size: 13.5px;
   }
 
-  .download-foot {
-    margin-top: 24px;
-    padding-top: 20px;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 12.5px;
-    color: var(--text-tertiary);
-  }
-
-  .download-links {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .download-links a {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--accent);
-    font-weight: 500;
-  }
-
-  .download-links a:hover {
-    text-decoration: underline;
-  }
-
   .icon-xs {
-    width: 14px;
-    height: 14px;
+    width: 13px;
+    height: 13px;
   }
 
   @media (max-width: 960px) {
