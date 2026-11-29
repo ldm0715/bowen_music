@@ -244,6 +244,7 @@
                 Grid.Row="1"
                 MaxHeight="210"
                 ItemsSource="{x:Bind ViewModel.MatchedTracks}"
+                ShowQuickActions="False"
                 TrackInvoked="OnTrackInvoked" />
         </Grid>
 

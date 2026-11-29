@@ -70,6 +70,7 @@
          换宽度时的锚点 / 末页夹取这些边界能离屏验。 -->
     <Compile Include="..\..\src\Bowen.WinUI\Controls\CardStripPaging.cs" Link="Controls\CardStripPaging.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\Controls\CoverDropPath.cs" Link="Controls\CoverDropPath.cs" />
+    <Compile Include="..\..\src\Bowen.WinUI\Controls\TrackListQuickActions.cs" Link="Controls\TrackListQuickActions.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\Services\ThemeColorMotion.cs" Link="Services\ThemeColorMotion.cs" />
     <!-- 托盘「关闭到托盘」的判定。只有两个 bool 进、一个 bool 出，不含 Win32 与窗口，
          所以那张真值表能离屏验 —— 这是托盘那一套里唯一测得到的部分。 -->

@@ -27,174 +27,241 @@
         ★ 行根必须有 Background="Transparent"。少了它，行内的空白处收不到指针事件，
           序号列就不会在悬停时切换成播放键。
     -->
-    <!-- Padding 作用在原生 ItemsPresenter 上，给时间列与滚动条之间留出独立空间。 -->
-    <controls:VirtualizedListView
-        x:Name="List"
-        Padding="{StaticResource SpaceVerticalScrollContentPadding}"
-        controls:AutoPaging.Command="{x:Bind LoadMoreCommand, Mode=OneWay}"
-        controls:AutoPaging.HasMore="{x:Bind HasMore, Mode=OneWay}"
-        IsItemClickEnabled="True"
-        ItemClick="OnItemClick"
-        ItemsSource="{x:Bind Rows}"
-        SelectionMode="None"
-        ContainerContentChanging="OnContainerContentChanging">
-        <controls:VirtualizedListView.ItemsPanel>
-            <ItemsPanelTemplate><ItemsStackPanel CacheLength="0.5" /></ItemsPanelTemplate>
-        </controls:VirtualizedListView.ItemsPanel>
-        <!-- 行内自己保留播放区；移除原生容器的额外左右内边距，沿用原生完整模板。 -->
-        <controls:VirtualizedListView.ItemContainerStyle>
-            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            </Style>
-        </controls:VirtualizedListView.ItemContainerStyle>
-        <controls:VirtualizedListView.ItemTemplate>
-            <DataTemplate x:DataType="vm:TrackRow">
-                <Grid
-                    MinHeight="{StaticResource SizeRowHeight}"
-                    Padding="{StaticResource SpaceRowPadding}"
-                    Background="Transparent"
-                    ColumnSpacing="{StaticResource SpaceRow}"
-                    PointerEntered="OnRowPointerEntered"
-                    PointerExited="OnRowPointerExited">
-                    <!--
-                        列宽写的是字面量而不是 token：ColumnDefinition.Width 是 GridLength，
-                        而 token 定义的是 x:Double —— {StaticResource} 返回的是 double 对象，
-                        赋给 GridLength 会类型不匹配。数值与 Tokens.xaml 里的
-                        SizeRowOrdinalColumn / SizeRowDurationColumn / SizeRowActionColumn 一致，
-                        改的时候两处一起改。
-
-                        最后一列是行尾的「更多」按钮，**必须定宽**：按钮未悬停时是折叠的，
-                        用 Auto 会塌成 0，一悬停整行宽度突变、时长跟着左右跳。
-                    -->
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="40" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="0.7*" />
-                        <ColumnDefinition Width="40" />
-                        <ColumnDefinition Width="32" />
-                    </Grid.ColumnDefinitions>
-
-                    <!--
-                        序号列：四态互斥。多选 → 复选框；正在播放 → 起伏条；悬停 → 播放键；其余 → 序号。
-                        后三个 Visibility 由 TrackRow 算好（起伏条自己管显隐，见 PlayingBars）。
-
-                        ★ 四种状态**必须落在同一个位置上**，所以一律 Center：
-                          早先序号是右对齐的，和居中的播放键差半个列宽，鼠标一进一出
-                          整个图标就横向跳一下。
-
-                        ★ 复选框是**纯显示**（IsHitTestVisible=False）：勾选由整行点击驱动。
-                          给它自己接点击的话，「勾上了但计数没变」这类不一致就有了两个来源。
-                    -->
-                    <Grid Grid.Column="0">
-                        <TextBlock
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontSize="{StaticResource FontSizeBody}"
-                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                            Text="{x:Bind OrdinalText}"
-                            Visibility="{x:Bind IndexVisibility, Mode=OneWay}" />
-
-                        <controls:Icon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" Visibility="{x:Bind PlayGlyphVisibility, Mode=OneWay}" Size="14" Data="{StaticResource IconPlay}" />
-
-                        <controls:PlayingBars
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            IsPlaying="{x:Bind ShowPlayingBars, Mode=OneWay}" />
-
-                        <CheckBox
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            MinWidth="0"
-                            IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+    <Grid>
+        <!-- Padding 作用在原生 ItemsPresenter 上，给时间列与滚动条之间留出独立空间；
+             底部内边距由代码按 ShowQuickActions 动态补充，避免最后一行被右下角悬浮栏遮挡。 -->
+        <controls:VirtualizedListView
+            x:Name="List"
+            Padding="{StaticResource SpaceVerticalScrollContentPadding}"
+            controls:AutoPaging.Command="{x:Bind LoadMoreCommand, Mode=OneWay}"
+            controls:AutoPaging.HasMore="{x:Bind HasMore, Mode=OneWay}"
+            IsItemClickEnabled="True"
+            ItemClick="OnItemClick"
+            ItemsSource="{x:Bind Rows}"
+            SelectionMode="None"
+            ContainerContentChanging="OnContainerContentChanging">
+            <controls:VirtualizedListView.ItemsPanel>
+                <ItemsPanelTemplate><ItemsStackPanel CacheLength="0.5" /></ItemsPanelTemplate>
+            </controls:VirtualizedListView.ItemsPanel>
+            <!-- 行内自己保留播放区；移除原生容器的额外左右内边距，沿用原生完整模板。 -->
+            <controls:VirtualizedListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </controls:VirtualizedListView.ItemContainerStyle>
+            <controls:VirtualizedListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:TrackRow">
+                    <Grid
+                        MinHeight="{StaticResource SizeRowHeight}"
+                        Background="Transparent"
+                        PointerEntered="OnRowPointerEntered"
+                        PointerExited="OnRowPointerExited">
+                        <!-- 定位当前播放歌曲时的短暂高亮提示层，默认透明不拦截指针。 -->
+                        <Border
+                            x:Name="LocateFlashLayer"
+                            Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
+                            CornerRadius="{StaticResource RadiusSm}"
                             IsHitTestVisible="False"
-                            IsTabStop="False"
-                            Visibility="{x:Bind SelectionCheckVisibility, Mode=OneWay}" />
-                    </Grid>
+                            Opacity="0" />
 
-                    <!-- 封面。没有封面时留一块底色，行高不跳。 -->
-                    <Border
-                        Grid.Column="1"
-                        Width="{StaticResource SizeCoverRow}"
-                        Height="{StaticResource SizeCoverRow}"
-                        VerticalAlignment="Center"
-                        Background="{ThemeResource ControlFillColorDefaultBrush}"
-                        CornerRadius="{StaticResource RadiusMd}">
-                        <Image Source="{x:Bind local:Formats.RowCoverSource(CoverImage)}" Stretch="UniformToFill" />
-                    </Border>
+                        <Grid
+                            Padding="{StaticResource SpaceRowPadding}"
+                            ColumnSpacing="{StaticResource SpaceRow}">
+                            <!--
+                                列宽写的是字面量而不是 token：ColumnDefinition.Width 是 GridLength，
+                                而 token 定义的是 x:Double —— {StaticResource} 返回的是 double 对象，
+                                赋给 GridLength 会类型不匹配。数值与 Tokens.xaml 里的
+                                SizeRowOrdinalColumn / SizeRowDurationColumn / SizeRowActionColumn 一致，
+                                改的时候两处一起改。
 
-                    <StackPanel
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        Spacing="2">
-                        <!--
-                            歌名与两个角标放在同一个横向 StackPanel 里，角标才会紧跟歌名。
-                            代价是它按无限宽度测量子元素，歌名的省略号等于没写 ——
-                            长歌名会原样占满，把末尾的角标顶出列宽、裁掉一截
-                            （看到「MV 的 V 少一块」就是这么来的）。
-                            所以歌名要自己带上限：本列宽度减去角标占位，由 TitleClamp 刷。
-                        -->
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <!-- 悬停时横向滚动看全名；宽度上限仍由 TitleClamp 刷，角标不会被动到。 -->
-                            <controls:MarqueeText
-                                FontSize="{StaticResource FontSizeBodyLarge}"
-                                Text="{x:Bind Title}"
-                                controls:TitleClamp.Reserve="{x:Bind local:Formats.BadgeReserve(PayLabelVisibility, MvLabelVisibility)}" />
-
-                            <!-- 付费标识：让用户在点之前就知道要不要会员 -->
-                            <Border
-                                Padding="6,1"
-                                VerticalAlignment="Center"
-                                Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
-                                CornerRadius="{StaticResource RadiusXs}"
-                                Visibility="{x:Bind PayLabelVisibility}">
-                                <TextBlock FontSize="{StaticResource FontSizeCaption}" Text="{x:Bind PayLabel}" />
-                            </Border>
+                                最后一列是行尾的「更多」按钮，**必须定宽**：按钮未悬停时是折叠的，
+                                用 Auto 会塌成 0，一悬停整行宽度突变、时长跟着左右跳。
+                            -->
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="0.7*" />
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="32" />
+                            </Grid.ColumnDefinitions>
 
                             <!--
-                                MV 标记。**这是标记不是入口** —— 播放走行尾「更多」菜单里的那一项，
-                                这里点它没有反应，与旁边的付费角标同一语义。
+                                序号列：四态互斥。多选 → 复选框；正在播放 → 起伏条；悬停 → 播放键；其余 → 序号。
+                                后三个 Visibility 由 TrackRow 算好（起伏条自己管显隐，见 PlayingBars）。
+
+                                ★ 四种状态**必须落在同一个位置上**，所以一律 Center：
+                                  早先序号是右对齐的，和居中的播放键差半个列宽，鼠标一进一出
+                                  整个图标就横向跳一下。
+
+                                ★ 复选框是**纯显示**（IsHitTestVisible=False）：勾选由整行点击驱动。
+                                  给它自己接点击的话，「勾上了但计数没变」这类不一致就有了两个来源。
                             -->
+                            <Grid Grid.Column="0">
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="{StaticResource FontSizeBody}"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="{x:Bind OrdinalText}"
+                                    Visibility="{x:Bind IndexVisibility, Mode=OneWay}" />
+
+                                <controls:Icon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" Visibility="{x:Bind PlayGlyphVisibility, Mode=OneWay}" Size="14" Data="{StaticResource IconPlay}" />
+
+                                <controls:PlayingBars
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    IsPlaying="{x:Bind ShowPlayingBars, Mode=OneWay}" />
+
+                                <CheckBox
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    MinWidth="0"
+                                    IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                                    IsHitTestVisible="False"
+                                    IsTabStop="False"
+                                    Visibility="{x:Bind SelectionCheckVisibility, Mode=OneWay}" />
+                            </Grid>
+
+                            <!-- 封面。没有封面时留一块底色，行高不跳。 -->
                             <Border
-                                Padding="6,1"
+                                Grid.Column="1"
+                                Width="{StaticResource SizeCoverRow}"
+                                Height="{StaticResource SizeCoverRow}"
                                 VerticalAlignment="Center"
-                                Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
-                                CornerRadius="{StaticResource RadiusXs}"
-                                Visibility="{x:Bind MvLabelVisibility}">
-                                <TextBlock FontSize="{StaticResource FontSizeCaption}" Text="MV" />
+                                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                CornerRadius="{StaticResource RadiusMd}">
+                                <Image Source="{x:Bind local:Formats.RowCoverSource(CoverImage)}" Stretch="UniformToFill" />
                             </Border>
-                        </StackPanel>
 
-                        <!-- 歌手名：跳得过去就是链接，悬停才变强调色。判据与灰阶都在控件里。 -->
-                        <controls:TrackLink Row="{x:Bind}" Kind="Artist" />
-                    </StackPanel>
+                            <StackPanel
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                                <!--
+                                    歌名与两个角标放在同一个横向 StackPanel 里，角标才会紧跟歌名。
+                                    代价是它按无限宽度测量子元素，歌名的省略号等于没写 ——
+                                    长歌名会原样占满，把末尾的角标顶出列宽、裁掉一截
+                                    （看到「MV 的 V 少一块」就是这么来的）。
+                                    所以歌名要自己带上限：本列宽度减去角标占位，由 TitleClamp 刷。
+                                -->
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <!-- 悬停时横向滚动看全名；宽度上限仍由 TitleClamp 刷，角标不会被动到。 -->
+                                    <controls:MarqueeText
+                                        FontSize="{StaticResource FontSizeBodyLarge}"
+                                        Text="{x:Bind Title}"
+                                        controls:TitleClamp.Reserve="{x:Bind local:Formats.BadgeReserve(PayLabelVisibility, MvLabelVisibility)}" />
 
-                    <!-- 专辑名：同上。 -->
-                    <controls:TrackLink
-                        Grid.Column="3"
-                        Kind="Album"
-                        Row="{x:Bind}" />
+                                    <!-- 付费标识：让用户在点之前就知道要不要会员 -->
+                                    <Border
+                                        Padding="6,1"
+                                        VerticalAlignment="Center"
+                                        Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                        CornerRadius="{StaticResource RadiusXs}"
+                                        Visibility="{x:Bind PayLabelVisibility}">
+                                        <TextBlock FontSize="{StaticResource FontSizeCaption}" Text="{x:Bind PayLabel}" />
+                                    </Border>
 
-                    <!--
-                        时长。TextBlock 没有 OpenType feature 属性（等宽数字做不到），
-                        所以只能靠固定列宽 + 右对齐。
-                    -->
-                    <TextBlock
-                        Grid.Column="4"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        FontSize="{StaticResource FontSizeCaption}"
-                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                        Text="{x:Bind DurationText}" />
+                                    <!--
+                                        MV 标记。**这是标记不是入口** —— 播放走行尾「更多」菜单里的那一项，
+                                        这里点它没有反应，与旁边的付费角标同一语义。
+                                    -->
+                                    <Border
+                                        Padding="6,1"
+                                        VerticalAlignment="Center"
+                                        Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                        CornerRadius="{StaticResource RadiusXs}"
+                                        Visibility="{x:Bind MvLabelVisibility}">
+                                        <TextBlock FontSize="{StaticResource FontSizeCaption}" Text="MV" />
+                                    </Border>
+                                </StackPanel>
 
-                    <!-- 悬停才出现的「更多」。显隐由控件自己按 MoreVisibility 绑，这里只给数据。 -->
-                    <controls:TrackMoreButton
-                        Grid.Column="5"
-                        VerticalAlignment="Center"
-                        Row="{x:Bind}" />
-                </Grid>
-            </DataTemplate>
-        </controls:VirtualizedListView.ItemTemplate>
-    </controls:VirtualizedListView>
+                                <!-- 歌手名：跳得过去就是链接，悬停才变强调色。判据与灰阶都在控件里。 -->
+                                <controls:TrackLink Row="{x:Bind}" Kind="Artist" />
+                            </StackPanel>
+
+                            <!-- 专辑名：同上。 -->
+                            <controls:TrackLink
+                                Grid.Column="3"
+                                Kind="Album"
+                                Row="{x:Bind}" />
+
+                            <!--
+                                时长。TextBlock 没有 OpenType feature 属性（等宽数字做不到），
+                                所以只能靠固定列宽 + 右对齐。
+                            -->
+                            <TextBlock
+                                Grid.Column="4"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                FontSize="{StaticResource FontSizeCaption}"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                Text="{x:Bind DurationText}" />
+
+                            <!-- 悬停才出现的「更多」。显隐由控件自己按 MoreVisibility 绑，这里只给数据。 -->
+                            <controls:TrackMoreButton
+                                Grid.Column="5"
+                                VerticalAlignment="Center"
+                                Row="{x:Bind}" />
+                        </Grid>
+                    </Grid>
+                </DataTemplate>
+            </controls:VirtualizedListView.ItemTemplate>
+        </controls:VirtualizedListView>
+
+        <!-- 右下角快捷操作：两颗独立圆形按钮（回到顶部 / 定位当前播放歌曲），避开右侧滚动条区域。 -->
+        <StackPanel
+            x:Name="QuickActionsBar"
+            Margin="0,0,28,12"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Orientation="Horizontal"
+            Spacing="8"
+            Visibility="Collapsed">
+            <Border
+                x:Name="ScrollToTopHost"
+                Width="36"
+                Height="36"
+                Background="{ThemeResource BowenAcrylicBrush}"
+                BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="18">
+                <Button
+                    x:Name="ScrollToTopButton"
+                    Width="34"
+                    Height="34"
+                    AutomationProperties.Name="回到顶部"
+                    Click="OnScrollToTopClick"
+                    CornerRadius="17"
+                    IsEnabled="False"
+                    Style="{StaticResource BowenIconButton}"
+                    ToolTipService.ToolTip="回到顶部">
+                    <controls:Icon Data="{StaticResource IconScrollTop}" Size="16" />
+                </Button>
+            </Border>
+
+            <Border
+                x:Name="LocateCurrentHost"
+                Width="36"
+                Height="36"
+                Background="{ThemeResource BowenAcrylicBrush}"
+                BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="18">
+                <Button
+                    x:Name="LocateCurrentButton"
+                    Width="34"
+                    Height="34"
+                    AutomationProperties.Name="定位当前播放歌曲"
+                    Click="OnLocateCurrentClick"
+                    CornerRadius="17"
+                    IsEnabled="False"
+                    Style="{StaticResource BowenIconButton}"
+                    ToolTipService.ToolTip="定位当前播放歌曲">
+                    <controls:Icon Data="{StaticResource IconLocate}" Size="16" />
+                </Button>
+            </Border>
+        </StackPanel>
+    </Grid>
 </UserControl>

@@ -2,13 +2,17 @@ using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Numerics;
 using System.Windows.Input;
 using Bowen.Core.Models;
 using Bowen.WinUI.ViewModels;
 using Bowen.WinUI.Services;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Bowen.WinUI.Controls;
 
@@ -119,8 +123,39 @@ public sealed partial class TrackListView : UserControl
         DependencyProperty.Register(
             nameof(IsAllSelected), typeof(bool), typeof(TrackListView), new PropertyMetadata(false));
 
+    /// <summary>是否在列表右下角显示快捷操作栏（回到顶部 / 定位当前播放歌曲）。默认开启，短列表可设为 false 关闭。</summary>
+    public static readonly DependencyProperty ShowQuickActionsProperty =
+        DependencyProperty.Register(
+            nameof(ShowQuickActions),
+            typeof(bool),
+            typeof(TrackListView),
+            new PropertyMetadata(true, OnShowQuickActionsChanged));
+
+    /// <summary>开启快捷操作栏时给列表底部预留的内边距，保证最后一行可滚出浮栏区域。</summary>
+    private const double QuickActionsBottomReserve = 60;
+
+    /// <summary>悬浮按钮投影抬升高度。</summary>
+    private const float QuickActionsLift = 12;
+
+    /// <summary>定位后等待滚动落位并触发闪烁的兜底上限。</summary>
+    private const int FlashRetryLimit = 12;
+
+    /// <summary>定位等待容器实现的重试间隔。</summary>
+    private static readonly TimeSpan FlashRetryInterval = TimeSpan.FromMilliseconds(45);
+
+    private readonly ThemeShadow _scrollTopShadow = new();
+    private readonly ThemeShadow _locateCurrentShadow = new();
     private INotifyCollectionChanged? _observed;
     private PlayerViewModel? _nowPlaying;
+    private ScrollViewer? _scrollViewer;
+    private DispatcherQueueTimer? _flashWaitTimer;
+    private DispatcherQueueTimer? _staticFlashTimer;
+    private Storyboard? _flashStoryboard;
+    private TrackRow? _pendingFlashRow;
+    private bool _waitScrollEndForFlash;
+    private int _pendingFlashRetries;
+    private TrackRow? _flashingRow;
+    private Border? _flashingLayer;
 
     /// <summary>
     /// 选中的行。
@@ -136,8 +171,15 @@ public sealed partial class TrackListView : UserControl
     {
         InitializeComponent();
 
+        ScrollToTopHost.Shadow = _scrollTopShadow;
+        ScrollToTopHost.Translation = new Vector3(0, 0, QuickActionsLift);
+        LocateCurrentHost.Shadow = _locateCurrentShadow;
+        LocateCurrentHost.Translation = new Vector3(0, 0, QuickActionsLift);
+        ApplyListPadding();
+
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        List.LayoutUpdated += OnListLayoutUpdated;
     }
 
     /// <summary>用户点了某一行。参数是被点的曲目。<b>多选态下不触发</b>，那时点行是勾选。</summary>
@@ -195,6 +237,12 @@ public sealed partial class TrackListView : UserControl
     {
         get => (bool)GetValue(IsAllSelectedProperty);
         private set => SetValue(IsAllSelectedProperty, value);
+    }
+
+    public bool ShowQuickActions
+    {
+        get => (bool)GetValue(ShowQuickActionsProperty);
+        set => SetValue(ShowQuickActionsProperty, value);
     }
 
     /// <summary>
@@ -273,6 +321,13 @@ public sealed partial class TrackListView : UserControl
     private static void OnFooterChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListView)d).List.Footer = e.NewValue;
 
+    private static void OnShowQuickActionsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var view = (TrackListView)d;
+        view.ApplyListPadding();
+        view.SyncQuickActions();
+    }
+
     private void Observe(INotifyCollectionChanged? source)
     {
         if (_observed is not null)
@@ -313,6 +368,7 @@ public sealed partial class TrackListView : UserControl
 
             // 行数变了，「是不是全选」可能跟着变（新行默认没选中）。
             SyncSelectionState();
+            SyncQuickActions();
 
             return;
         }
@@ -324,6 +380,7 @@ public sealed partial class TrackListView : UserControl
     {
         // 重建会换掉全部 TrackRow，选择集合里存的旧引用随之失效 —— 直接丢掉。
         // 这也是「刷新前必须先退出多选」那条约定的由来：留着计数就是错的。
+        CancelPendingFlash();
         _selected.Clear();
         Rows.Clear();
 
@@ -347,6 +404,7 @@ public sealed partial class TrackListView : UserControl
         // 容器回收时 PointerExited 可能没送达，留下的悬停态就是这么清掉的。
         SyncCurrent();
         SyncSelectionState();
+        SyncQuickActions();
     }
 
     /// <summary>
@@ -392,7 +450,9 @@ public sealed partial class TrackListView : UserControl
             }
         }
 
+        EnsureScrollViewerAttached();
         SyncCurrent();
+        SyncQuickActions();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -402,6 +462,10 @@ public sealed partial class TrackListView : UserControl
             _nowPlaying.PropertyChanged -= OnNowPlayingChanged;
             _nowPlaying = null;
         }
+
+        DetachScrollViewer();
+        CancelPendingFlash();
+        StopLocateFlash();
     }
 
     private void OnNowPlayingChanged(object? sender, PropertyChangedEventArgs e)
@@ -409,6 +473,7 @@ public sealed partial class TrackListView : UserControl
         if (e.PropertyName is nameof(PlayerViewModel.CurrentTrackId))
         {
             SyncCurrent();
+            SyncQuickActions();
         }
     }
 
@@ -427,6 +492,397 @@ public sealed partial class TrackListView : UserControl
         {
             row.IsCurrent = current is not null && row.Source.Id == current;
         }
+    }
+
+    // ── 右下角快捷操作栏 ───────────────────────────────────────────────────
+
+    private void ApplyListPadding()
+    {
+        var basePadding = Application.Current.Resources.TryGetValue("SpaceVerticalScrollContentPadding", out var raw)
+            && raw is Thickness thickness
+                ? thickness
+                : new Thickness(0, 0, 24, 0);
+
+        List.Padding = ShowQuickActions
+            ? new Thickness(basePadding.Left, basePadding.Top, basePadding.Right, basePadding.Bottom + QuickActionsBottomReserve)
+            : basePadding;
+    }
+
+    private void OnListLayoutUpdated(object? sender, object e)
+    {
+        if (_scrollViewer is null && IsLoaded)
+        {
+            EnsureScrollViewerAttached();
+        }
+    }
+
+    private void EnsureScrollViewerAttached()
+    {
+        var viewer = FindDescendant<ScrollViewer>(List);
+
+        if (ReferenceEquals(viewer, _scrollViewer))
+        {
+            return;
+        }
+
+        DetachScrollViewer();
+        _scrollViewer = viewer;
+
+        if (_scrollViewer is not null)
+        {
+            _scrollViewer.ViewChanged += OnScrollViewerViewChanged;
+            SyncQuickActions();
+        }
+    }
+
+    private void DetachScrollViewer()
+    {
+        if (_scrollViewer is null)
+        {
+            return;
+        }
+
+        _scrollViewer.ViewChanged -= OnScrollViewerViewChanged;
+        _scrollViewer = null;
+    }
+
+    private void OnScrollViewerViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        SyncQuickActions();
+
+        if (!e.IsIntermediate && _waitScrollEndForFlash && _pendingFlashRow is { } row)
+        {
+            _waitScrollEndForFlash = false;
+            if (TryStartLocateFlash(row))
+            {
+                CancelPendingFlash();
+            }
+        }
+    }
+
+    private void SyncQuickActions()
+    {
+        var currentIndex = FindCurrentRowIndex();
+        var offset = _scrollViewer?.VerticalOffset ?? 0;
+        var state = TrackListQuickActions.Evaluate(ShowQuickActions, Rows.Count, currentIndex, offset);
+
+        QuickActionsBar.Visibility = state.IsBarVisible ? Visibility.Visible : Visibility.Collapsed;
+        ScrollToTopButton.IsEnabled = state.CanScrollTop;
+        LocateCurrentButton.IsEnabled = state.CanLocateCurrent;
+    }
+
+    private int FindCurrentRowIndex()
+    {
+        for (var i = 0; i < Rows.Count; i++)
+        {
+            if (Rows[i].IsCurrent)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void OnScrollToTopClick(object sender, RoutedEventArgs e)
+    {
+        EnsureScrollViewerAttached();
+        _scrollViewer?.ChangeView(null, 0, null, disableAnimation: !AppMotion.IsEnabled);
+    }
+
+    private void OnLocateCurrentClick(object sender, RoutedEventArgs e)
+    {
+        var targetIndex = FindCurrentRowIndex();
+        if (targetIndex < 0)
+        {
+            return;
+        }
+
+        var targetRow = Rows[targetIndex];
+        EnsureScrollViewerAttached();
+
+        var animatedScroll = false;
+        if (ScrollRowToCenter(targetIndex, disableAnimation: !AppMotion.IsEnabled, out var moved))
+        {
+            animatedScroll = moved && AppMotion.IsEnabled;
+        }
+        else
+        {
+            List.ScrollIntoView(targetRow, ScrollIntoViewAlignment.Default);
+            animatedScroll = AppMotion.IsEnabled;
+        }
+
+        ScheduleLocateFlash(targetRow, waitForScrollEnd: animatedScroll);
+    }
+
+    private bool ScrollRowToCenter(int targetIndex, bool disableAnimation, out bool moved)
+    {
+        moved = false;
+
+        if (_scrollViewer is not { } scroll
+            || List.ItemsPanelRoot is not ItemsStackPanel panel
+            || Rows.Count == 0
+            || scroll.ViewportHeight <= 0)
+        {
+            return false;
+        }
+
+        var anchorIndex = panel.FirstVisibleIndex;
+        if (anchorIndex < 0 || List.ContainerFromIndex(anchorIndex) is not FrameworkElement anchorRow)
+        {
+            return false;
+        }
+
+        var pitch = anchorRow.ActualHeight + anchorRow.Margin.Top + anchorRow.Margin.Bottom;
+        if (!double.IsFinite(pitch) || pitch <= 0)
+        {
+            return false;
+        }
+
+        var anchorTop = anchorRow.TransformToVisual(panel).TransformPoint(default).Y;
+        var offset = TrackListQuickActions.ComputeCenterOffset(
+            targetIndex,
+            Rows.Count,
+            anchorIndex,
+            anchorTop,
+            pitch,
+            scroll.ViewportHeight,
+            scroll.ScrollableHeight);
+
+        if (offset is null)
+        {
+            return false;
+        }
+
+        moved = Math.Abs(offset.Value - scroll.VerticalOffset) > TrackListQuickActions.TopOffsetTolerance;
+        if (moved)
+        {
+            scroll.ChangeView(null, offset.Value, null, disableAnimation);
+        }
+
+        return true;
+    }
+
+    private void ScheduleLocateFlash(TrackRow row, bool waitForScrollEnd)
+    {
+        CancelPendingFlash();
+        StopLocateFlash();
+
+        _pendingFlashRow = row;
+        _waitScrollEndForFlash = waitForScrollEnd;
+        _pendingFlashRetries = FlashRetryLimit;
+
+        if (!waitForScrollEnd && TryStartLocateFlash(row))
+        {
+            CancelPendingFlash();
+            return;
+        }
+
+        if (DispatcherQueue is not { } dispatcher)
+        {
+            CancelPendingFlash();
+            return;
+        }
+
+        _flashWaitTimer ??= CreateFlashWaitTimer(dispatcher);
+        _flashWaitTimer.Start();
+    }
+
+    private DispatcherQueueTimer CreateFlashWaitTimer(DispatcherQueue dispatcher)
+    {
+        var timer = dispatcher.CreateTimer();
+        timer.Interval = FlashRetryInterval;
+        timer.IsRepeating = true;
+        timer.Tick += OnFlashWaitTick;
+        return timer;
+    }
+
+    private void OnFlashWaitTick(DispatcherQueueTimer sender, object args)
+    {
+        if (_pendingFlashRow is null || !IsLoaded)
+        {
+            CancelPendingFlash();
+            return;
+        }
+
+        _pendingFlashRetries--;
+
+        // 等待平滑滚动停稳后再闪烁，但兜底防止 ViewChanged 未按预期到来。
+        if (_waitScrollEndForFlash && _pendingFlashRetries > 3)
+        {
+            return;
+        }
+
+        _waitScrollEndForFlash = false;
+        if (TryStartLocateFlash(_pendingFlashRow) || _pendingFlashRetries <= 0)
+        {
+            CancelPendingFlash();
+        }
+    }
+
+    private void CancelPendingFlash()
+    {
+        _flashWaitTimer?.Stop();
+        _pendingFlashRow = null;
+        _waitScrollEndForFlash = false;
+        _pendingFlashRetries = 0;
+    }
+
+    private bool TryStartLocateFlash(TrackRow row)
+    {
+        if (List.ContainerFromItem(row) is not ListViewItem container)
+        {
+            return false;
+        }
+
+        if (FindDescendantByName<Border>(container, "LocateFlashLayer") is not { } layer)
+        {
+            return false;
+        }
+
+        StartLocateFlash(row, layer);
+        return true;
+    }
+
+    private void StartLocateFlash(TrackRow row, Border layer)
+    {
+        StopLocateFlash();
+        _flashingRow = row;
+        _flashingLayer = layer;
+
+        if (!AppMotion.IsEnabled)
+        {
+            // 系统关闭动画时给出短暂静态高亮后归零。
+            layer.Opacity = 0.85;
+            if (DispatcherQueue is { } dispatcher)
+            {
+                _staticFlashTimer ??= CreateStaticFlashTimer(dispatcher);
+                _staticFlashTimer.Start();
+            }
+
+            return;
+        }
+
+        // 用 XAML Storyboard 直接驱动 UIElement.Opacity，避免 XAML 与 Composition Opacity 互相覆盖。
+        var animation = new DoubleAnimationUsingKeyFrames
+        {
+            FillBehavior = FillBehavior.Stop,
+        };
+        animation.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = TimeSpan.Zero, Value = 0 });
+        animation.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.FromMilliseconds(160), Value = 0.95 });
+        animation.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.FromMilliseconds(420), Value = 0.25 });
+        animation.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.FromMilliseconds(640), Value = 0.85 });
+        animation.KeyFrames.Add(new LinearDoubleKeyFrame { KeyTime = TimeSpan.FromMilliseconds(1050), Value = 0 });
+
+        Storyboard.SetTarget(animation, layer);
+        Storyboard.SetTargetProperty(animation, nameof(UIElement.Opacity));
+
+        var storyboard = new Storyboard();
+        storyboard.Children.Add(animation);
+        storyboard.Completed += OnFlashStoryboardCompleted;
+
+        _flashStoryboard = storyboard;
+        storyboard.Begin();
+    }
+
+    private DispatcherQueueTimer CreateStaticFlashTimer(DispatcherQueue dispatcher)
+    {
+        var timer = dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(450);
+        timer.IsRepeating = false;
+        timer.Tick += (sender, _) =>
+        {
+            sender.Stop();
+            StopLocateFlash();
+        };
+        return timer;
+    }
+
+    private void OnFlashStoryboardCompleted(object? sender, object e)
+    {
+        if (!ReferenceEquals(sender, _flashStoryboard))
+        {
+            return;
+        }
+
+        StopLocateFlash();
+    }
+
+    private void StopLocateFlash()
+    {
+        _staticFlashTimer?.Stop();
+
+        if (_flashStoryboard is not null)
+        {
+            _flashStoryboard.Completed -= OnFlashStoryboardCompleted;
+            _flashStoryboard.Stop();
+            _flashStoryboard = null;
+        }
+
+        if (_flashingLayer is not null)
+        {
+            ResetFlashLayer(_flashingLayer);
+            _flashingLayer = null;
+        }
+
+        _flashingRow = null;
+    }
+
+    private static void ResetFlashLayer(Border layer)
+    {
+        layer.Opacity = 0;
+    }
+
+    private static T? FindDescendant<T>(DependencyObject? node)
+        where T : DependencyObject
+    {
+        if (node is null)
+        {
+            return null;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(node, i);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            if (FindDescendant<T>(child) is { } deeper)
+            {
+                return deeper;
+            }
+        }
+
+        return null;
+    }
+
+    private static T? FindDescendantByName<T>(DependencyObject? node, string name)
+        where T : FrameworkElement
+    {
+        if (node is null)
+        {
+            return null;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(node, i);
+            if (child is T match && match.Name == name)
+            {
+                return match;
+            }
+
+            if (FindDescendantByName<T>(child, name) is { } deeper)
+            {
+                return deeper;
+            }
+        }
+
+        return null;
     }
 
     // ── 行交互 ──────────────────────────────────────────────────────────────
@@ -455,6 +911,23 @@ public sealed partial class TrackListView : UserControl
         {
             row.IsPointerOver = false;
             row.IsMenuOpen = false;
+        }
+
+        // 容器复用或回收时清理定位闪烁层，避免高亮残留到别的行上。
+        if (args.ItemContainer is ListViewItem container
+            && FindDescendantByName<Border>(container, "LocateFlashLayer") is { } layer)
+        {
+            if (args.InRecycleQueue || !ReferenceEquals(args.Item, _flashingRow))
+            {
+                if (ReferenceEquals(_flashingLayer, layer))
+                {
+                    StopLocateFlash();
+                }
+                else
+                {
+                    ResetFlashLayer(layer);
+                }
+            }
         }
     }
 
