@@ -392,3 +392,17 @@ dotnet test --project tests/Bowen.Core.Tests/Bowen.Core.Tests.csproj --no-restor
 同样**只改 `Themes/Icons.xaml` 一处**。取图标的方式与上两节一致：从
 `github.com/microsoft/fluentui-system-icons`（MIT）取 `globe_24_regular` 的 SVG，
 路径数据原样搬过来、前面加 `F1` 指明 nonzero 填充。
+
+
+## 2026-11-29 桌面歌词矢量「词」与音质细框徽标
+
+- **`IconLyrics` 改为矢量等线「词」字**：早期用音符（`music_note_2_24_regular`）作为桌面歌词图标，
+  语义不够直观。现改为在 24×24 视框内手绘 1.5px 圆角等线「词」字路径（`F1` nonzero 填充），
+  与周围 Fluent 24 regular 图标笔画粗细、居中对齐一致，不再依赖系统字体。
+  同步生效于播放条桌面歌词按钮、托盘控制面板、托盘右键菜单和设置页「歌词」分类。
+- **MV 页「听歌」按钮改用 `IconNote`**：原 `MvPage.xaml` 借用了 `IconLyrics`，现改回音符图标，避免语义错位。
+- **音质 / 画质徽标改为轻量细框形态**：`AudioQualityChip` 与 `MvQualityChip` 由实心方块改为
+  透明底 + 1.25px 档位色描边 + 同色加粗字（高约 17px、字号 9.5），并在 `Themes/Quality.xaml`
+  中按 `Light` / `Dark` / `HighContrast` 分别配置前景与描边色；`PlayerBar` 和 `LyricsPage` 的
+  `QualityButton` 取消 `36×36` 拉伸，改为与相邻圆钮一致的 `32` 高居中容器。
+

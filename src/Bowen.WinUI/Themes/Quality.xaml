@@ -1,46 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    音质三档的标签配色：标准灰 / HQ 蓝 / SQ 金。
+    音质与 MV 画质三档的标签配色：标准/流畅灰、HQ/标清蓝、SQ/高清金。
 
-    ★ 与 VipBadge.xaml 同一个理由，**不放进 Theme.xaml 的 ThemeDictionaries**：
-      这是档位色而不是主题色面，实色底 + 白字在深浅两个主题下同样成立，不需要各写一遍；
-      放进主题字典反而要在 Light / Dark / HighContrast 三节里各抄一遍，
-      漏掉高对比度那一节会在该模式下解析失败（见 Theme.xaml 顶部说明）。
-
-    ★ 底色调成中深一档，是为了让**白字读得出来**：照着参照物的浅底 + 白字来，
-      对比度只有 2 出头。这三个色号对白字都在 4.7:1 以上，够 WCAG AA——
-      浅色主题下压在浅色面板上、深色主题下压在深色面板上都不虚。
-      想更贴近参照物那种淡彩，把色号提亮即可，但白字会开始糊。
+    采用「透明底 + 细描边 + 同色字」的轻量徽标形态，需要按深浅主题调亮或压暗，
+    因此放入 ThemeDictionaries（Light / Dark / HighContrast 三节齐全，避免高对比度解析失败）。
+    每组色号在各自背景上均满足可读对比度。
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- 标准：灰。对白字 4.87:1 -->
-    <SolidColorBrush x:Key="QualityStandardBackgroundBrush" Color="#FF6B7280" />
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <!-- 音质：标准灰 / HQ 蓝 / SQ 金 -->
+            <SolidColorBrush x:Key="QualityStandardAccentBrush" Color="#FF5A6577" />
+            <SolidColorBrush x:Key="QualityHighAccentBrush" Color="#FF1E6BB8" />
+            <SolidColorBrush x:Key="QualityLosslessAccentBrush" Color="#FF9E6B0C" />
 
-    <!-- HQ：蓝。对白字 4.68:1 -->
-    <SolidColorBrush x:Key="QualityHighBackgroundBrush" Color="#FF2A78BE" />
+            <!-- MV 画质：流畅灰 / 标清蓝 / 高清金，与音质同色系 -->
+            <SolidColorBrush x:Key="MvQualityLowAccentBrush" Color="#FF5A6577" />
+            <SolidColorBrush x:Key="MvQualityStandardAccentBrush" Color="#FF1E6BB8" />
+            <SolidColorBrush x:Key="MvQualityHighAccentBrush" Color="#FF9E6B0C" />
+        </ResourceDictionary>
 
-    <!-- SQ：金。对白字 4.85:1 -->
-    <SolidColorBrush x:Key="QualityLosslessBackgroundBrush" Color="#FF96690F" />
+        <ResourceDictionary x:Key="Dark">
+            <!-- 音质：标准灰 / HQ 蓝 / SQ 金 -->
+            <SolidColorBrush x:Key="QualityStandardAccentBrush" Color="#FFA6B0C0" />
+            <SolidColorBrush x:Key="QualityHighAccentBrush" Color="#FF5CB0FF" />
+            <SolidColorBrush x:Key="QualityLosslessAccentBrush" Color="#FFE5B24C" />
 
-    <SolidColorBrush x:Key="QualityChipForegroundBrush" Color="#FFFFFFFF" />
+            <!-- MV 画质：流畅灰 / 标清蓝 / 高清金，与音质同色系 -->
+            <SolidColorBrush x:Key="MvQualityLowAccentBrush" Color="#FFA6B0C0" />
+            <SolidColorBrush x:Key="MvQualityStandardAccentBrush" Color="#FF5CB0FF" />
+            <SolidColorBrush x:Key="MvQualityHighAccentBrush" Color="#FFE5B24C" />
+        </ResourceDictionary>
 
-    <!--
-        MV 画质三档的标签配色。**色号与上面那三张完全相同** —— 两个选择器要读成一套东西，
-        灰 / 蓝 / 金 的「档位高低」含义一致。之所以另起三个键而不是直接复用：
-        那边叫 Standard / High / Lossless，是**音质**的档位名，视频档位套上去会误导读的人。
-        ★ 改配色时六张一起改。
-    -->
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="QualityStandardAccentBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="QualityHighAccentBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="QualityLosslessAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
 
-    <!-- 流畅：灰 -->
-    <SolidColorBrush x:Key="MvQualityLowBackgroundBrush" Color="#FF6B7280" />
-
-    <!-- 标清：蓝 -->
-    <SolidColorBrush x:Key="MvQualityStandardBackgroundBrush" Color="#FF2A78BE" />
-
-    <!-- 高清：金 -->
-    <SolidColorBrush x:Key="MvQualityHighBackgroundBrush" Color="#FF96690F" />
+            <SolidColorBrush x:Key="MvQualityLowAccentBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="MvQualityStandardAccentBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="MvQualityHighAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
 
 </ResourceDictionary>

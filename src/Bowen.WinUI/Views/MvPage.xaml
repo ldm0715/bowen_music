@@ -158,7 +158,7 @@
                             Foreground="#CCFFFFFF"
                             AutomationProperties.Name="只听歌" ToolTipService.ToolTip="只听歌">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <controls:Icon Data="{StaticResource IconLyrics}" Size="14" />
+                                <controls:Icon Data="{StaticResource IconNote}" Size="14" />
                                 <TextBlock Text="听歌" FontSize="12" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>

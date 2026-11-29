@@ -22,7 +22,7 @@
                 <!-- 会员胶囊的三套品牌配色。与主题无关，理由见该文件顶部 -->
                 <ResourceDictionary Source="ms-appx:///Themes/VipBadge.xaml" />
 
-                <!-- 音质三档的胶囊配色。同上，与主题无关 -->
+                <!-- 音质与 MV 画质三档的细框徽标配色（区分深浅与高对比度主题） -->
                 <ResourceDictionary Source="ms-appx:///Themes/Quality.xaml" />
 
                 <!-- 图标几何（Fluent System Icons，MIT）。与主题无关，颜色走 Foreground -->

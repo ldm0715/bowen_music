@@ -243,13 +243,7 @@
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="16">
-                <!--
-                    播放栏只显示当前档位，面板保留各档大小。
-                    当前档用档位色标签表示（标准灰 / HQ 蓝 / SQ 金），与面板里那三行同一个控件。
-
-                    ★ Spacing 16：音质标签是撑满按钮的方块，另外两颗是外圈留白的图标按钮。
-                      数值取 8 时方块那侧的视觉空隙只有一半，看着挤；16 才和左区那颗图标按钮的间距等效。
-                -->
+                <!-- 播放栏右区按钮：音效、音质细框徽标、MV、桌面歌词、音量。 -->
                 <!-- 音效入口。开启时换成实心图标并加一层强调色光圈。 -->
                 <Button
                     x:Name="EffectsButton"
@@ -293,12 +287,10 @@
                 </Button>
                 <Button
                     x:Name="QualityButton"
-                    Width="36"
-                    Height="36"
+                    MinWidth="32"
+                    Width="Auto"
+                    Padding="4,0"
                     CornerRadius="8"
-                    Padding="0"
-                    HorizontalContentAlignment="Stretch"
-                    VerticalContentAlignment="Center"
                     AutomationProperties.Name="音质切换"
                     IsEnabled="{x:Bind ViewModel.CanChangeQuality, Mode=OneWay}"
                     Style="{StaticResource PlayerRoundIconButtonStyle}"
@@ -310,9 +302,9 @@
                         <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
                     </Button.Resources>
 
-                    <!-- 音质按钮回到扁平药丸那一版：36 宽、圆角 8，胶囊横向撑满、纵向居中。 -->
+                    <!-- 细框小徽标居中放置，与旁边 16px 图标同体量。 -->
                     <controls:AudioQualityChip
-                        HorizontalAlignment="Stretch"
+                        HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Label="{x:Bind ViewModel.QualityLabel, Mode=OneWay}"
                         Quality="{x:Bind ViewModel.CurrentQuality, Mode=OneWay}" />

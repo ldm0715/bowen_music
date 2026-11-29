@@ -1,18 +1,21 @@
 using Bowen.Core.Models;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 
 namespace Bowen.WinUI.Controls;
 
-/// <summary>音质档位的彩色胶囊：标准灰 / HQ 蓝 / SQ 金。</summary>
+/// <summary>音质档位的细框小徽标：标准灰 / HQ 蓝 / SQ 金。</summary>
 /// <remarks>
-/// 播放条与歌词页的音质按钮、音质弹层里的每一行都用它，三处观感天然一致。
-/// 配色见 <c>Themes/Quality.xaml</c>，与会员徽标同属「档位色不是主题色面」那一类。
+/// 播放条与歌词页的音质按钮、音质弹层里的每一行都用它，三处观感一致。
+/// 配色见 <c>Themes/Quality.xaml</c>。
 /// </remarks>
 public sealed partial class AudioQualityChip : UserControl
 {
-    public AudioQualityChip() => InitializeComponent();
+    public AudioQualityChip()
+    {
+        InitializeComponent();
+        Apply();
+    }
 
     private static void OnDisplayChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
         => ((AudioQualityChip)sender).Bindings.Update();
@@ -27,14 +30,14 @@ public sealed partial class AudioQualityChip : UserControl
     public static readonly DependencyProperty IsCurrentProperty = DependencyProperty.Register(
         nameof(IsCurrent), typeof(bool), typeof(AudioQualityChip), new PropertyMetadata(true, OnChipChanged));
 
-    /// <summary>要显示的档位。为空（还没取到音源）时只出文字不出胶囊底。</summary>
+    /// <summary>要显示的档位。为空（还没取到音源）时只出文字不出边框。</summary>
     public AudioQuality? Quality
     {
         get => (AudioQuality?)GetValue(QualityProperty);
         set => SetValue(QualityProperty, value);
     }
 
-    /// <summary>胶囊里的文字，通常是档位名。</summary>
+    /// <summary>徽标里的文字，通常是档位名。</summary>
     public string Label
     {
         get => (string)GetValue(LabelProperty);
@@ -52,20 +55,15 @@ public sealed partial class AudioQualityChip : UserControl
         => ((AudioQualityChip)sender).Apply();
 
     /// <summary>
-    /// 档位与当前态一起应用：三张底选一张显示，非当前档整体收暗。
-    /// 透明度在代码里设而不是绑一个计算属性 —— 计算属性不会发通知，
-    /// 绑成 OneWay 会招来 XAML 编译器的 WMC1506。
+    /// 档位与当前态一起应用：四组元素选一组显示，非当前档整体收暗。
     /// </summary>
     private void Apply()
     {
         StandardChip.Visibility = Formats.Visible(Quality == AudioQuality.Standard);
         HighChip.Visibility = Formats.Visible(Quality == AudioQuality.High);
         LosslessChip.Visibility = Formats.Visible(Quality == AudioQuality.Lossless);
+        UnknownLabel.Visibility = Formats.Visible(Quality is null);
         ChipRoot.Opacity = IsCurrent ? 1 : 0.45;
         Bindings.Update();
     }
-
-    private void OnPointerEntered(object sender, PointerRoutedEventArgs args) => HoverOverlay.Opacity = 1;
-
-    private void OnPointerExited(object sender, PointerRoutedEventArgs args) => HoverOverlay.Opacity = 0;
 }

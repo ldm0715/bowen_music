@@ -1204,12 +1204,7 @@
                     <TextBlock Text="试听" Foreground="#70FFFFFF" FontSize="12" VerticalAlignment="Center"
                         Visibility="{x:Bind local:Formats.Visible(Player.IsAudition), Mode=OneWay}" />
                 </StackPanel>
-                <!--
-                    ★ Spacing 16 而不是左边那组的 8：音质标签是撑满按钮的方块，
-                      旁边「评论」「音量」都是外圈留白的图标按钮 —— 数值一样时，
-                      方块那侧的视觉空隙只有一半，看着就挤。
-                      左边收藏 / 分享两颗都是图标按钮，没有这个问题，保持 8。
-                -->
+                <!-- 右区按钮：更多、MV、评论、音效、音质细框徽标、音量。 -->
                 <StackPanel x:Name="VolumeDeck" Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="16">
                     <!--
                         更多：菜单内容与曲目行那颗完全同源（TrackActionsMenu），所以查看歌手/专辑、
@@ -1322,10 +1317,9 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                    <!-- 音质按钮回到扁平药丸那一版：36 宽、圆角 8，胶囊横向撑满、纵向居中。 -->
-                    <Button x:Name="QualityButton" Width="36" Height="36" CornerRadius="8" Padding="0"
+                    <!-- 细框小徽标居中放置，与旁边 16px 图标同体量。 -->
+                    <Button x:Name="QualityButton" MinWidth="32" Width="Auto" Padding="4,0" CornerRadius="8"
                         Style="{StaticResource PlayerRoundIconButtonStyle}"
-                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
                         IsEnabled="{x:Bind Player.CanChangeQuality, Mode=OneWay}" AutomationProperties.Name="音质切换"
                         ToolTipService.ToolTip="{x:Bind Player.QualityText, Mode=OneWay}">
                         <Button.Resources>
@@ -1336,7 +1330,7 @@
                         </Button.Resources>
 
                         <controls:AudioQualityChip
-                            HorizontalAlignment="Stretch"
+                            HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Label="{x:Bind Player.QualityLabel, Mode=OneWay}"
                             Quality="{x:Bind Player.CurrentQuality, Mode=OneWay}" />

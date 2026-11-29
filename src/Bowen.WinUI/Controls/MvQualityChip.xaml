@@ -5,46 +5,54 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        MV 画质档位的标签：流畅灰 / 标清蓝 / 高清金。
-
-        写法与 AudioQualityChip 同一套（三张底叠在同一格，按档位选一张显示），
-        颜色也取自同一组色号（Themes/Quality.xaml）—— 画质与音质两个选择器因此读成一个系统。
-        两份控件的存在理由：档位枚举不同（那是 AudioQuality，这是 MvQuality），
-        套用会让「视频档位」被写成音频档位的名字。
-
-        ★ 形状是**小圆角矩形**，不是端部全圆的药丸：实色底 + 白字加粗，圆角取 RadiusXs。
+        MV 画质档位的细框小徽标：流畅灰 / 标清蓝 / 高清金。
+        写法与 AudioQualityChip 保持一致（配色见 Themes/Quality.xaml）。
     -->
-    <Grid x:Name="ChipRoot"
-        PointerEntered="OnPointerEntered"
-        PointerExited="OnPointerExited">
+    <Grid x:Name="ChipRoot" MinHeight="17">
         <Border x:Name="LowChip"
-            Background="{ThemeResource MvQualityLowBackgroundBrush}"
-            CornerRadius="{StaticResource RadiusXs}" />
+            Padding="4,0"
+            BorderBrush="{ThemeResource MvQualityLowAccentBrush}"
+            BorderThickness="1.25"
+            CornerRadius="{StaticResource RadiusXs}"
+            Visibility="Collapsed">
+            <TextBlock
+                FontSize="9.5"
+                FontWeight="SemiBold"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource MvQualityLowAccentBrush}"
+                Text="{x:Bind Label, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+        </Border>
         <Border x:Name="StandardChip"
-            Background="{ThemeResource MvQualityStandardBackgroundBrush}"
+            Padding="4,0"
+            BorderBrush="{ThemeResource MvQualityStandardAccentBrush}"
+            BorderThickness="1.25"
             CornerRadius="{StaticResource RadiusXs}"
-            Visibility="Collapsed" />
+            Visibility="Collapsed">
+            <TextBlock
+                FontSize="9.5"
+                FontWeight="SemiBold"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource MvQualityStandardAccentBrush}"
+                Text="{x:Bind Label, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+        </Border>
         <Border x:Name="HighChip"
-            Background="{ThemeResource MvQualityHighBackgroundBrush}"
+            Padding="4,0"
+            BorderBrush="{ThemeResource MvQualityHighAccentBrush}"
+            BorderThickness="1.25"
             CornerRadius="{StaticResource RadiusXs}"
-            Visibility="Collapsed" />
-        <TextBlock
-            Margin="6,2"
-            FontSize="10"
-            FontWeight="Bold"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            Foreground="{ThemeResource QualityChipForegroundBrush}"
-            Text="{x:Bind Label, Mode=OneWay}"
-            TextTrimming="CharacterEllipsis" />
-        <!--
-            悬停反馈由标签自己画：填满按钮时，按钮模板的悬停底色在内容之下，会被标签整个盖住。
-            这层只在指针压到标签上时出现，弹层里的行仍由 ListViewItem 自己的悬停兜底。
-        -->
-        <Border x:Name="HoverOverlay"
-            Background="#14000000"
-            CornerRadius="{StaticResource RadiusXs}"
-            IsHitTestVisible="False"
-            Opacity="0" />
+            Visibility="Collapsed">
+            <TextBlock
+                FontSize="9.5"
+                FontWeight="SemiBold"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource MvQualityHighAccentBrush}"
+                Text="{x:Bind Label, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+        </Border>
     </Grid>
 </UserControl>
