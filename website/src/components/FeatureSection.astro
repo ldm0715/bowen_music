@@ -9,7 +9,7 @@ import FeaturePreview from './FeaturePreview.astro';
       <p class="section-kicker">核心体验</p>
       <h2 class="section-heading heading-gradient">不堆砌多余功能，把桌面听歌该有的都做好</h2>
       <p class="section-lead">
-        围绕日常高频场景从头打磨：沉浸歌词、桌面歌词与小窗、深度自定义、评论收藏、音效环境音与听歌回忆，全部按 WinUI 3 原生交互实现。
+        围绕日常高频场景从头打磨：沉浸歌词、桌面歌词与小窗、深度自定义、评论与听歌识曲、音效环境音与听歌回忆，全部按 WinUI 3 原生交互实现。
       </p>
     </div>
 
@@ -39,6 +39,7 @@ import FeaturePreview from './FeaturePreview.astro';
               <FeaturePreview
                 featureId={feature.id}
                 slots={feature.slots}
+                slotGroups={feature.slotGroups}
                 fallbackKind={feature.fallbackKind}
                 alt={feature.alt}
               />

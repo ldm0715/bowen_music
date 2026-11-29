@@ -1,20 +1,37 @@
 ---
 import { Image } from 'astro:assets';
-import type { FeatureSlotItem } from '../data/features';
+import recognizeCover from '../assets/recognize-cover.png';
+import logo from '../assets/ripple.png';
+import type { FeatureSlotGroup, FeatureSlotItem } from '../data/features';
+import { getFluentIcon } from '../data/icons';
 import { getScreenshot } from '../data/screenshots';
 
 interface Props {
   featureId: string;
   slots: FeatureSlotItem[];
+  slotGroups?: FeatureSlotGroup[];
   fallbackKind: 'floating' | 'customize' | 'comments' | 'effects' | 'memory';
   alt: string;
 }
 
-const { featureId, slots, fallbackKind, alt } = Astro.props;
+const { featureId, slots, slotGroups, fallbackKind, alt } = Astro.props;
 
-const resolvedShots = slots
-  .map((item) => ({ ...item, image: getScreenshot(item.slot) }))
-  .filter((item) => item.image !== undefined);
+const resolvedGroups = (slotGroups ?? [])
+  .map((group) => ({
+    ...group,
+    slots: group.slots
+      .map((item) => ({ ...item, image: getScreenshot(item.slot) }))
+      .filter((item) => item.image !== undefined),
+  }))
+  .filter((group) => group.slots.length > 0);
+
+const hasGroupedShots = resolvedGroups.length > 0;
+
+const resolvedShots = hasGroupedShots
+  ? resolvedGroups.flatMap((group) => group.slots)
+  : slots
+      .map((item) => ({ ...item, image: getScreenshot(item.slot) }))
+      .filter((item) => item.image !== undefined);
 
 // 桌面歌词与迷你小窗属于小尺寸悬浮条，同框按原比例展示更锐利，避免强行拉满容器导致发虚。
 const isFloatingShowcase = featureId === 'floating' && resolvedShots.length > 0;
@@ -27,6 +44,78 @@ const floatingMiniShot = isFloatingShowcase
 const floatingTrayShot = isFloatingShowcase
   ? resolvedShots.find((item) => item.slot === 'tray-panel')
   : undefined;
+
+// 04「补齐原生能力」包含 SMTC 生态实拍（流式广播动效）与三张评论分享卡片叠放。
+const smtcTargets =
+  featureId === 'gaps'
+    ? [
+        {
+          id: 'smtc',
+          label: 'Windows SMTC',
+          sub: '系统媒体面板 · 锁屏与媒体键直控',
+          shots: [resolvedShots.find((item) => item.slot === 'smtc')].filter(
+            (item): item is NonNullable<typeof item> => item !== undefined,
+          ),
+        },
+        {
+          id: 'lyricify-fusion',
+          label: 'Lyricify Fusion',
+          sub: '灵动岛与任务栏逐字歌词同步',
+          shots: [
+            resolvedShots.find((item) => item.slot === 'lyricify-fusion1'),
+            resolvedShots.find((item) => item.slot === 'lyricify-fusion2'),
+          ].filter((item): item is NonNullable<typeof item> => item !== undefined),
+        },
+        {
+          id: 'gudong',
+          label: 'gudong 灵动岛',
+          sub: '桌面灵动岛同步封面、进度与歌词',
+          shots: [resolvedShots.find((item) => item.slot === 'gudong')].filter(
+            (item): item is NonNullable<typeof item> => item !== undefined,
+          ),
+        },
+      ].filter((item) => item.shots.length > 0)
+    : [];
+
+const commentCards =
+  featureId === 'gaps'
+    ? [
+        resolvedShots.find((item) => item.slot === 'comment1'),
+        resolvedShots.find((item) => item.slot === 'comment2'),
+        resolvedShots.find((item) => item.slot === 'comment3'),
+      ].filter((item): item is NonNullable<typeof item> => item !== undefined)
+    : [];
+
+const isGapsShowcase = featureId === 'gaps' && (smtcTargets.length > 0 || commentCards.length > 0);
+const defaultCommentIdx = commentCards.length >= 2 ? 1 : 0;
+
+// 06「音波回忆与分享」包含亮/暗双主题月报海报与本周最爱竖版列表。
+const memoryPosterDark =
+  featureId === 'memory'
+    ? resolvedShots.find((item) => item.slot === 'month-report-card-dark')
+    : undefined;
+const memoryPosterLight =
+  featureId === 'memory'
+    ? resolvedShots.find((item) => item.slot === 'month-report-card-light')
+    : undefined;
+const memoryMonthlyShot =
+  featureId === 'memory' ? resolvedShots.find((item) => item.slot === 'month-card') : undefined;
+const memoryWeeklyShot =
+  featureId === 'memory' ? resolvedShots.find((item) => item.slot === 'weekly') : undefined;
+const hasMemoryPosters = Boolean(memoryPosterDark || memoryPosterLight);
+const memoryTabCount =
+  (hasMemoryPosters ? 1 : 0) + (memoryMonthlyShot ? 1 : 0) + (memoryWeeklyShot ? 1 : 0);
+const isMemoryShowcase = featureId === 'memory' && memoryTabCount > 0;
+
+const recognizeIcons = isGapsShowcase
+  ? {
+      system: getFluentIcon('speaker_2', 20),
+      mic: getFluentIcon('mic', 20),
+      file: getFluentIcon('music_note_2', 20),
+      replay: getFluentIcon('arrow_clockwise', 20),
+      check: getFluentIcon('checkmark', 20),
+    }
+  : null;
 
 const buildWidths = (naturalWidth: number, targets: number[]) => {
   const valid = targets.filter((w) => w < naturalWidth);
@@ -100,8 +189,570 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
         )}
       </div>
     </div>
+  ) : isGapsShowcase ? (
+    <div class="gallery-wrap" data-gaps-showcase>
+      {smtcTargets.length > 0 && commentCards.length > 0 && (
+        <div class="gallery-head">
+          <div class="shot-tabs shot-tabs-top" role="tablist" aria-label="切换展示内容">
+            <span class="shot-tab-indicator" data-gaps-mode-indicator aria-hidden="true"></span>
+            <button
+              type="button"
+              role="tab"
+              class="shot-tab is-active"
+              aria-selected="true"
+              data-gaps-mode="smtc"
+            >
+              SMTC 生态
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="shot-tab"
+              aria-selected="false"
+              data-gaps-mode="recognize"
+            >
+              听歌识曲
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="shot-tab"
+              aria-selected="false"
+              data-gaps-mode="comments"
+            >
+              评论卡片
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div class="gaps-stage surface-card specular-top">
+        <div class="floating-stage-bg" aria-hidden="true"></div>
+
+        {smtcTargets.length > 0 && (
+          <div class="gaps-panel is-active" data-gaps-panel="smtc" data-smtc-active="0">
+            <div class="smtc-source-card">
+              <div class="smtc-source-left">
+                <Image src={logo} alt="" width={30} height={30} class="smtc-source-logo" loading="lazy" />
+                <div class="smtc-source-text">
+                  <strong>波纹音乐</strong>
+                  <span>BowenMusic · 独立 AUMID</span>
+                </div>
+              </div>
+
+              <div class="smtc-source-right">
+                <span class="smtc-eq" aria-hidden="true">
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                </span>
+                <span class="smtc-live-pill">SMTC 广播中</span>
+              </div>
+            </div>
+
+            <div class="smtc-bus" aria-hidden="true">
+              <svg viewBox="0 0 600 76" preserveAspectRatio="none" class="smtc-bus-svg">
+                <path class="bus-track" data-bus-branch="0" d="M 300 0 C 300 42, 100 32, 100 76" />
+                <path class="bus-track" data-bus-branch="1" d="M 300 0 L 300 76" />
+                <path class="bus-track" data-bus-branch="2" d="M 300 0 C 300 42, 500 32, 500 76" />
+
+                <path class="bus-flow is-branch-0" data-bus-flow="0" d="M 300 0 C 300 42, 100 32, 100 76" />
+                <path class="bus-flow is-branch-1" data-bus-flow="1" d="M 300 0 L 300 76" />
+                <path class="bus-flow is-branch-2" data-bus-flow="2" d="M 300 0 C 300 42, 500 32, 500 76" />
+              </svg>
+              <span class="smtc-bus-badge">曲目 · 封面 · 进度 · 歌词</span>
+            </div>
+
+            <div class="smtc-nodes" role="tablist" aria-label="切换 SMTC 接收端实拍">
+              {smtcTargets.map((target, idx) => (
+                <button
+                  type="button"
+                  role="tab"
+                  class:list={['smtc-node', { 'is-active': idx === 0 }]}
+                  aria-selected={idx === 0 ? 'true' : 'false'}
+                  data-smtc-node={idx}
+                >
+                  <span class="smtc-node-dot" aria-hidden="true"></span>
+                  <span>{target.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div class="smtc-viewer">
+              {smtcTargets.map((target, idx) => (
+                <figure
+                  class:list={['smtc-shot-pane', { 'is-active': idx === 0 }]}
+                  data-smtc-pane={idx}
+                  aria-hidden={idx === 0 ? 'false' : 'true'}
+                >
+                  <figcaption class="smtc-shot-caption">
+                    <span class="mini-tag">{target.label}</span>
+                    <span class="mini-sub">{target.sub}</span>
+                  </figcaption>
+                  <div class:list={['smtc-shot-well', { 'is-multi': target.shots.length > 1 }]}>
+                    {target.shots.length === 1 ? (
+                      <Image
+                        src={target.shots[0].image!}
+                        alt={target.shots[0].alt}
+                        width={target.shots[0].image!.width}
+                        height={target.shots[0].image!.height}
+                        quality="max"
+                        loading={idx === 0 ? 'lazy' : 'eager'}
+                        class="smtc-shot-img"
+                      />
+                    ) : (
+                      target.shots.map((shot) => (
+                        <div class="smtc-shot-piece">
+                          <span class="smtc-piece-label">{shot.label}</span>
+                          <Image
+                            src={shot.image!}
+                            alt={shot.alt}
+                            width={shot.image!.width}
+                            height={shot.image!.height}
+                            quality="max"
+                            loading="eager"
+                            class="smtc-shot-img"
+                          />
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </figure>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {recognizeIcons && (
+          <div class="gaps-panel" data-gaps-panel="recognize" data-rec-state="scanning" hidden>
+            <div class="rec-header">
+              <div class="rec-header-left">
+                <span class="mini-tag">声纹识曲</span>
+                <span class="mini-sub" data-rec-telemetry>8kHz Mono PCM · 采集声纹中</span>
+              </div>
+              <button type="button" class="rec-replay-mini" data-rec-replay aria-label="重播识别演示">
+                <span class="icon rec-act-icon" set:html={recognizeIcons.replay} />
+                <span>重播</span>
+              </button>
+            </div>
+
+            <div class="rec-scope" aria-hidden="true">
+              <svg viewBox="0 0 560 156" class="rec-scope-svg" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="rec-wave-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="rgba(39, 100, 231, 0.35)" />
+                    <stop offset="50%" stop-color="rgba(92, 225, 230, 0.9)" />
+                    <stop offset="100%" stop-color="rgba(39, 100, 231, 0.35)" />
+                  </linearGradient>
+                  <linearGradient id="rec-area-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="rgba(92, 225, 230, 0.22)" />
+                    <stop offset="100%" stop-color="rgba(92, 225, 230, 0)" />
+                  </linearGradient>
+                  <linearGradient id="rec-scan-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="rgba(92, 225, 230, 0)" />
+                    <stop offset="85%" stop-color="rgba(92, 225, 230, 0.16)" />
+                    <stop offset="100%" stop-color="rgba(92, 225, 230, 0.85)" />
+                  </linearGradient>
+                </defs>
+
+                <line class="rec-grid-line" x1="0" y1="39" x2="560" y2="39" />
+                <line class="rec-grid-line is-mid" x1="0" y1="78" x2="560" y2="78" />
+                <line class="rec-grid-line" x1="0" y1="117" x2="560" y2="117" />
+
+                <path
+                  class="rec-wave-area"
+                  d="M0 78 C24 76, 40 50, 62 56 C84 62, 98 106, 120 96 C142 86, 158 32, 182 38 C206 44, 220 118, 244 108 C268 98, 286 24, 310 34 C334 44, 348 114, 372 104 C396 94, 412 40, 436 46 C460 52, 476 102, 498 92 C520 82, 538 66, 560 78 L560 156 L0 156 Z"
+                />
+                <path
+                  class="rec-wave-secondary"
+                  d="M0 78 C30 88, 52 104, 82 92 C112 80, 136 46, 166 56 C196 66, 222 108, 256 96 C290 84, 316 42, 348 54 C380 66, 408 106, 442 92 C476 78, 512 58, 560 78"
+                />
+                <path
+                  class="rec-wave-primary"
+                  d="M0 78 C24 76, 40 50, 62 56 C84 62, 98 106, 120 96 C142 86, 158 32, 182 38 C206 44, 220 118, 244 108 C268 98, 286 24, 310 34 C334 44, 348 114, 372 104 C396 94, 412 40, 436 46 C460 52, 476 102, 498 92 C520 82, 538 66, 560 78"
+                />
+
+                <g class="rec-constellation">
+                  <polyline
+                    class="rec-const-line"
+                    points="62,56 120,96 182,38 244,108 310,34 372,104 436,46 498,92"
+                  />
+                  <g class="rec-node" style="--delay: 0.18s">
+                    <circle class="rec-node-halo" cx="62" cy="56" r="9" />
+                    <circle class="rec-node-dot" cx="62" cy="56" r="3.2" />
+                  </g>
+                  <g class="rec-node" style="--delay: 0.36s">
+                    <circle class="rec-node-halo" cx="120" cy="96" r="9" />
+                    <circle class="rec-node-dot" cx="120" cy="96" r="3.2" />
+                  </g>
+                  <g class="rec-node" style="--delay: 0.56s">
+                    <circle class="rec-node-halo" cx="182" cy="38" r="10" />
+                    <circle class="rec-node-dot" cx="182" cy="38" r="3.6" />
+                  </g>
+                  <g class="rec-node" style="--delay: 0.78s">
+                    <circle class="rec-node-halo" cx="244" cy="108" r="9" />
+                    <circle class="rec-node-dot" cx="244" cy="108" r="3.2" />
+                  </g>
+                  <g class="rec-node" style="--delay: 0.98s">
+                    <circle class="rec-node-halo" cx="310" cy="34" r="11" />
+                    <circle class="rec-node-dot" cx="310" cy="34" r="4" />
+                  </g>
+                  <g class="rec-node" style="--delay: 1.18s">
+                    <circle class="rec-node-halo" cx="372" cy="104" r="9" />
+                    <circle class="rec-node-dot" cx="372" cy="104" r="3.2" />
+                  </g>
+                  <g class="rec-node" style="--delay: 1.38s">
+                    <circle class="rec-node-halo" cx="436" cy="46" r="10" />
+                    <circle class="rec-node-dot" cx="436" cy="46" r="3.5" />
+                  </g>
+                  <g class="rec-node" style="--delay: 1.56s">
+                    <circle class="rec-node-halo" cx="498" cy="92" r="9" />
+                    <circle class="rec-node-dot" cx="498" cy="92" r="3.2" />
+                  </g>
+                </g>
+
+                <rect class="rec-scan-beam" data-rec-beam x="-84" y="0" width="84" height="156" fill="url(#rec-scan-grad)" />
+              </svg>
+
+              <div class="rec-scope-footer">
+                <span class="rec-phase-dot"></span>
+                <span data-rec-phase>正在扫描音频特征峰…</span>
+                <span class="rec-peak-count" data-rec-peaks>0 / 8 特征点</span>
+              </div>
+            </div>
+
+            <div class="rec-output-slot">
+              <div class="rec-pending-card">
+                <div class="rec-pending-cover"></div>
+                <div class="rec-pending-lines">
+                  <span class="rec-skel is-title"></span>
+                  <span class="rec-skel is-sub"></span>
+                  <span class="rec-pending-hint" data-rec-pending-hint>提取频谱特征点，等待曲库命中…</span>
+                </div>
+              </div>
+
+              <div class="rec-track-card">
+                <div class="rec-cover-wrap">
+                  <Image
+                    src={recognizeCover}
+                    alt="《最伟大的作品》专辑封面"
+                    width={96}
+                    height={96}
+                    quality="max"
+                    loading="eager"
+                    class="rec-cover-img"
+                  />
+                </div>
+
+                <div class="rec-track-info">
+                  <div class="rec-track-top">
+                    <div class="rec-track-title-row">
+                      <strong>最伟大的作品</strong>
+                      <span class="rec-tag is-sq">SQ</span>
+                      <span class="rec-tag">MV</span>
+                    </div>
+                    <span class="rec-match-chip">
+                      <span class="icon rec-check-icon" set:html={recognizeIcons.check} />
+                      <span>2.4s 命中</span>
+                    </span>
+                  </div>
+                  <p class="rec-track-artist">周杰伦 · 专辑《最伟大的作品》</p>
+                  <p class="rec-track-lyric">“哥穿着复古西装，拿着手杖弹着魔法乐章”</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="rec-caps" aria-label="支持的识曲输入方式">
+              <span class="rec-cap-label">支持输入</span>
+              <div class="rec-cap-list">
+                <span>
+                  <span class="icon rec-cap-icon" set:html={recognizeIcons.system} />
+                  系统内录
+                </span>
+                <span>
+                  <span class="icon rec-cap-icon" set:html={recognizeIcons.mic} />
+                  麦克风 · 哼唱
+                </span>
+                <span>
+                  <span class="icon rec-cap-icon" set:html={recognizeIcons.file} />
+                  本地音视频
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {commentCards.length > 0 && (
+          <div
+            class:list={['gaps-panel', { 'is-active': smtcTargets.length === 0 }]}
+            data-gaps-panel="comments"
+            hidden={smtcTargets.length > 0}
+          >
+            <div class="comment-deck-head">
+              <span class="mini-tag">评论互动 · 分享卡片</span>
+              <span class="mini-sub">点击左右卡片或下方标签切换</span>
+            </div>
+
+            <div class="comment-deck" data-comment-deck data-active-index={defaultCommentIdx}>
+              {commentCards.map((card, idx) => {
+                const pos =
+                  idx === defaultCommentIdx
+                    ? 'center'
+                    : idx === (defaultCommentIdx - 1 + commentCards.length) % commentCards.length
+                      ? 'left'
+                      : 'right';
+                return (
+                  <button
+                    type="button"
+                    class:list={['comment-deck-card', `is-${pos}`]}
+                    data-deck-card={idx}
+                    aria-label={`查看评论卡片：${card.label}`}
+                    aria-pressed={idx === defaultCommentIdx ? 'true' : 'false'}
+                  >
+                    <Image
+                      src={card.image!}
+                      alt={card.alt}
+                      widths={buildWidths(card.image!.width, [480, 720, 900])}
+                      sizes="(max-width: 600px) 78vw, 310px"
+                      quality="max"
+                      loading="eager"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div class="comment-deck-nav" role="tablist" aria-label="切换评论卡片">
+              {commentCards.map((card, idx) => (
+                <button
+                  type="button"
+                  role="tab"
+                  class:list={['mini-pill', { 'is-active': idx === defaultCommentIdx }]}
+                  aria-selected={idx === defaultCommentIdx ? 'true' : 'false'}
+                  data-deck-pill={idx}
+                >
+                  {card.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  ) : isMemoryShowcase ? (
+    <div class="gallery-wrap" data-memory-showcase>
+      {memoryTabCount > 1 && (
+        <div class="gallery-head">
+          <div class="shot-tabs shot-tabs-top" role="tablist" aria-label="切换音波回忆内容">
+            <span class="shot-tab-indicator" data-memory-mode-indicator aria-hidden="true"></span>
+            {hasMemoryPosters && (
+              <button
+                type="button"
+                role="tab"
+                class="shot-tab is-active"
+                aria-selected="true"
+                data-memory-mode="posters"
+              >
+                海报分享
+              </button>
+            )}
+            {memoryMonthlyShot && (
+              <button
+                type="button"
+                role="tab"
+                class:list={['shot-tab', { 'is-active': !hasMemoryPosters }]}
+                aria-selected={!hasMemoryPosters ? 'true' : 'false'}
+                data-memory-mode="monthly"
+              >
+                听歌月报
+              </button>
+            )}
+            {memoryWeeklyShot && (
+              <button
+                type="button"
+                role="tab"
+                class:list={['shot-tab', { 'is-active': !hasMemoryPosters && !memoryMonthlyShot }]}
+                aria-selected={!hasMemoryPosters && !memoryMonthlyShot ? 'true' : 'false'}
+                data-memory-mode="weekly"
+              >
+                本周最爱
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div class="memory-stage surface-card specular-top">
+        <div class="floating-stage-bg" aria-hidden="true"></div>
+
+        {hasMemoryPosters && (
+          <div class="memory-panel is-active" data-memory-panel="posters">
+            <div class="memory-panel-head">
+              <span class="mini-tag">月报海报分享</span>
+              <span class="mini-sub">左右滑动切换暗 / 亮主题 · 上下滚动看全图</span>
+            </div>
+
+            <div
+              class="memory-scroll-shell memory-compare-shell"
+              data-memory-scroll-shell
+              data-memory-compare
+              style="--split: 50%;"
+            >
+              <div
+                class="memory-scroll-viewport"
+                data-memory-scroll-viewport
+                tabindex="0"
+                aria-label="月报海报暗亮双主题对比预览"
+              >
+                <div class="memory-compare-canvas">
+                  {memoryPosterDark && (
+                    <Image
+                      src={memoryPosterDark.image!}
+                      alt={memoryPosterDark.alt}
+                      width={memoryPosterDark.image!.width}
+                      height={memoryPosterDark.image!.height}
+                      quality="max"
+                      loading="lazy"
+                      class="memory-scroll-img memory-compare-dark"
+                      draggable="false"
+                    />
+                  )}
+                  {memoryPosterLight && (
+                    <Image
+                      src={memoryPosterLight.image!}
+                      alt={memoryPosterLight.alt}
+                      width={memoryPosterLight.image!.width}
+                      height={memoryPosterLight.image!.height}
+                      quality="max"
+                      loading="eager"
+                      class="memory-scroll-img memory-compare-light"
+                      draggable="false"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {memoryPosterDark && memoryPosterLight && (
+                <>
+                  <span class="memory-compare-tag is-dark" data-compare-tag-dark aria-hidden="true">
+                    暗色主题
+                  </span>
+                  <span class="memory-compare-tag is-light" data-compare-tag-light aria-hidden="true">
+                    亮色主题
+                  </span>
+
+                  <div class="memory-compare-line" aria-hidden="true">
+                    <span class="memory-compare-knob">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 6 3.5 10 7 14" />
+                        <path d="M13 6 16.5 10 13 14" />
+                      </svg>
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="memory-compare-handle"
+                    role="slider"
+                    aria-label="拖动切换海报暗色与亮色主题"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="50"
+                    data-compare-handle
+                  ></button>
+                </>
+              )}
+
+              <div class="memory-scroll-fade" aria-hidden="true">
+                <span>向下滚动查看完整海报</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {memoryMonthlyShot && (
+          <div
+            class:list={['memory-panel', { 'is-active': !hasMemoryPosters }]}
+            data-memory-panel="monthly"
+            hidden={hasMemoryPosters}
+          >
+            <div class="memory-panel-head">
+              <span class="mini-tag">听歌月报</span>
+              <span class="mini-sub">可在预览窗内上下滚动浏览完整月报</span>
+            </div>
+
+            <div class="memory-scroll-shell" data-memory-scroll-shell>
+              <div class="memory-scroll-viewport" data-memory-scroll-viewport tabindex="0" aria-label="听歌月报可滚动预览">
+                <Image
+                  src={memoryMonthlyShot.image!}
+                  alt={memoryMonthlyShot.alt}
+                  width={memoryMonthlyShot.image!.width}
+                  height={memoryMonthlyShot.image!.height}
+                  quality="max"
+                  loading="eager"
+                  class="memory-scroll-img"
+                />
+              </div>
+              <div class="memory-scroll-fade" aria-hidden="true">
+                <span>向下滚动查看完整内容</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {memoryWeeklyShot && (
+          <div
+            class:list={['memory-panel', { 'is-active': !hasMemoryPosters && !memoryMonthlyShot }]}
+            data-memory-panel="weekly"
+            hidden={hasMemoryPosters || Boolean(memoryMonthlyShot)}
+          >
+            <div class="memory-panel-head">
+              <span class="mini-tag">本周最爱</span>
+              <span class="mini-sub">可在预览窗内上下滚动查看完整周榜</span>
+            </div>
+
+            <div class="memory-scroll-shell" data-memory-scroll-shell>
+              <div class="memory-scroll-viewport" data-memory-scroll-viewport tabindex="0" aria-label="本周最爱可滚动预览">
+                <Image
+                  src={memoryWeeklyShot.image!}
+                  alt={memoryWeeklyShot.alt}
+                  width={memoryWeeklyShot.image!.width}
+                  height={memoryWeeklyShot.image!.height}
+                  quality="max"
+                  loading="eager"
+                  class="memory-scroll-img"
+                />
+              </div>
+              <div class="memory-scroll-fade" aria-hidden="true">
+                <span>向下滚动查看完整内容</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   ) : resolvedShots.length > 0 ? (
     <div class="gallery-wrap" data-gallery={featureId}>
+      {hasGroupedShots && resolvedGroups.length > 1 && (
+        <div class="gallery-head">
+          <div class="shot-tabs shot-tabs-top" role="tablist" aria-label="切换预览场景">
+            <span class="shot-tab-indicator" data-gallery-group-indicator aria-hidden="true"></span>
+            {resolvedGroups.map((group, gIdx) => (
+              <button
+                type="button"
+                role="tab"
+                class:list={['shot-tab', { 'is-active': gIdx === 0 }]}
+                aria-selected={gIdx === 0 ? 'true' : 'false'}
+                data-gallery-group={group.id}
+              >
+                {group.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div class="shot-card surface-card specular-top">
         <div class="shot-media">
           {resolvedShots.map((item, idx) => (
@@ -123,23 +774,50 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
         </div>
       </div>
 
-      {resolvedShots.length > 1 && (
+      {hasGroupedShots ? (
         <div class="gallery-controls">
-          <div class="shot-tabs" role="tablist" aria-label="切换样式预览">
-            <span class="shot-tab-indicator" data-gallery-indicator aria-hidden="true"></span>
-            {resolvedShots.map((item, idx) => (
-              <button
-                type="button"
-                role="tab"
-                class:list={['shot-tab', { 'is-active': idx === 0 }]}
-                aria-selected={idx === 0 ? 'true' : 'false'}
-                data-gallery-tab={item.slot}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          {resolvedGroups.map((group, gIdx) => (
+            <div
+              class="shot-tabs"
+              role="tablist"
+              aria-label={`${group.label}背景模式`}
+              data-gallery-sublist={group.id}
+              hidden={gIdx !== 0}
+            >
+              <span class="shot-tab-indicator" data-gallery-indicator aria-hidden="true"></span>
+              {group.slots.map((item, sIdx) => (
+                <button
+                  type="button"
+                  role="tab"
+                  class:list={['shot-tab', { 'is-active': sIdx === 0 }]}
+                  aria-selected={sIdx === 0 ? 'true' : 'false'}
+                  data-gallery-tab={item.slot}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ))}
         </div>
+      ) : (
+        resolvedShots.length > 1 && (
+          <div class="gallery-controls">
+            <div class="shot-tabs" role="tablist" aria-label="切换样式预览">
+              <span class="shot-tab-indicator" data-gallery-indicator aria-hidden="true"></span>
+              {resolvedShots.map((item, idx) => (
+                <button
+                  type="button"
+                  role="tab"
+                  class:list={['shot-tab', { 'is-active': idx === 0 }]}
+                  aria-selected={idx === 0 ? 'true' : 'false'}
+                  data-gallery-tab={item.slot}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
       )}
     </div>
   ) : (
@@ -321,12 +999,11 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
             </div>
 
             <div class="collect-bar">
-              <span class="collect-label">四处两态同步</span>
+              <span class="collect-label">听歌识曲 · 三种输入</span>
               <div class="collect-chips">
-                <span class="is-on">歌曲已喜欢</span>
-                <span class="is-on">歌单已收藏</span>
-                <span>专辑</span>
-                <span>歌手</span>
+                <span class="is-on">系统音频内录</span>
+                <span>麦克风 · 哼唱</span>
+                <span>本地音视频</span>
               </div>
             </div>
           </div>
@@ -334,53 +1011,105 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
       )}
 
       {fallbackKind === 'effects' && (
-        <div class="demo-stack" data-eq-demo>
+        <div class="demo-stack fx-demo" data-eq-demo>
+          <div class="fx-scope-card">
+            <div class="fx-scope-head">
+              <div class="fx-scope-title">
+                <span class="mini-tag" data-eq-title>清澈人声</span>
+                <span class="mini-sub" data-eq-desc>保留低频，只抬中高频的通透感</span>
+              </div>
+              <span class="fx-mix-badge" data-fx-mix>weights 1 0.3</span>
+            </div>
+
+            <div class="fx-canvas-wrap">
+              <canvas class="fx-wave-canvas" data-fx-canvas aria-hidden="true"></canvas>
+            </div>
+          </div>
+
           <div class="demo-head">
             <span>音效预设</span>
-            <span class="demo-hint" data-eq-name>清澈人声 · 15 套预设</span>
+            <span class="demo-hint">15 套经典 / 增强预设</span>
           </div>
 
           <div class="preset-row" role="group" aria-label="切换音效预设">
-            <button type="button" class="preset-chip is-active" data-eq-preset="vocal">
+            <button type="button" class="preset-chip is-active" data-eq-preset="galaxy.clear">
               清澈人声
             </button>
-            <button type="button" class="preset-chip" data-eq-preset="bass">
+            <button type="button" class="preset-chip" data-eq-preset="galaxy.bass">
               重低音
             </button>
-            <button type="button" class="preset-chip" data-eq-preset="surround">
-              3D 环绕
+            <button type="button" class="preset-chip" data-eq-preset="galaxy.car">
+              车载
             </button>
-            <button type="button" class="preset-chip" data-eq-preset="vinyl">
-              黑胶质感
+            <button type="button" class="preset-chip" data-eq-preset="galaxy.vinyl">
+              黑胶
+            </button>
+            <button type="button" class="preset-chip" data-eq-preset="viper.eq">
+              均衡器音效
             </button>
           </div>
 
-          <div class="eq-panel" aria-hidden="true">
-            {[44, 52, 58, 72, 86, 82, 74, 62, 56, 48].map((h, i) => (
-              <div class="eq-col">
-                <span class="eq-bar" data-eq-bar={i} style={`height: ${h}%`}></span>
-                <small>{['32', '64', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'][i]}</small>
-              </div>
-            ))}
+          <div class="eq-panel" aria-label="十段均衡器频率响应">
+            {[0, -0.1, -0.3, -1.7, -0.7, 0.2, 1.7, 2.5, 2.6, 0.5].map((db, i) => {
+              const pct = Math.min(50, (Math.abs(db) / 12) * 50);
+              const isPos = db >= 0;
+              const label = db === 0 ? '0' : `${db > 0 ? '+' : ''}${db}`;
+              return (
+                <div class="eq-col">
+                  <span class="eq-val" data-eq-val={i}>{label}</span>
+                  <div class="eq-track">
+                    <span class="eq-zero" aria-hidden="true"></span>
+                    <span
+                      class:list={['eq-bar', isPos ? 'is-pos' : 'is-neg']}
+                      data-eq-bar={i}
+                      style={
+                        isPos
+                          ? `bottom: 50%; height: ${Math.max(pct, 2)}%;`
+                          : `top: 50%; height: ${Math.max(pct, 2)}%;`
+                      }
+                    ></span>
+                  </div>
+                  <small>{['31', '62', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'][i]}</small>
+                </div>
+              );
+            })}
           </div>
 
-          <div class="demo-head">
-            <span>环境音叠加</span>
-            <span class="demo-hint">12 种程序化循环</span>
+          <div class="fx-ambient-head">
+            <div class="fx-ambient-title">
+              <span>环境音叠加</span>
+              <span class="demo-hint" data-ambient-desc>雨点落在屋顶和地面</span>
+            </div>
+            <label class="fx-vol-control">
+              <span class="fx-vol-label" data-ambient-vol-label>30%</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value="30"
+                class="fx-vol-slider"
+                data-ambient-slider
+                aria-label="环境音叠加音量"
+              />
+            </label>
           </div>
 
-          <div class="ambient-row" role="group" aria-label="切换环境音叠加">
-            <button type="button" class="ambient-chip is-active" data-ambient-btn>
-              细雨 · 35%
+          <div class="ambient-row" role="group" aria-label="切换环境音叠加（单选，再点关闭）">
+            <button type="button" class="ambient-chip is-active" data-ambient-id="ambient.rain" aria-pressed="true">
+              雨声
             </button>
-            <button type="button" class="ambient-chip" data-ambient-btn>
+            <button type="button" class="ambient-chip" data-ambient-id="ambient.fireplace" aria-pressed="false">
               壁炉
             </button>
-            <button type="button" class="ambient-chip" data-ambient-btn>
+            <button type="button" class="ambient-chip" data-ambient-id="ambient.waves" aria-pressed="false">
               海浪
             </button>
-            <button type="button" class="ambient-chip" data-ambient-btn>
-              林间微风
+            <button type="button" class="ambient-chip" data-ambient-id="ambient.forest" aria-pressed="false">
+              森林
+            </button>
+            <button type="button" class="ambient-chip" data-ambient-id="ambient.heartbeat" aria-pressed="false">
+              心跳
             </button>
           </div>
         </div>
@@ -452,14 +1181,310 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
 <script is:inline>
   (() => {
     const initFeaturePreviews = () => {
-      // 卖点多截图底部滑动切换 + 原地淡入淡出
+      // 卖点多截图底部滑动切换（支持单级与二级分组）+ 原地淡入淡出
       document.querySelectorAll('[data-gallery]').forEach((gallery) => {
         if (gallery.getAttribute('data-gallery-bound') === '1') return;
         gallery.setAttribute('data-gallery-bound', '1');
 
-        const tabs = Array.from(gallery.querySelectorAll('[data-gallery-tab]'));
         const panes = Array.from(gallery.querySelectorAll('[data-gallery-pane]'));
-        const indicator = gallery.querySelector('[data-gallery-indicator]');
+        const groupTabs = Array.from(gallery.querySelectorAll('[data-gallery-group]'));
+        const groupIndicator = gallery.querySelector('[data-gallery-group-indicator]');
+        const sublists = Array.from(gallery.querySelectorAll('[data-gallery-sublist]'));
+
+        const moveIndicator = (indicator, btn, animate) => {
+          if (!indicator || !btn) return;
+          const width = btn.offsetWidth;
+          if (width <= 0) return;
+
+          indicator.classList.toggle('is-animated', animate);
+          indicator.style.width = `${width}px`;
+          indicator.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
+          indicator.classList.add('is-ready');
+        };
+
+        const activatePane = (target) => {
+          if (!target) return;
+          panes.forEach((pane) => {
+            const active = pane.getAttribute('data-gallery-pane') === target;
+            pane.classList.toggle('is-active', active);
+            pane.setAttribute('aria-hidden', String(!active));
+          });
+        };
+
+        const bindTablist = (container) => {
+          const tabs = Array.from(container.querySelectorAll('[data-gallery-tab]'));
+          const indicator = container.querySelector('[data-gallery-indicator]');
+
+          tabs.forEach((tab) => {
+            tab.addEventListener('click', () => {
+              const target = tab.getAttribute('data-gallery-tab');
+              tabs.forEach((btn) => {
+                const active = btn === tab;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-selected', String(active));
+              });
+              activatePane(target);
+              moveIndicator(indicator, tab, true);
+            });
+          });
+
+          const sync = () => {
+            if (container.hidden) return;
+            const current = tabs.find((btn) => btn.classList.contains('is-active')) ?? tabs[0];
+            if (current) moveIndicator(indicator, current, false);
+          };
+
+          return { tabs, sync };
+        };
+
+        const sublistControllers =
+          sublists.length > 0
+            ? sublists.map((el) => ({
+                id: el.getAttribute('data-gallery-sublist'),
+                el,
+                ...bindTablist(el),
+              }))
+            : [{ id: '', el: gallery, ...bindTablist(gallery) }];
+
+        groupTabs.forEach((groupBtn) => {
+          groupBtn.addEventListener('click', () => {
+            const groupId = groupBtn.getAttribute('data-gallery-group');
+            groupTabs.forEach((btn) => {
+              const active = btn === groupBtn;
+              btn.classList.toggle('is-active', active);
+              btn.setAttribute('aria-selected', String(active));
+            });
+            moveIndicator(groupIndicator, groupBtn, true);
+
+            sublistControllers.forEach((sub) => {
+              const active = sub.id === groupId;
+              sub.el.hidden = !active;
+              if (active) {
+                // 切到新分组时先无动画落位二级滑块，避免从隐藏状态出现时从左侧飞入。
+                sub.sync();
+                const currentTab = sub.tabs.find((btn) => btn.classList.contains('is-active')) ?? sub.tabs[0];
+                if (currentTab) {
+                  activatePane(currentTab.getAttribute('data-gallery-tab'));
+                }
+              }
+            });
+          });
+        });
+
+        const syncResize = () => {
+          if (groupTabs.length > 0) {
+            const currentGroup = groupTabs.find((btn) => btn.classList.contains('is-active')) ?? groupTabs[0];
+            if (currentGroup) moveIndicator(groupIndicator, currentGroup, false);
+          }
+          sublistControllers.forEach((sub) => sub.sync());
+        };
+
+        syncResize();
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(syncResize);
+        }
+        window.addEventListener('resize', syncResize, { passive: true });
+      });
+
+      // 04「补齐原生能力」：SMTC 生态流式展示 + 评论分享卡片叠放切换
+      document.querySelectorAll('[data-gaps-showcase]').forEach((root) => {
+        if (root.getAttribute('data-gaps-bound') === '1') return;
+        root.setAttribute('data-gaps-bound', '1');
+
+        const modeTabs = Array.from(root.querySelectorAll('[data-gaps-mode]'));
+        const modeIndicator = root.querySelector('[data-gaps-mode-indicator]');
+        const modePanels = Array.from(root.querySelectorAll('[data-gaps-panel]'));
+
+        const moveModeIndicator = (btn, animate) => {
+          if (!modeIndicator || !btn) return;
+          const width = btn.offsetWidth;
+          if (width <= 0) return;
+
+          modeIndicator.classList.toggle('is-animated', animate);
+          modeIndicator.style.width = `${width}px`;
+          modeIndicator.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
+          modeIndicator.classList.add('is-ready');
+        };
+
+        modeTabs.forEach((tab) => {
+          tab.addEventListener('click', () => {
+            const target = tab.getAttribute('data-gaps-mode');
+            modeTabs.forEach((btn) => {
+              const active = btn === tab;
+              btn.classList.toggle('is-active', active);
+              btn.setAttribute('aria-selected', String(active));
+            });
+            modePanels.forEach((panel) => {
+              const active = panel.getAttribute('data-gaps-panel') === target;
+              panel.classList.toggle('is-active', active);
+              panel.hidden = !active;
+            });
+            moveModeIndicator(tab, true);
+            if (target === 'recognize') {
+              startRecognize();
+            } else {
+              stopRecognize();
+            }
+          });
+        });
+
+        // 听歌识曲：波形扫描 -> 声纹特征点连线锁定 -> 滑出《最伟大的作品》卡片
+        const recPanel = root.querySelector('[data-gaps-panel="recognize"]');
+        const recTelemetry = root.querySelector('[data-rec-telemetry]');
+        const recPhase = root.querySelector('[data-rec-phase]');
+        const recPeaks = root.querySelector('[data-rec-peaks]');
+        const recPendingHint = root.querySelector('[data-rec-pending-hint]');
+        const recReplayBtn = root.querySelector('[data-rec-replay]');
+
+        let recTimers = [];
+
+        const stopRecognize = () => {
+          recTimers.forEach((id) => window.clearTimeout(id));
+          recTimers = [];
+        };
+
+        const startRecognize = () => {
+          if (!recPanel) return;
+          stopRecognize();
+
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            recPanel.setAttribute('data-rec-state', 'matched');
+            if (recTelemetry) recTelemetry.textContent = '8kHz Mono PCM · 声纹已锁定';
+            if (recPhase) recPhase.textContent = '声纹特征已匹配';
+            if (recPeaks) recPeaks.textContent = '8 / 8 特征点';
+            return;
+          }
+
+          // 重置状态并强制回流，让扫描光束与 8 个特征点动画重新触发。
+          recPanel.setAttribute('data-rec-state', 'reset');
+          void recPanel.offsetWidth;
+          recPanel.setAttribute('data-rec-state', 'scanning');
+
+          if (recTelemetry) recTelemetry.textContent = '8kHz Mono PCM · 采集声纹中';
+          if (recPhase) recPhase.textContent = '正在扫描音频特征峰…';
+          if (recPeaks) recPeaks.textContent = '0 / 8 特征点';
+          if (recPendingHint) recPendingHint.textContent = '提取频谱特征点，等待曲库命中…';
+
+          const peakDelays = [240, 420, 620, 840, 1040, 1240, 1440, 1620];
+          peakDelays.forEach((delay, index) => {
+            recTimers.push(
+              window.setTimeout(() => {
+                if (recPeaks) recPeaks.textContent = `${index + 1} / 8 特征点`;
+              }, delay),
+            );
+          });
+
+          recTimers.push(
+            window.setTimeout(() => {
+              recPanel.setAttribute('data-rec-state', 'locking');
+              if (recTelemetry) recTelemetry.textContent = '声纹星座构建完成 · 云端检索中';
+              if (recPhase) recPhase.textContent = '连接 8 处特征峰，正在匹配曲库…';
+              if (recPendingHint) recPendingHint.textContent = '比对声纹拓扑，即将返回结果…';
+            }, 1720),
+          );
+
+          recTimers.push(
+            window.setTimeout(() => {
+              recPanel.setAttribute('data-rec-state', 'matched');
+              if (recTelemetry) recTelemetry.textContent = '8kHz Mono PCM · 声纹已锁定';
+              if (recPhase) recPhase.textContent = '声纹特征已匹配';
+            }, 2400),
+          );
+        };
+
+        if (recReplayBtn) {
+          recReplayBtn.addEventListener('click', () => startRecognize());
+        }
+
+        const syncModeIndicator = () => {
+          const current = modeTabs.find((btn) => btn.classList.contains('is-active')) ?? modeTabs[0];
+          if (current) moveModeIndicator(current, false);
+        };
+
+        syncModeIndicator();
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(syncModeIndicator);
+        }
+        window.addEventListener('resize', syncModeIndicator, { passive: true });
+
+        // SMTC 接收端节点切换
+        const smtcPanel = root.querySelector('[data-gaps-panel="smtc"]');
+        const smtcNodes = Array.from(root.querySelectorAll('[data-smtc-node]'));
+        const smtcPanes = Array.from(root.querySelectorAll('[data-smtc-pane]'));
+
+        smtcNodes.forEach((node) => {
+          node.addEventListener('click', () => {
+            const idx = node.getAttribute('data-smtc-node') ?? '0';
+            if (smtcPanel) smtcPanel.setAttribute('data-smtc-active', idx);
+            smtcNodes.forEach((btn) => {
+              const active = btn === node;
+              btn.classList.toggle('is-active', active);
+              btn.setAttribute('aria-selected', String(active));
+            });
+            smtcPanes.forEach((pane) => {
+              const active = pane.getAttribute('data-smtc-pane') === idx;
+              pane.classList.toggle('is-active', active);
+              pane.setAttribute('aria-hidden', String(!active));
+            });
+          });
+        });
+
+        // 评论卡片三卡叠放切换
+        const deck = root.querySelector('[data-comment-deck]');
+        const deckCards = Array.from(root.querySelectorAll('[data-deck-card]'));
+        const deckPills = Array.from(root.querySelectorAll('[data-deck-pill]'));
+        const total = deckCards.length;
+
+        const setDeckIndex = (activeIndex) => {
+          if (total === 0) return;
+          const idx = ((activeIndex % total) + total) % total;
+          if (deck) deck.setAttribute('data-active-index', String(idx));
+
+          const leftIdx = (idx - 1 + total) % total;
+          const rightIdx = (idx + 1) % total;
+
+          deckCards.forEach((card, i) => {
+            card.classList.remove('is-center', 'is-left', 'is-right');
+            if (i === idx) {
+              card.classList.add('is-center');
+            } else if (i === leftIdx) {
+              card.classList.add('is-left');
+            } else if (i === rightIdx) {
+              card.classList.add('is-right');
+            }
+            card.setAttribute('aria-pressed', String(i === idx));
+          });
+
+          deckPills.forEach((pill, i) => {
+            const active = i === idx;
+            pill.classList.toggle('is-active', active);
+            pill.setAttribute('aria-selected', String(active));
+          });
+        };
+
+        deckCards.forEach((card) => {
+          card.addEventListener('click', () => {
+            const idx = Number(card.getAttribute('data-deck-card') || '0');
+            setDeckIndex(idx);
+          });
+        });
+
+        deckPills.forEach((pill) => {
+          pill.addEventListener('click', () => {
+            const idx = Number(pill.getAttribute('data-deck-pill') || '0');
+            setDeckIndex(idx);
+          });
+        });
+      });
+
+      // 06「音波回忆与分享」：海报分享（暗/亮对比）与本周最爱切换
+      document.querySelectorAll('[data-memory-showcase]').forEach((root) => {
+        if (root.getAttribute('data-memory-bound') === '1') return;
+        root.setAttribute('data-memory-bound', '1');
+
+        const tabs = Array.from(root.querySelectorAll('[data-memory-mode]'));
+        const indicator = root.querySelector('[data-memory-mode-indicator]');
+        const panels = Array.from(root.querySelectorAll('[data-memory-panel]'));
 
         const moveIndicator = (btn, animate) => {
           if (!indicator || !btn) return;
@@ -474,16 +1499,16 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
 
         tabs.forEach((tab) => {
           tab.addEventListener('click', () => {
-            const target = tab.getAttribute('data-gallery-tab');
+            const target = tab.getAttribute('data-memory-mode');
             tabs.forEach((btn) => {
               const active = btn === tab;
               btn.classList.toggle('is-active', active);
               btn.setAttribute('aria-selected', String(active));
             });
-            panes.forEach((pane) => {
-              const active = pane.getAttribute('data-gallery-pane') === target;
-              pane.classList.toggle('is-active', active);
-              pane.setAttribute('aria-hidden', String(!active));
+            panels.forEach((panel) => {
+              const active = panel.getAttribute('data-memory-panel') === target;
+              panel.classList.toggle('is-active', active);
+              panel.hidden = !active;
             });
             moveIndicator(tab, true);
           });
@@ -499,6 +1524,112 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
           document.fonts.ready.then(syncResize);
         }
         window.addEventListener('resize', syncResize, { passive: true });
+
+        // 长图预览滚到底部时隐藏底部渐隐提示
+        root.querySelectorAll('[data-memory-scroll-shell]').forEach((shell) => {
+          const viewport = shell.querySelector('[data-memory-scroll-viewport]');
+          if (!viewport) return;
+          const syncScrollFade = () => {
+            const atBottom = viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 16;
+            shell.classList.toggle('is-at-bottom', atBottom);
+          };
+          viewport.addEventListener('scroll', syncScrollFade, { passive: true });
+          syncScrollFade();
+        });
+
+        // 海报暗 / 亮主题左右滑动刷子对比
+        const compareShell = root.querySelector('[data-memory-compare]');
+        const compareHandle = root.querySelector('[data-compare-handle]');
+        const compareViewport = compareShell?.querySelector('[data-memory-scroll-viewport]');
+        const darkTag = root.querySelector('[data-compare-tag-dark]');
+        const lightTag = root.querySelector('[data-compare-tag-light]');
+
+        if (compareShell && compareHandle && compareViewport) {
+          let splitPct = 50;
+
+          const setSplit = (pct) => {
+            splitPct = Math.max(0, Math.min(100, Math.round(pct * 10) / 10));
+            compareShell.style.setProperty('--split', `${splitPct}%`);
+            compareHandle.setAttribute('aria-valuenow', String(Math.round(splitPct)));
+            if (darkTag) darkTag.classList.toggle('is-hidden', splitPct < 18);
+            if (lightTag) lightTag.classList.toggle('is-hidden', splitPct > 82);
+          };
+
+          const updateFromClientX = (clientX) => {
+            const rect = compareViewport.getBoundingClientRect();
+            if (rect.width <= 0) return;
+            setSplit(((clientX - rect.left) / rect.width) * 100);
+          };
+
+          let dragging = false;
+
+          compareHandle.addEventListener('pointerdown', (event) => {
+            dragging = true;
+            compareShell.classList.add('is-dragging');
+            compareHandle.setPointerCapture(event.pointerId);
+            updateFromClientX(event.clientX);
+          });
+
+          compareHandle.addEventListener('pointermove', (event) => {
+            if (!dragging) return;
+            updateFromClientX(event.clientX);
+          });
+
+          const endDrag = () => {
+            if (!dragging) return;
+            dragging = false;
+            compareShell.classList.remove('is-dragging');
+          };
+
+          compareHandle.addEventListener('pointerup', endDrag);
+          compareHandle.addEventListener('pointercancel', endDrag);
+
+          // 桌面鼠标在海报区域按住拖动也能滑动对比；触摸屏保留给上下滚动，统一由中间刷子手柄左右滑动。
+          let canvasPointerDown = false;
+          let canvasPointerId = -1;
+          compareViewport.addEventListener('pointerdown', (event) => {
+            if (event.pointerType !== 'mouse' || event.button !== 0) return;
+            const rect = compareViewport.getBoundingClientRect();
+            // 留出最右侧滚动条热区，避免拖滚动条误触对比线。
+            if (event.clientX > rect.right - 14) return;
+            canvasPointerDown = true;
+            canvasPointerId = event.pointerId;
+            compareShell.classList.add('is-dragging');
+            compareViewport.setPointerCapture(event.pointerId);
+            updateFromClientX(event.clientX);
+          });
+
+          compareViewport.addEventListener('pointermove', (event) => {
+            if (!canvasPointerDown || event.pointerId !== canvasPointerId) return;
+            updateFromClientX(event.clientX);
+          });
+
+          const endCanvasDrag = (event) => {
+            if (!canvasPointerDown || event.pointerId !== canvasPointerId) return;
+            canvasPointerDown = false;
+            canvasPointerId = -1;
+            compareShell.classList.remove('is-dragging');
+          };
+
+          compareViewport.addEventListener('pointerup', endCanvasDrag);
+          compareViewport.addEventListener('pointercancel', endCanvasDrag);
+
+          compareHandle.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              setSplit(splitPct - 5);
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              setSplit(splitPct + 5);
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              setSplit(0);
+            } else if (event.key === 'End') {
+              event.preventDefault();
+              setSplit(100);
+            }
+          });
+        }
       });
 
       // 桌面歌词与迷你小窗微交互
@@ -598,21 +1729,129 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
         });
       });
 
-      // 音效预设切换微交互
+      // 05 音效与环境音：按 AudioEffectCatalog 真实滤镜响应驱动十段 EQ 与实时 Canvas 音波
       const EQ_PRESETS = {
-        vocal: { name: '清澈人声 · 15 套预设', bars: [44, 52, 58, 72, 86, 82, 74, 62, 56, 48] },
-        bass: { name: '重低音 · 15 套预设', bars: [92, 88, 76, 60, 48, 44, 46, 52, 58, 50] },
-        surround: { name: '3D 环绕 · 15 套预设', bars: [62, 70, 56, 68, 78, 74, 84, 88, 76, 68] },
-        vinyl: { name: '黑胶质感 · 15 套预设', bars: [68, 74, 72, 66, 60, 54, 46, 38, 32, 26] },
+        'galaxy.clear': {
+          name: '清澈人声',
+          desc: '保留低频，只抬中高频的通透感',
+          bands: [0, -0.1, -0.3, -1.7, -0.7, 0.2, 1.7, 2.5, 2.6, 0.5],
+          mode: 'clear',
+          hasTexture: false,
+        },
+        'galaxy.bass': {
+          name: '重低音',
+          desc: '低频托底并补谐波低音，响度不掉',
+          bands: [5.4, 4.2, 3.2, 1.5, 0.3, 0.1, 0, 0, 0, 0],
+          mode: 'bass',
+          hasTexture: false,
+        },
+        'galaxy.car': {
+          name: '车载',
+          desc: '补低频、提清晰度，抵消车内噪声遮蔽',
+          bands: [5.7, 4.9, 2.3, -0.3, -1.3, 0.2, 2.4, 2.6, 2.2, 0.4],
+          mode: 'car',
+          hasTexture: false,
+        },
+        'galaxy.vinyl': {
+          name: '黑胶',
+          desc: '温暖偏暗的模拟味，叠一层炒豆底噪',
+          bands: [-8.5, 0, 2.8, 1.2, -0.5, -0.8, -0.1, -0.2, -2.4, -12],
+          mode: 'vinyl',
+          hasTexture: true,
+        },
+        'viper.eq': {
+          name: '均衡器音效',
+          desc: '温和的 V 形曲线，低频和高频略抬',
+          bands: [3, 2, 1, 0, -1, -1, 0, 1, 2, 3],
+          mode: 'eq',
+          hasTexture: false,
+        },
+      };
+
+      const AMBIENT_META = {
+        'ambient.rain': { name: '雨声', desc: '雨点落在屋顶和地面', color: 'rgba(116, 224, 240, ' },
+        'ambient.fireplace': { name: '壁炉', desc: '木柴燃烧的噼啪声', color: 'rgba(246, 178, 92, ' },
+        'ambient.waves': { name: '海浪', desc: '缓慢起伏的海浪', color: 'rgba(82, 168, 255, ' },
+        'ambient.forest': { name: '森林', desc: '风穿过树林', color: 'rgba(94, 224, 174, ' },
+        'ambient.heartbeat': { name: '心跳', desc: '缓慢的双拍心跳', color: 'rgba(244, 132, 168, ' },
       };
 
       document.querySelectorAll('[data-eq-demo]').forEach((root) => {
         if (root.getAttribute('data-bound') === '1') return;
         root.setAttribute('data-bound', '1');
-        const bars = root.querySelectorAll('[data-eq-bar]');
-        const nameEl = root.querySelector('[data-eq-name]');
-        const presetBtns = root.querySelectorAll('[data-eq-preset]');
-        const ambientBtns = root.querySelectorAll('[data-ambient-btn]');
+
+        const bars = Array.from(root.querySelectorAll('[data-eq-bar]'));
+        const vals = Array.from(root.querySelectorAll('[data-eq-val]'));
+        const titleEl = root.querySelector('[data-eq-title]');
+        const descEl = root.querySelector('[data-eq-desc]');
+        const mixEl = root.querySelector('[data-fx-mix]');
+        const ambientDescEl = root.querySelector('[data-ambient-desc]');
+        const slider = root.querySelector('[data-ambient-slider]');
+        const volLabel = root.querySelector('[data-ambient-vol-label]');
+        const presetBtns = Array.from(root.querySelectorAll('[data-eq-preset]'));
+        const ambientBtns = Array.from(root.querySelectorAll('[data-ambient-id]'));
+        const canvas = root.querySelector('[data-fx-canvas]');
+
+        let currentPresetKey = 'galaxy.clear';
+        let currentAmbientKey = 'ambient.rain';
+        let ambientVolume = 30;
+        let currentBands = [...EQ_PRESETS[currentPresetKey].bands];
+        let targetBands = [...EQ_PRESETS[currentPresetKey].bands];
+
+        const formatDb = (db) => {
+          if (Math.abs(db) < 0.05) return '0';
+          const rounded = Math.round(db * 10) / 10;
+          return `${rounded > 0 ? '+' : ''}${rounded}`;
+        };
+
+        const updateMixBadge = () => {
+          const preset = EQ_PRESETS[currentPresetKey];
+          const hasAmbient = Boolean(currentAmbientKey);
+          const ambWeight = Number((ambientVolume / 100).toFixed(2));
+          if (mixEl) {
+            if (!preset.hasTexture && !hasAmbient) {
+              mixEl.textContent = '单路滤镜链';
+            } else {
+              const weights = ['1'];
+              if (preset.hasTexture) weights.push('0.5');
+              if (hasAmbient) weights.push(String(ambWeight));
+              mixEl.textContent = `amix · weights ${weights.join(' ')}`;
+            }
+          }
+          if (ambientDescEl) {
+            ambientDescEl.textContent = hasAmbient
+              ? AMBIENT_META[currentAmbientKey]?.desc ?? ''
+              : '已关闭 · 12 种环境音可选';
+          }
+          if (slider) {
+            slider.disabled = !hasAmbient;
+          }
+          if (volLabel) {
+            volLabel.textContent = hasAmbient ? `${ambientVolume}%` : '关';
+          }
+        };
+
+        const applyBandsUi = (bands) => {
+          bars.forEach((bar, index) => {
+            const db = bands[index] ?? 0;
+            const pct = Math.min(50, (Math.abs(db) / 12) * 50);
+            const isPos = db >= 0;
+            bar.classList.toggle('is-pos', isPos);
+            bar.classList.toggle('is-neg', !isPos);
+            if (isPos) {
+              bar.style.top = '';
+              bar.style.bottom = '50%';
+              bar.style.height = `${Math.max(pct, 2.5)}%`;
+            } else {
+              bar.style.bottom = '';
+              bar.style.top = '50%';
+              bar.style.height = `${Math.max(pct, 2.5)}%`;
+            }
+          });
+          vals.forEach((valEl, index) => {
+            valEl.textContent = formatDb(bands[index] ?? 0);
+          });
+        };
 
         presetBtns.forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -620,19 +1859,304 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
             const preset = key ? EQ_PRESETS[key] : null;
             if (!preset) return;
 
+            currentPresetKey = key;
+            targetBands = [...preset.bands];
             presetBtns.forEach((item) => item.classList.toggle('is-active', item === btn));
-            if (nameEl) nameEl.textContent = preset.name;
-            bars.forEach((bar, index) => {
-              bar.style.height = `${preset.bars[index] ?? 50}%`;
-            });
+            if (titleEl) titleEl.textContent = preset.name;
+            if (descEl) descEl.textContent = preset.desc;
+            applyBandsUi(preset.bands);
+            updateMixBadge();
           });
         });
 
         ambientBtns.forEach((btn) => {
           btn.addEventListener('click', () => {
-            btn.classList.toggle('is-active');
+            const key = btn.getAttribute('data-ambient-id') || '';
+            currentAmbientKey = currentAmbientKey === key ? '' : key;
+            ambientBtns.forEach((item) => {
+              const active = item.getAttribute('data-ambient-id') === currentAmbientKey;
+              item.classList.toggle('is-active', active);
+              item.setAttribute('aria-pressed', String(active));
+            });
+            updateMixBadge();
           });
         });
+
+        if (slider) {
+          slider.addEventListener('input', () => {
+            ambientVolume = Number(slider.value || '30');
+            updateMixBadge();
+          });
+        }
+
+        updateMixBadge();
+
+        // 实时示波器 Canvas：预设改变主声波，环境音与音量滑杆实时叠加独立声层与粒子
+        if (canvas && canvas.getContext) {
+          const ctx = canvas.getContext('2d');
+          const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          let width = 0;
+          let height = 0;
+          let visible = true;
+          let rafId = 0;
+          let phase = 0;
+          let lastTime = 0;
+
+          const resizeCanvas = () => {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = Math.max(240, rect.width);
+            height = Math.max(100, rect.height);
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          };
+
+          const drawWave = (yFn, strokeStyle, lineWidth, fillStyle) => {
+            ctx.beginPath();
+            const step = 3;
+            for (let x = 0; x <= width; x += step) {
+              const norm = x / width;
+              const env = Math.sin(norm * Math.PI);
+              const y = height * 0.5 + yFn(norm, env);
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = strokeStyle;
+            ctx.lineWidth = lineWidth;
+            ctx.stroke();
+
+            if (fillStyle) {
+              ctx.lineTo(width, height * 0.5);
+              ctx.lineTo(0, height * 0.5);
+              ctx.closePath();
+              ctx.fillStyle = fillStyle;
+              ctx.fill();
+            }
+          };
+
+          const renderFrame = (now) => {
+            if (!ctx) return;
+            const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
+            lastTime = now;
+            if (!reducedMotion) {
+              phase += dt;
+            }
+
+            // 平滑插值十段增益用于波形响应
+            for (let i = 0; i < 10; i++) {
+              currentBands[i] += (targetBands[i] - currentBands[i]) * Math.min(1, dt * 8);
+            }
+
+            ctx.clearRect(0, 0, width, height);
+
+            // 背景细参考线
+            const midY = height * 0.5;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, midY);
+            ctx.lineTo(width, midY);
+            ctx.stroke();
+
+            const preset = EQ_PRESETS[currentPresetKey];
+            const lowEnergy = Math.max(0.35, 1 + (currentBands[0] + currentBands[1]) / 16);
+            const midEnergy = Math.max(0.4, 1 + (currentBands[4] + currentBands[5] + currentBands[6]) / 18);
+            const highEnergy = Math.max(0.18, 1 + (currentBands[7] + currentBands[8] + currentBands[9]) / 20);
+            const t = phase;
+
+            // 主声波按当前预设的真实特征着色与整形
+            const mainY = (nx, env, phaseShift = 0, ampScale = 1) => {
+              const low = Math.sin(nx * 9.5 - t * 2.5 + phaseShift) * 14 * lowEnergy;
+              const mid = Math.sin(nx * 22 + t * 3.7 + phaseShift * 1.3) * 8.5 * midEnergy;
+              const high = Math.sin(nx * 46 - t * 6.2 + phaseShift * 1.8) * 4.5 * highEnergy;
+              let y = (low + mid + high) * env * ampScale;
+              if (preset.mode === 'bass') {
+                // virtualbass 次低频与谐波脉动
+                const sub = Math.sin(nx * 5.2 - t * 2.1) * 11 * Math.pow(env, 0.7);
+                y = y * 0.85 + sub;
+              } else if (preset.mode === 'vinyl') {
+                // 黑胶暖色滚降 + 0.5 权重偶发炒豆脉冲
+                const grain = Math.sin(nx * 190 + Math.floor(t * 24) * 3.1) * Math.sin(nx * 83 - t * 19);
+                const crackle = grain > 0.92 ? (grain - 0.92) * 58 : 0;
+                y = y * 0.78 + crackle * env;
+              }
+              return y;
+            };
+
+            if (preset.mode === 'car') {
+              // 车载：补低频与清晰度，叠加 stereotools=slev=1.25 轻度展宽副波
+              drawWave(
+                (nx, env) => mainY(nx, env, 0.55, 0.78),
+                'rgba(39, 100, 231, 0.48)',
+                1.4,
+              );
+              drawWave(
+                (nx, env) => mainY(nx, env, 0, 1),
+                'rgba(92, 225, 230, 0.95)',
+                2.1,
+                'rgba(92, 225, 230, 0.1)',
+              );
+            } else {
+              const stroke =
+                preset.mode === 'vinyl'
+                  ? 'rgba(246, 196, 120, 0.92)'
+                  : preset.mode === 'bass'
+                    ? 'rgba(92, 225, 230, 0.96)'
+                    : 'rgba(92, 225, 230, 0.92)';
+              const fill =
+                preset.mode === 'vinyl'
+                  ? 'rgba(246, 196, 120, 0.09)'
+                  : 'rgba(92, 225, 230, 0.1)';
+              drawWave((nx, env) => mainY(nx, env, 0, 1), stroke, 2.1, fill);
+            }
+
+            // 叠加环境音层（按 amix 权重 ambientVolume / 100 实时缩放）
+            const ambLevel = currentAmbientKey ? ambientVolume / 100 : 0;
+            if (ambLevel > 0.01) {
+              const meta = AMBIENT_META[currentAmbientKey];
+              const baseColor = meta ? meta.color : 'rgba(92, 225, 230, ';
+              const alpha = (0.28 + ambLevel * 0.64).toFixed(2);
+
+              if (currentAmbientKey === 'ambient.rain') {
+                // 雨声：高频细密涟漪 + 斜落雨丝
+                drawWave(
+                  (nx, env) =>
+                    (Math.sin(nx * 68 + t * 9.5) * 6 + Math.sin(nx * 112 - t * 13.2) * 3.5) *
+                    env *
+                    ambLevel,
+                  `${baseColor}${alpha})`,
+                  1.3,
+                );
+                const dropCount = Math.round(10 + ambLevel * 22);
+                ctx.strokeStyle = `${baseColor}${(0.2 + ambLevel * 0.45).toFixed(2)})`;
+                ctx.lineWidth = 1.1;
+                for (let i = 0; i < dropCount; i++) {
+                  const seed = (i * 137.5) % 1;
+                  const rx = ((seed * width + t * (28 + (i % 4) * 9)) % (width + 20)) - 10;
+                  const ry = ((i * 29 + t * (90 + (i % 3) * 32)) % (height + 24)) - 12;
+                  ctx.beginPath();
+                  ctx.moveTo(rx, ry);
+                  ctx.lineTo(rx - 4, ry + 11);
+                  ctx.stroke();
+                }
+              } else if (currentAmbientKey === 'ambient.fireplace') {
+                // 壁炉：暖琥珀色摇曳低频波 + 缓升噼啪火星
+                drawWave(
+                  (nx, env) =>
+                    (Math.sin(nx * 14 - t * 2.4) * 9 + Math.sin(nx * 37 + t * 7.8) * 5.5) *
+                    env *
+                    ambLevel,
+                  `${baseColor}${alpha})`,
+                  1.5,
+                  `${baseColor}${(0.06 + ambLevel * 0.1).toFixed(2)})`,
+                );
+                const sparkCount = Math.round(8 + ambLevel * 16);
+                for (let i = 0; i < sparkCount; i++) {
+                  const sx = ((i * 73.1 + Math.sin(t * 2.1 + i) * 18) % width + width) % width;
+                  const life = (t * (0.45 + (i % 4) * 0.12) + i * 0.19) % 1;
+                  const sy = height - life * height;
+                  const r = (1.1 + (i % 3) * 0.6) * (1 - life * 0.6);
+                  ctx.fillStyle = `${baseColor}${((1 - life) * (0.35 + ambLevel * 0.65)).toFixed(2)})`;
+                  ctx.beginPath();
+                  ctx.arc(sx, sy, r, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              } else if (currentAmbientKey === 'ambient.waves') {
+                // 海浪：宽幅缓慢推进的双层潮汐涌波
+                drawWave(
+                  (nx, env) => Math.sin(nx * 5.5 - t * 1.15) * 20 * env * ambLevel,
+                  `${baseColor}${alpha})`,
+                  1.8,
+                  `${baseColor}${(0.07 + ambLevel * 0.14).toFixed(2)})`,
+                );
+                drawWave(
+                  (nx, env) => Math.sin(nx * 8.2 - t * 1.55 + 1.4) * 12 * env * ambLevel,
+                  `${baseColor}${(0.18 + ambLevel * 0.42).toFixed(2)})`,
+                  1.2,
+                );
+              } else if (currentAmbientKey === 'ambient.forest') {
+                // 森林：舒缓交织的柔绿气流丝带
+                drawWave(
+                  (nx, env) =>
+                    (Math.sin(nx * 7.5 + t * 1.6) * 13 + Math.cos(nx * 16 - t * 2.2) * 5) *
+                    env *
+                    ambLevel,
+                  `${baseColor}${alpha})`,
+                  1.5,
+                );
+                drawWave(
+                  (nx, env) => Math.sin(nx * 11 - t * 1.3 + 2.1) * 9 * env * ambLevel,
+                  `${baseColor}${(0.2 + ambLevel * 0.35).toFixed(2)})`,
+                  1.1,
+                );
+              } else if (currentAmbientKey === 'ambient.heartbeat') {
+                // 心跳：双拍 lub-dub 尖峰脉冲
+                drawWave(
+                  (nx, env) => {
+                    const cycle = (nx * 2.6 - t * 0.85) % 1;
+                    const p = cycle < 0 ? cycle + 1 : cycle;
+                    const lub = Math.exp(-Math.pow((p - 0.22) / 0.032, 2)) * 28;
+                    const dub = Math.exp(-Math.pow((p - 0.34) / 0.028, 2)) * 18;
+                    const dip = -Math.exp(-Math.pow((p - 0.27) / 0.022, 2)) * 10;
+                    return -(lub + dub + dip) * env * ambLevel;
+                  },
+                  `${baseColor}${alpha})`,
+                  1.8,
+                );
+              }
+            }
+
+            if (!reducedMotion && visible) {
+              rafId = window.requestAnimationFrame(renderFrame);
+            }
+          };
+
+          const startLoop = () => {
+            if (rafId || reducedMotion) return;
+            lastTime = 0;
+            rafId = window.requestAnimationFrame(renderFrame);
+          };
+
+          const stopLoop = () => {
+            if (rafId) {
+              window.cancelAnimationFrame(rafId);
+              rafId = 0;
+            }
+          };
+
+          resizeCanvas();
+          renderFrame(performance.now());
+          startLoop();
+
+          window.addEventListener('resize', () => {
+            resizeCanvas();
+            if (reducedMotion) renderFrame(performance.now());
+          }, { passive: true });
+
+          if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver(
+              (entries) => {
+                visible = entries[0]?.isIntersecting ?? true;
+                if (visible) startLoop();
+                else stopLoop();
+              },
+              { threshold: 0.05 },
+            );
+            observer.observe(root);
+          }
+
+          // 减少动效模式下，每次点击或拖动重绘单帧
+          if (reducedMotion) {
+            const redrawStatic = () => {
+              currentBands = [...targetBands];
+              renderFrame(performance.now());
+            };
+            presetBtns.forEach((btn) => btn.addEventListener('click', redrawStatic));
+            ambientBtns.forEach((btn) => btn.addEventListener('click', redrawStatic));
+            if (slider) slider.addEventListener('input', redrawStatic);
+          }
+        }
       });
 
       // 分享海报配色主题切换微交互
@@ -830,6 +2354,1164 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
 
   .shot-tab.is-active {
     color: var(--text-primary);
+  }
+
+  .shot-tabs[hidden] {
+    display: none;
+  }
+
+  .gallery-head {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: -2px;
+  }
+
+  .shot-tabs-top {
+    padding: 3px;
+  }
+
+  .shot-tabs-top .shot-tab-indicator {
+    top: 3px;
+    bottom: 3px;
+  }
+
+  .shot-tabs-top .shot-tab {
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+
+  /* 04 补齐原生能力：SMTC 动态广播 + 评论三卡叠放 */
+  .gaps-stage {
+    position: relative;
+    border-radius: var(--radius-lg);
+    padding: 22px 22px 24px;
+    overflow: hidden;
+  }
+
+  .gaps-panel {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .gaps-panel[hidden] {
+    display: none;
+  }
+
+  .smtc-source-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 15px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--accent-border);
+    background: linear-gradient(135deg, rgba(27, 68, 177, 0.24), rgba(14, 20, 28, 0.94));
+    box-shadow:
+      inset 0 1px rgba(255, 255, 255, 0.08),
+      0 10px 26px -14px rgba(92, 225, 230, 0.4);
+  }
+
+  .smtc-source-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .smtc-source-logo {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .smtc-source-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .smtc-source-text strong {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.3;
+  }
+
+  .smtc-source-text span {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .smtc-source-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .smtc-eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2.5px;
+    height: 14px;
+  }
+
+  .smtc-eq i {
+    display: block;
+    width: 2.5px;
+    border-radius: 999px;
+    background-color: var(--accent);
+    animation: smtc-bars 1.15s ease-in-out infinite;
+  }
+
+  .smtc-eq i:nth-child(1) {
+    height: 6px;
+    animation-delay: 0s;
+  }
+
+  .smtc-eq i:nth-child(2) {
+    height: 12px;
+    animation-delay: 0.18s;
+  }
+
+  .smtc-eq i:nth-child(3) {
+    height: 9px;
+    animation-delay: 0.36s;
+  }
+
+  .smtc-eq i:nth-child(4) {
+    height: 14px;
+    animation-delay: 0.54s;
+  }
+
+  @keyframes smtc-bars {
+    0%,
+    100% {
+      transform: scaleY(0.45);
+      opacity: 0.65;
+    }
+    50% {
+      transform: scaleY(1);
+      opacity: 1;
+    }
+  }
+
+  .smtc-live-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .smtc-bus {
+    position: relative;
+    height: 64px;
+    margin: 0 4px;
+  }
+
+  .smtc-bus-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+
+  .bus-track {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.11);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+    transition: stroke 220ms ease;
+  }
+
+  .bus-flow {
+    fill: none;
+    stroke: rgba(92, 225, 230, 0.52);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 20 180;
+    vector-effect: non-scaling-stroke;
+    animation: smtc-flow 2.1s linear infinite;
+    transition: stroke 220ms ease, stroke-width 220ms ease;
+  }
+
+  .bus-flow.is-branch-1 {
+    animation-delay: -0.7s;
+  }
+
+  .bus-flow.is-branch-2 {
+    animation-delay: -1.4s;
+  }
+
+  .gaps-panel[data-smtc-active='0'] [data-bus-branch='0'],
+  .gaps-panel[data-smtc-active='1'] [data-bus-branch='1'],
+  .gaps-panel[data-smtc-active='2'] [data-bus-branch='2'] {
+    stroke: rgba(92, 225, 230, 0.36);
+  }
+
+  .gaps-panel[data-smtc-active='0'] [data-bus-flow='0'],
+  .gaps-panel[data-smtc-active='1'] [data-bus-flow='1'],
+  .gaps-panel[data-smtc-active='2'] [data-bus-flow='2'] {
+    stroke: var(--accent);
+    stroke-width: 2.6;
+  }
+
+  @keyframes smtc-flow {
+    from {
+      stroke-dashoffset: 200;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .smtc-bus-badge {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 3px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background-color: #0d1117;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  }
+
+  .smtc-nodes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .smtc-node {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.025);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+  }
+
+  .smtc-node:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+    color: var(--text-primary);
+  }
+
+  .smtc-node.is-active {
+    border-color: var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .smtc-node-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.25);
+    flex-shrink: 0;
+    transition: background-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .smtc-node.is-active .smtc-node-dot {
+    background-color: var(--accent);
+    box-shadow: 0 0 8px rgba(92, 225, 230, 0.85);
+  }
+
+  .smtc-viewer {
+    margin-top: 14px;
+    display: grid;
+  }
+
+  .smtc-shot-pane {
+    grid-area: 1 / 1;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(4px);
+    transition: opacity 240ms ease, transform 240ms ease;
+  }
+
+  .smtc-shot-pane.is-active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+    z-index: 1;
+  }
+
+  .smtc-shot-caption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .smtc-shot-well {
+    min-height: 280px;
+    padding: 18px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(8, 10, 14, 0.68);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .smtc-shot-well.is-multi {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .smtc-shot-piece {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .smtc-piece-label {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    letter-spacing: 0.02em;
+  }
+
+  .smtc-shot-img {
+    width: auto;
+    max-width: 100%;
+    max-height: 268px;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.58);
+  }
+
+  /* 听歌识曲：波形扫描 -> 声纹星座锁定 -> 命中卡片 */
+  .rec-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .rec-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .rec-replay-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.03);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+  }
+
+  .rec-replay-mini:hover {
+    border-color: var(--accent-border);
+    background-color: var(--accent-tint);
+    color: var(--accent);
+  }
+
+  .rec-scope {
+    position: relative;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background:
+      radial-gradient(70% 90% at 50% 0%, rgba(39, 100, 231, 0.18), transparent 72%),
+      rgba(8, 10, 14, 0.78);
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .rec-scope-svg {
+    width: 100%;
+    height: 156px;
+    display: block;
+  }
+
+  .rec-grid-line {
+    stroke: rgba(255, 255, 255, 0.05);
+    stroke-width: 1;
+    stroke-dasharray: 3 5;
+  }
+
+  .rec-grid-line.is-mid {
+    stroke: rgba(255, 255, 255, 0.09);
+    stroke-dasharray: none;
+  }
+
+  .rec-wave-area {
+    fill: url(#rec-area-grad);
+    opacity: 0.7;
+  }
+
+  .rec-wave-secondary {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-width: 1.25;
+  }
+
+  .rec-wave-primary {
+    fill: none;
+    stroke: url(#rec-wave-grad);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .rec-const-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.4;
+    stroke-dasharray: 640;
+    stroke-dashoffset: 640;
+    opacity: 0;
+    transition: stroke-dashoffset 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  }
+
+  [data-rec-state='locking'] .rec-const-line,
+  [data-rec-state='matched'] .rec-const-line {
+    opacity: 0.85;
+    stroke-dashoffset: 0;
+  }
+
+  [data-rec-state='matched'] .rec-const-line {
+    stroke: #5eead4;
+  }
+
+  .rec-node {
+    opacity: 0;
+  }
+
+  .rec-node-halo {
+    fill: rgba(92, 225, 230, 0.22);
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(0.4);
+  }
+
+  .rec-node-dot {
+    fill: var(--accent);
+  }
+
+  [data-rec-state='scanning'] .rec-node,
+  [data-rec-state='locking'] .rec-node,
+  [data-rec-state='matched'] .rec-node {
+    animation: rec-node-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) var(--delay) forwards;
+  }
+
+  [data-rec-state='scanning'] .rec-node-halo,
+  [data-rec-state='locking'] .rec-node-halo,
+  [data-rec-state='matched'] .rec-node-halo {
+    animation: rec-halo-ping 640ms ease-out var(--delay) forwards;
+  }
+
+  [data-rec-state='matched'] .rec-node-dot {
+    fill: #5eead4;
+  }
+
+  [data-rec-state='matched'] .rec-node-halo {
+    fill: rgba(94, 234, 212, 0.26);
+  }
+
+  @keyframes rec-node-pop {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes rec-halo-ping {
+    0% {
+      transform: scale(0.35);
+      opacity: 0.95;
+    }
+    100% {
+      transform: scale(1.25);
+      opacity: 0.45;
+    }
+  }
+
+  .rec-scan-beam {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  [data-rec-state='scanning'] .rec-scan-beam {
+    opacity: 1;
+    animation: rec-beam-sweep 1.72s linear forwards;
+  }
+
+  @keyframes rec-beam-sweep {
+    0% {
+      transform: translateX(0);
+      opacity: 0.95;
+    }
+    92% {
+      opacity: 0.95;
+    }
+    100% {
+      transform: translateX(650px);
+      opacity: 0;
+    }
+  }
+
+  .rec-scope-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: rgba(255, 255, 255, 0.02);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .rec-phase-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    box-shadow: 0 0 8px rgba(92, 225, 230, 0.85);
+    flex-shrink: 0;
+  }
+
+  [data-rec-state='matched'] .rec-phase-dot {
+    background-color: #34d399;
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+  }
+
+  .rec-peak-count {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+
+  .rec-output-slot {
+    display: grid;
+    margin-bottom: 14px;
+  }
+
+  .rec-pending-card,
+  .rec-track-card {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 15px 16px;
+    border-radius: var(--radius-md);
+    transition: opacity 300ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .rec-pending-card {
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.02);
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .rec-pending-cover {
+    width: 82px;
+    height: 82px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    background: linear-gradient(120deg, rgba(255, 255, 255, 0.05) 30%, rgba(92, 225, 230, 0.1) 50%, rgba(255, 255, 255, 0.05) 70%);
+    background-size: 200% 100%;
+    animation: rec-shimmer 1.6s linear infinite;
+  }
+
+  @keyframes rec-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  .rec-pending-lines {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rec-skel {
+    display: block;
+    height: 11px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.07);
+  }
+
+  .rec-skel.is-title {
+    width: 48%;
+    height: 14px;
+  }
+
+  .rec-skel.is-sub {
+    width: 34%;
+  }
+
+  .rec-pending-hint {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+  }
+
+  .rec-track-card {
+    border: 1px solid rgba(94, 234, 212, 0.28);
+    background: linear-gradient(145deg, rgba(24, 34, 48, 0.94), rgba(12, 16, 22, 0.96));
+    box-shadow:
+      inset 0 1px rgba(255, 255, 255, 0.08),
+      0 18px 40px rgba(0, 0, 0, 0.52);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  [data-rec-state='matched'] .rec-pending-card {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-6px);
+  }
+
+  [data-rec-state='matched'] .rec-track-card {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+
+  .rec-cover-wrap {
+    width: 82px;
+    height: 82px;
+    border-radius: 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48);
+  }
+
+  .rec-cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .rec-track-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .rec-track-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .rec-track-title-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .rec-track-title-row strong {
+    font-size: 16.5px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+  }
+
+  .rec-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--text-secondary);
+  }
+
+  .rec-tag.is-sq {
+    border-color: rgba(245, 186, 118, 0.42);
+    background-color: rgba(245, 186, 118, 0.12);
+    color: #f6c478;
+  }
+
+  .rec-match-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 211, 153, 0.34);
+    background-color: rgba(52, 211, 153, 0.12);
+    color: #5eead4;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .rec-check-icon,
+  .rec-act-icon,
+  .rec-cap-icon {
+    width: 13px;
+    height: 13px;
+  }
+
+  .rec-track-artist {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+
+  .rec-track-lyric {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rec-caps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: rgba(255, 255, 255, 0.02);
+  }
+
+  .rec-cap-label {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+  }
+
+  .rec-cap-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .rec-cap-list > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.025);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  /* 评论三卡叠放卡组 */
+  .comment-deck-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .comment-deck {
+    position: relative;
+    height: 368px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+
+  .comment-deck-card {
+    position: absolute;
+    width: min(306px, 76%);
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    overflow: hidden;
+    background-color: #121212;
+    cursor: pointer;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68);
+    transition:
+      transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms ease,
+      border-color 220ms ease,
+      filter 260ms ease;
+  }
+
+  .comment-deck-card img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .comment-deck-card.is-center {
+    z-index: 3;
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    border-color: rgba(255, 255, 255, 0.22);
+    filter: none;
+  }
+
+  .comment-deck-card.is-left {
+    z-index: 2;
+    opacity: 0.62;
+    transform: translateX(-38%) scale(0.84) rotate(-3.5deg);
+    filter: brightness(0.76);
+  }
+
+  .comment-deck-card.is-right {
+    z-index: 2;
+    opacity: 0.62;
+    transform: translateX(38%) scale(0.84) rotate(3.5deg);
+    filter: brightness(0.76);
+  }
+
+  .comment-deck-card.is-left:hover {
+    opacity: 0.86;
+    transform: translateX(-41%) scale(0.87) rotate(-2.5deg);
+    filter: brightness(0.92);
+  }
+
+  .comment-deck-card.is-right:hover {
+    opacity: 0.86;
+    transform: translateX(41%) scale(0.87) rotate(2.5deg);
+    filter: brightness(0.92);
+  }
+
+  .comment-deck-nav {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  /* 06 音波回忆与分享：三页统一等高可滚动视口 + 海报暗亮滑动刷子 */
+  .memory-stage {
+    position: relative;
+    border-radius: var(--radius-lg);
+    padding: 20px 22px 22px;
+    overflow: hidden;
+  }
+
+  .memory-panel {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .memory-panel[hidden] {
+    display: none;
+  }
+
+  .memory-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .memory-scroll-shell {
+    position: relative;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background-color: #0b0d11;
+  }
+
+  .memory-scroll-viewport {
+    height: 472px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+
+  .memory-compare-shell .memory-scroll-viewport {
+    cursor: ew-resize;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .memory-scroll-viewport::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .memory-scroll-viewport::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .memory-scroll-viewport::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .memory-scroll-viewport::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.34);
+  }
+
+  .memory-scroll-img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .memory-compare-canvas {
+    position: relative;
+    width: 100%;
+  }
+
+  .memory-compare-light {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    clip-path: inset(0 0 0 var(--split, 50%));
+  }
+
+  .memory-compare-tag {
+    position: absolute;
+    top: 12px;
+    z-index: 3;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    pointer-events: none;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: opacity 180ms ease;
+  }
+
+  .memory-compare-tag.is-dark {
+    left: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background-color: rgba(12, 16, 22, 0.72);
+    color: var(--text-primary);
+  }
+
+  .memory-compare-tag.is-light {
+    right: 16px;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    background-color: rgba(247, 249, 252, 0.84);
+    color: #111827;
+  }
+
+  .memory-compare-tag.is-hidden {
+    opacity: 0;
+  }
+
+  .memory-compare-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--split, 50%);
+    width: 2px;
+    transform: translateX(-50%);
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(92, 225, 230, 0.35) 0%,
+      rgba(92, 225, 230, 0.95) 50%,
+      rgba(92, 225, 230, 0.35) 100%
+    );
+    box-shadow: 0 0 14px rgba(92, 225, 230, 0.55);
+  }
+
+  .memory-compare-knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(92, 225, 230, 0.72);
+    background-color: rgba(12, 16, 22, 0.9);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow:
+      0 6px 20px rgba(0, 0, 0, 0.65),
+      0 0 0 3px rgba(92, 225, 230, 0.14);
+    transition: transform 160ms ease, background-color 160ms ease;
+  }
+
+  .memory-compare-shell.is-dragging .memory-compare-knob {
+    transform: translate(-50%, -50%) scale(1.08);
+    background-color: #12202b;
+  }
+
+  .memory-compare-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--split, 50%);
+    width: 44px;
+    transform: translateX(-50%);
+    z-index: 5;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+
+  .memory-compare-handle:focus-visible {
+    outline: none;
+  }
+
+  .memory-compare-handle:focus-visible ~ .memory-compare-line .memory-compare-knob,
+  .memory-compare-shell:has(.memory-compare-handle:focus-visible) .memory-compare-knob {
+    box-shadow:
+      0 0 0 3px var(--accent),
+      0 6px 20px rgba(0, 0, 0, 0.65);
+  }
+
+  .memory-scroll-fade {
+    position: absolute;
+    inset: auto 0 0;
+    height: 64px;
+    padding-bottom: 10px;
+    z-index: 3;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent 0%, rgba(8, 10, 14, 0.88) 100%);
+    transition: opacity 220ms ease;
+  }
+
+  .memory-scroll-fade span {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: rgba(14, 18, 24, 0.86);
+    color: var(--text-secondary);
+  }
+
+  .memory-scroll-shell.is-at-bottom .memory-scroll-fade {
+    opacity: 0;
+  }
+
+  @media (max-width: 560px) {
+    .memory-stage {
+      padding: 16px;
+    }
+
+    .memory-scroll-viewport {
+      height: 380px;
+    }
+
+    .smtc-nodes {
+      grid-template-columns: 1fr;
+    }
+
+    .rec-pending-card,
+    .rec-track-card {
+      flex-direction: column;
+      text-align: center;
+    }
+
+    .rec-track-top,
+    .rec-track-title-row {
+      justify-content: center;
+    }
+
+    .smtc-bus {
+      height: 44px;
+    }
+
+    .smtc-shot-well {
+      min-height: 200px;
+      padding: 12px;
+    }
+
+    .comment-deck {
+      height: 310px;
+    }
+
+    .comment-deck-card.is-left {
+      transform: translateX(-26%) scale(0.82) rotate(-3deg);
+    }
+
+    .comment-deck-card.is-right {
+      transform: translateX(26%) scale(0.82) rotate(3deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .smtc-eq i,
+    .bus-flow,
+    .rec-node,
+    .rec-node-halo,
+    .rec-scan-beam,
+    .rec-pending-cover {
+      animation: none;
+    }
+
+    .comment-deck-card,
+    .smtc-shot-pane,
+    .rec-const-line,
+    .rec-pending-card,
+    .rec-track-card {
+      transition: none;
+    }
   }
 
   /* 精制交互微演示容器 */
@@ -1449,34 +4131,129 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
   }
 
   /* 2. 音效与环境音交互演示 */
-  .demo-head {
+  .fx-scope-card {
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background:
+      radial-gradient(68% 92% at 50% 0%, rgba(39, 100, 231, 0.16), transparent 72%),
+      rgba(8, 10, 14, 0.78);
+    overflow: hidden;
+  }
+
+  .fx-scope-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .fx-scope-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .fx-scope-title .mini-sub {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fx-mix-badge {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .fx-canvas-wrap {
+    height: 118px;
+    width: 100%;
+  }
+
+  .fx-wave-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .demo-head,
+  .fx-ambient-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     font-size: 12.5px;
     font-weight: 600;
     color: var(--text-primary);
   }
 
+  .fx-ambient-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .fx-vol-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .fx-vol-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent);
+    min-width: 30px;
+    text-align: right;
+  }
+
+  .fx-vol-slider {
+    width: 84px;
+    height: 4px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .fx-vol-slider:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
   .demo-hint {
     font-weight: 400;
+    font-size: 12px;
     color: var(--text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .preset-row,
   .ambient-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 7px;
   }
 
   .preset-chip,
   .ambient-chip {
-    padding: 6px 13px;
+    padding: 5px 12px;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.09);
     background-color: rgba(255, 255, 255, 0.03);
-    font-size: 12.5px;
+    font-size: 12px;
     color: var(--text-secondary);
     cursor: pointer;
     transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
@@ -1497,15 +4274,14 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
   }
 
   .eq-panel {
-    height: 124px;
-    padding: 16px 14px 10px;
+    height: 132px;
+    padding: 10px 12px 9px;
     border-radius: var(--radius-md);
     border: 1px solid rgba(255, 255, 255, 0.07);
     background-color: rgba(8, 9, 10, 0.56);
     display: grid;
     grid-template-columns: repeat(10, 1fr);
-    gap: 8px;
-    align-items: end;
+    gap: 6px;
   }
 
   .eq-col {
@@ -1513,21 +4289,53 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: 7px;
+    gap: 5px;
+  }
+
+  .eq-val {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    line-height: 1;
+    color: var(--text-secondary);
+  }
+
+  .eq-track {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  .eq-zero {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background-color: rgba(255, 255, 255, 0.1);
   }
 
   .eq-bar {
+    position: absolute;
     width: 100%;
-    max-width: 14px;
+    max-width: 11px;
     border-radius: 999px;
-    background: linear-gradient(180deg, var(--accent) 0%, rgba(39, 100, 231, 0.35) 100%);
-    transition: height 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: height 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .eq-bar.is-pos {
+    background: linear-gradient(180deg, var(--accent) 0%, rgba(92, 225, 230, 0.35) 100%);
+  }
+
+  .eq-bar.is-neg {
+    background: linear-gradient(180deg, rgba(64, 118, 235, 0.35) 0%, #5b8def 100%);
   }
 
   .eq-col small {
     font-family: var(--font-mono);
     font-size: 9.5px;
+    line-height: 1;
     color: var(--text-tertiary);
   }
 
@@ -1678,7 +4486,104 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
     border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
 
+  @media (pointer: coarse) {
+    .memory-compare-shell .memory-scroll-viewport {
+      cursor: default;
+    }
+
+    .memory-compare-handle {
+      width: 56px;
+    }
+  }
+
   @media (max-width: 600px) {
+    .demo-card,
+    .gaps-stage,
+    .memory-stage,
+    .floating-stage {
+      padding: 16px 14px;
+    }
+
+    .gallery-head {
+      justify-content: center;
+    }
+
+    .floating-caption,
+    .memory-panel-head,
+    .smtc-shot-caption,
+    .comment-deck-head,
+    .rec-header,
+    .smtc-source-card {
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+
+    .comment-deck-nav {
+      flex-wrap: wrap;
+    }
+
+    .fx-scope-head {
+      flex-wrap: wrap;
+      padding: 10px 12px 8px;
+      gap: 6px 10px;
+    }
+
+    .fx-scope-title {
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+
+    .fx-scope-title .mini-sub {
+      white-space: normal;
+    }
+
+    .fx-canvas-wrap {
+      height: 102px;
+    }
+
+    .eq-panel {
+      height: 126px;
+      padding: 10px 6px 8px;
+      gap: 2px;
+    }
+
+    .eq-val,
+    .eq-col small {
+      font-size: 8.5px;
+      letter-spacing: -0.03em;
+    }
+
+    .eq-bar {
+      max-width: 9px;
+    }
+
+    .fx-ambient-head {
+      flex-wrap: wrap;
+      gap: 8px 10px;
+    }
+
+    .fx-vol-control {
+      flex: 1 1 100%;
+      justify-content: space-between;
+    }
+
+    .fx-vol-slider {
+      flex: 1;
+      width: auto;
+      height: 6px;
+    }
+
+    .preset-row,
+    .ambient-row {
+      gap: 6px;
+    }
+
+    .preset-chip,
+    .ambient-chip {
+      padding: 5px 10px;
+      font-size: 11.5px;
+    }
+
     .memory-split {
       grid-template-columns: 1fr;
     }

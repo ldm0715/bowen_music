@@ -6,6 +6,12 @@ export interface FeatureSlotItem {
   alt: string;
 }
 
+export interface FeatureSlotGroup {
+  id: string;
+  label: string;
+  slots: FeatureSlotItem[];
+}
+
 export interface FeaturePoint {
   label: string;
   detail: string;
@@ -19,6 +25,7 @@ export interface FeatureHighlight {
   description: string;
   points: FeaturePoint[];
   slots: FeatureSlotItem[];
+  slotGroups?: FeatureSlotGroup[];
   fallbackKind: 'floating' | 'customize' | 'comments' | 'effects' | 'memory';
   alt: string;
   reverse?: boolean;
@@ -115,16 +122,49 @@ export const FEATURES: FeatureHighlight[] = [
       { label: '双层背景', detail: '外壳与歌词页独立切换封面取色、Mica、自定义图与纯色' },
       { label: '歌词精调', detail: '三档对齐、水平/垂直偏移、高亮色与未高亮亮度' },
     ],
-    slots: [
+    slots: [],
+    slotGroups: [
       {
-        slot: 'customize',
-        label: '歌词外观调节',
-        alt: '波纹音乐歌词外观浮层：字体、背景、对齐与位置偏移调节',
+        id: 'shell',
+        label: '主界面',
+        slots: [
+          {
+            slot: 'index-color-selection-for-cover',
+            label: '封面取色',
+            alt: '波纹音乐主界面背景自定义（封面取色）：随当前播放专辑封面动态提取氛围色',
+          },
+          {
+            slot: 'index-customization',
+            label: '自定义图片',
+            alt: '波纹音乐主界面背景自定义（自定义图片）：支持裁剪、暗度与模糊调节',
+          },
+          {
+            slot: 'index-solidcolor-from-cover',
+            label: '纯色背景',
+            alt: '波纹音乐主界面背景自定义（纯色背景）：纯净深色调外壳背景',
+          },
+        ],
       },
       {
-        slot: 'customize-bg',
-        label: '外壳背景模式',
-        alt: '波纹音乐主界面背景模式：封面取色、Mica 与自定义图片展示',
+        id: 'lyrics',
+        label: '歌词页',
+        slots: [
+          {
+            slot: 'background-cover',
+            label: '封面模糊',
+            alt: '波纹音乐歌词页深度自定义（封面模糊背景）：自定义字体、居中对齐与封面倒影',
+          },
+          {
+            slot: 'background-customization',
+            label: '自定义图片',
+            alt: '波纹音乐歌词页深度自定义（自定义图片背景）：支持图片模糊与暗度调节',
+          },
+          {
+            slot: 'background-solidcolor',
+            label: '纯色背景',
+            alt: '波纹音乐歌词页深度自定义（纯色背景）：纯净深色底色与自定义歌词字体',
+          },
+        ],
       },
     ],
     fallbackKind: 'customize',
@@ -134,23 +174,53 @@ export const FEATURES: FeatureHighlight[] = [
     id: 'gaps',
     index: '04',
     eyebrow: '补齐原生能力',
-    title: '把官方 PC 端缺的评论、收藏与系统控制一次补齐',
+    title: '把官方 PC 端缺的评论、听歌识曲与系统控制一次补齐',
     description:
-      '完整支持看评、发表、点赞与楼层回复，覆盖歌曲、歌单、专辑、歌手四处收藏；并通过 SMTC 将播放状态、进度与封面交给 Windows 系统媒体面板，Lyricify 等第三方歌词工具直接可用。',
+      '完整支持看评、发表、点赞、楼层回复与图片操作；桌面端补上听歌识曲，支持系统音频内录、麦克风哼唱与本地音视频拖放识别；并通过 SMTC 将播放状态、进度与封面交给 Windows 系统媒体面板，Lyricify 等第三方歌词工具直接可用。',
     points: [
       { label: '评论互动', detail: '浏览热评、发表、点赞、楼层回复与面板内图片缩放' },
-      { label: '四处收藏', detail: '歌曲、歌单、专辑、歌手统一两态同步管理' },
+      { label: '听歌识曲', detail: '支持系统音频内录、麦克风（含哼唱）与本地音视频文件识别' },
       { label: 'SMTC 集成', detail: '独立 AUMID 接入系统媒体面板，第三方歌词工具可用' },
     ],
     slots: [
       {
-        slot: 'comments',
-        label: '评论与 SMTC',
-        alt: '波纹音乐评论面板、四处收藏与 Windows SMTC 系统媒体控制展示',
+        slot: 'smtc',
+        label: 'Windows SMTC',
+        alt: 'Windows 系统媒体控制面板实时读取波纹音乐当前曲目与封面',
+      },
+      {
+        slot: 'lyricify-fusion1',
+        label: '顶部灵动岛',
+        alt: 'Lyricify Fusion 顶部灵动岛读取波纹音乐播放状态并同步逐字歌词',
+      },
+      {
+        slot: 'lyricify-fusion2',
+        label: '任务栏歌词',
+        alt: 'Lyricify Fusion 任务栏歌词实时同步波纹音乐封面与歌词',
+      },
+      {
+        slot: 'gudong',
+        label: 'gudong 灵动岛',
+        alt: 'gudong 桌面灵动岛实时同步波纹音乐封面、播放进度与歌词',
+      },
+      {
+        slot: 'comment1',
+        label: '乐评观点',
+        alt: '波纹音乐评论分享卡片：长评全文与歌曲二维码',
+      },
+      {
+        slot: 'comment2',
+        label: '带图热评',
+        alt: '波纹音乐评论分享卡片：含评论配图与歌曲二维码',
+      },
+      {
+        slot: 'comment3',
+        label: '高赞科普',
+        alt: '波纹音乐评论分享卡片：1447 赞热评详情',
       },
     ],
     fallbackKind: 'comments',
-    alt: '波纹音乐评论面板与系统媒体控制集成展示',
+    alt: '波纹音乐评论面板、听歌识曲与系统媒体控制集成展示',
     reverse: true,
   },
   {
@@ -159,7 +229,7 @@ export const FEATURES: FeatureHighlight[] = [
     eyebrow: '音效与环境音',
     title: '15 套音效预设与 12 种环境音，可独立或叠加',
     description:
-      '内置清澈人声、重低音、3D 环绕、黑胶等经典与增强预设，支持自定义十段均衡器与细雨、壁炉、海浪等程序化环境音循环；播放条、歌词页与托盘效率面板均可直接切换。',
+      '内置清澈人声、重低音、3D环绕、黑胶等 15 套经典与增强预设，支持自定义十段均衡器与雨声、壁炉、海浪等 12 种环境音循环；播放条、歌词页与托盘效率面板均可直接切换。',
     points: [
       { label: '预设音效', detail: '15 套经典与增强预设，播放条与歌词页同一入口' },
       { label: '环境叠加', detail: '12 种程序化环境音循环，独立调节音量自由叠加' },
@@ -179,28 +249,38 @@ export const FEATURES: FeatureHighlight[] = [
     id: 'memory',
     index: '06',
     eyebrow: '音波回忆与分享',
-    title: '周榜、月度听歌报告，以及多主题分享海报',
+    title: '周榜、月度听歌报告，以及海报分享',
     description:
-      '自动汇总最近一周常听排行与月度听歌报告，并可将月报总览、常听曲目、精选歌词与评论一键导出为多主题海报，主题配色与海报字体均可按喜好自由搭配。',
+      '自动汇总最近一周常听排行与月度听歌报告，并可将月报总览、常听曲目、精选歌词与评论一键导出为分享海报，亮 / 暗两套主题与海报字体均可按喜好搭配。',
     points: [
       { label: '听歌报告', detail: '每周常听排行与月度听歌报告，一键生成当月歌单' },
-      { label: '分享海报', detail: '月报、精选歌词与评论卡片一键导出高清图片' },
-      { label: '样式自定', detail: '多套亮暗配色主题与独立海报字体即时预览' },
+      { label: '海报分享', detail: '月报、精选歌词与评论卡片一键导出高清图片' },
+      { label: '主题字体', detail: '亮 / 暗两套主题与独立海报字体即时预览' },
     ],
     slots: [
       {
-        slot: 'memory',
-        label: '音波回忆',
-        alt: '波纹音乐音波回忆页面：每周常听与月度听歌报告',
+        slot: 'month-report-card-dark',
+        label: '暗色主题',
+        alt: '波纹音乐月度听歌报告海报分享（暗色主题）：本月最爱、常听封面墙与听歌统计',
       },
       {
-        slot: 'poster',
-        label: '分享海报',
-        alt: '波纹音乐多主题歌词与月报分享海报导出预览',
+        slot: 'month-report-card-light',
+        label: '亮色主题',
+        alt: '波纹音乐月度听歌报告海报分享（亮色主题）：本月最爱、常听封面墙与听歌统计',
+      },
+      {
+        slot: 'month-card',
+        label: '听歌月报',
+        alt: '波纹音乐音波回忆听歌月报页面：时长统计、本月最爱歌手与 Top 曲目排行',
+      },
+      {
+        slot: 'weekly',
+        label: '本周最爱',
+        alt: '波纹音乐音波回忆本周最爱页面：最近一周常听单曲排行与播放次数',
       },
     ],
     fallbackKind: 'memory',
-    alt: '波纹音乐音波回忆月度报告与多主题分享海报导出预览',
+    alt: '波纹音乐音波回忆本周最爱与亮暗双主题海报分享展示',
     reverse: true,
   },
 ];

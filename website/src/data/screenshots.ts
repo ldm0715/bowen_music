@@ -13,10 +13,27 @@ export type ScreenshotSlot =
   | 'tray-panel'
   | 'customize'
   | 'customize-bg'
+  | 'background-cover'
+  | 'background-customization'
+  | 'background-solidcolor'
+  | 'index-color-selection-for-cover'
+  | 'index-customization'
+  | 'index-solidcolor-from-cover'
   | 'comments'
+  | 'comment1'
+  | 'comment2'
+  | 'comment3'
+  | 'smtc'
+  | 'lyricify-fusion1'
+  | 'lyricify-fusion2'
+  | 'gudong'
   | 'effects'
   | 'memory'
-  | 'poster';
+  | 'poster'
+  | 'weekly'
+  | 'month-card'
+  | 'month-report-card-dark'
+  | 'month-report-card-light';
 
 // 自动扫描 src/assets/screenshots 下的图片；放入同名文件后无需改代码即可自动生效。
 const modules = import.meta.glob<{ default: ImageMetadata }>(
