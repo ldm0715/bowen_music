@@ -749,12 +749,11 @@
                                 HorizontalAlignment="Center"
                                 Orientation="Horizontal"
                                 Spacing="12">
-                                <!-- 未配置时禁用（仓库还没建），不是坏了。 -->
                                 <Button
                                     Command="{x:Bind ViewModel.About.OpenProjectCommand}"
                                     IsEnabled="{x:Bind ViewModel.About.CanOpenProject}"
                                     Style="{StaticResource BowenAboutButton}"
-                                    ToolTipService.ToolTip="仓库公开后可用">
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.About.ProjectToolTip}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <controls:Icon Data="{StaticResource IconWindow}" Size="{StaticResource SizeIconSm}" />
                                         <TextBlock Text="项目主页" />
@@ -765,7 +764,7 @@
                                     Command="{x:Bind ViewModel.About.OpenRepositoryCommand}"
                                     IsEnabled="{x:Bind ViewModel.About.CanOpenRepository}"
                                     Style="{StaticResource BowenAboutButton}"
-                                    ToolTipService.ToolTip="仓库公开后可用">
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.About.RepositoryToolTip}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <controls:Icon Data="{StaticResource IconShare}" Size="{StaticResource SizeIconSm}" />
                                         <TextBlock Text="GitHub 仓库" />

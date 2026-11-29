@@ -53,14 +53,17 @@ public sealed class AppUpdateTests
     public void DefaultOptions_PointAtThePublicRepository()
     {
         // 应用实际使用的就是这份配置，「关于」页两个按钮的可用性由它决定。
-        // 改了仓库地址这里会红 —— 这条就是防止配置点和测试各说各话。
+        // 改了官网或仓库地址这里会红 —— 这条就是防止配置点和测试各说各话。
         Assert.True(AppUpdateOptions.Default.IsConfigured);
         Assert.Equal(
             "https://api.github.com/repos/ldm0715/bowen_music/releases/latest",
             AppUpdateOptions.Default.ReleaseApiUri!.AbsoluteUri);
         Assert.Equal(
-            "https://github.com/ldm0715/bowen_music",
+            "https://bowen.gcnanmu3125.cyou/",
             AppUpdateOptions.Default.ProjectUri!.AbsoluteUri);
+        Assert.Equal(
+            "https://github.com/ldm0715/bowen_music",
+            AppUpdateOptions.Default.RepositoryUri!.AbsoluteUri);
         Assert.Equal(
             "https://github.com/ldm0715/bowen_music/releases/latest",
             AppUpdateOptions.Default.ReleasePageUri!.AbsoluteUri);

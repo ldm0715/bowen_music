@@ -63,7 +63,7 @@ SetCompressorDictSize 64
 !define APP_LEGACY_EXE2 "Bowen.WinUI.exe"
 !define APP_ID        "BowenMusic"
 !define APP_PUBLISHER "gcnanmu"
-!define APP_URL       "https://github.com/ldm0715/bowen_music"
+!define APP_URL       "https://bowen.gcnanmu3125.cyou"
 !define UNINST_KEY    "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 !define DATA_DIR      "$LOCALAPPDATA\Bowen"
 

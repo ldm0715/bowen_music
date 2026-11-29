@@ -57,11 +57,17 @@ public sealed partial class AboutViewModel : ObservableObject
 
     public Version CurrentVersion { get; }
 
-    /// <summary>项目主页能不能点。更新源没配时为 false。</summary>
+    /// <summary>项目主页能不能点。未配置时为 false。</summary>
     public bool CanOpenProject => _updates.Options.ProjectUri is not null;
 
-    /// <summary>仓库地址能不能点。同上。</summary>
+    /// <summary>项目主页按钮的悬停提示。</summary>
+    public string ProjectToolTip => _updates.Options.ProjectUri?.AbsoluteUri ?? "项目主页未配置";
+
+    /// <summary>仓库地址能不能点。更新源没配时为 false。</summary>
     public bool CanOpenRepository => _updates.Options.RepositoryUri is not null;
+
+    /// <summary>GitHub 仓库按钮的悬停提示。</summary>
+    public string RepositoryToolTip => _updates.Options.RepositoryUri?.AbsoluteUri ?? "仓库未配置";
 
     /// <summary>非官方声明。与 README 里那段是同一句话。</summary>
     public string DisclaimerText => Disclaimer;
