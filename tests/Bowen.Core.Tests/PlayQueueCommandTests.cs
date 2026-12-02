@@ -61,6 +61,24 @@ public sealed class PlayQueueCommandTests
         Assert.Equal(1, engine.LoadCount);
     }
 
+    /// <summary>
+    /// 播放全部时无音源曲目不进队列；起播位置落到 index 之后的第一首可播曲目。
+    /// </summary>
+    [Fact]
+    public async Task PlayFrom_SkipsUnavailableTracksAndLandsOnTheNextPlayable()
+    {
+        var engine = new FakePlaybackEngine();
+        using var coordinator = new PlaybackCoordinator(Api(), engine, new FakePlayHistoryStore());
+
+        var unavailable = Track(2) with { IsUnavailable = true };
+
+        await coordinator.PlayFromAsync([Track(1), unavailable, Track(3)], 1, Ct);
+
+        Assert.Equal(2, coordinator.Queue.Count);
+        Assert.DoesNotContain(coordinator.Queue.Items, track => track.Id == 2);
+        Assert.Equal(3, coordinator.CurrentTrack!.Id);
+    }
+
     [Fact]
     public async Task AddToQueue_WhenTheTrackIsAlreadyQueued_ReportsNotAdded()
     {

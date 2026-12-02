@@ -147,6 +147,7 @@ public sealed partial class TrackListView : UserControl
     private readonly ThemeShadow _locateCurrentShadow = new();
     private INotifyCollectionChanged? _observed;
     private PlayerViewModel? _nowPlaying;
+    private ITrackBatchActions? _actions;
     private ScrollViewer? _scrollViewer;
     private DispatcherQueueTimer? _flashWaitTimer;
     private DispatcherQueueTimer? _staticFlashTimer;
@@ -431,6 +432,10 @@ public sealed partial class TrackListView : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        // 点无音源行时要给一句提示。与 TrackListToolbar 同一处例外：构造函数拿不到 DI，
+        // 从 App 资源里取；取不到就静默不响应，不额外报错。
+        _actions ??= Application.Current.Resources["BowenTrackActions"] as ITrackBatchActions;
+
         // 显式指定的优先；没指定就回落到宿主放进 App 资源的那一份。
         var target = NowPlaying
             ?? Application.Current.Resources["BowenNowPlaying"] as PlayerViewModel;
@@ -943,6 +948,13 @@ public sealed partial class TrackListView : UserControl
         if (IsSelectionMode)
         {
             ToggleSelection(row);
+            return;
+        }
+
+        // 无音源行不进入播放路径。多选态仍可勾选，批量移出还要用得上。
+        if (row.Source.IsUnavailable)
+        {
+            _actions?.ShowNotice("这首歌暂时没有音源。", NoticeSeverity.Informational);
             return;
         }
 

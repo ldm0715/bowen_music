@@ -648,6 +648,12 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Offset, int Page
 
 所以「继续翻页」的判据是 **`items.Count > 0`**，**不是** `Count == pageSize`（短页不代表到底），也**不是** `offset + count < total`（`total` 本身不可信）。这条要写进 `PagedCursor` 的备注。
 
+**请求头可以按请求覆盖**：`BodianRequest.Platform` / `BodianRequest.Version` 会各自替换
+默认的 `plat` / `ver`，不传则保持 `win` / `1.1.7`。目前只在 `source=5` 的歌单曲目上使用
+（`android` + `5.9.8`）—— 桌面头会省略无音源曲目，移动头才返回完整成员表。
+两个头必须成对覆盖，只换 `plat` 会连正常曲目一起少给；实测数据见
+[`playlist-detail.md`](playlist-detail.md) §8。
+
 > ⚠️ **2026-10-03 更正**：`ZeroBased` 的适用范围比这张表的注释原先写的窄 ——
 > `service/album/music/{id}`、`service/artist/music/{id}`、`service/artist/album/{id}`
 > 这三个**也是 1 基**（`pn=1` 是第 1 页），只有 `search/*/list` 真的从 0 起。

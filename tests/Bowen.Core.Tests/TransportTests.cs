@@ -63,6 +63,32 @@ public sealed class TransportTests : IDisposable
         Assert.Equal("gzip", sent.Header("Accept-Encoding"));
     }
 
+    /// <summary>
+    /// <c>plat</c> / <c>ver</c> 可以按请求覆盖。
+    /// </summary>
+    /// <remarks>
+    /// 歌单曲目要走移动头才能拿到无音源条目；其他请求必须保持桌面版本，所以覆盖不能是全局的。
+    /// </remarks>
+    [Fact]
+    public async Task Request_CanOverridePlatformAndVersion()
+    {
+        _handler.Responder = _ => ReplayHandler.Json("""{"code":200,"msg":"success","data":null}""");
+
+        await Send(
+            new BodianRequest
+            {
+                Path = "service/playlist/1/musicList",
+                Platform = "android",
+                Version = "5.9.8",
+            },
+            BodianJsonContext.Default.TrackDto);
+
+        Assert.Equal("android", _handler.LastRequest.Header("plat"));
+        Assert.Equal("5.9.8", _handler.LastRequest.Header("ver"));
+        Assert.Equal(1, _handler.LastRequest.HeaderCount("plat"));
+        Assert.Equal(1, _handler.LastRequest.HeaderCount("ver"));
+    }
+
     /// <summary>头只能挂一次——<c>TryAddWithoutValidation</c> 对同名头是追加，重复挂会发两次。</summary>
     [Fact]
     public async Task Request_DoesNotDuplicateHeaders()

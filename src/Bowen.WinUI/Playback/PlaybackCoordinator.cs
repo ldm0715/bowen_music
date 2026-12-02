@@ -309,8 +309,48 @@ public sealed class PlaybackCoordinator : IDisposable
 
         _logger.LogDebug("从队列第 {Index} 首开始播（共 {Count} 首）", index, playlist.Count);
 
+        // 无音源曲目不进队列：播放全部时它们会一首接一首地失败，把真正的第一首挤到后面。
+        // 起播位置取 index 之后的第一首可播曲目；后面没有就退回第一首可播的。
+        var playable = new List<Track>(playlist.Count);
+        var targetIndex = 0;
+        var foundTarget = false;
+        var skipped = 0;
+
+        for (var i = 0; i < playlist.Count; i++)
+        {
+            var track = playlist[i];
+
+            if (track.IsUnavailable)
+            {
+                skipped++;
+                continue;
+            }
+
+            if (!foundTarget && i >= index)
+            {
+                targetIndex = playable.Count;
+                foundTarget = true;
+            }
+
+            playable.Add(track);
+        }
+
+        if (skipped > 0)
+        {
+            _logger.LogInformation(
+                "播放全部跳过 {Skipped} 首无音源曲目（保留 {Playable} 首）",
+                skipped,
+                playable.Count);
+        }
+
+        if (playable.Count == 0)
+        {
+            _logger.LogInformation("播放全部没有可播曲目，已放弃起播");
+            return Task.CompletedTask;
+        }
+
         SetPlaybackOrigin(origin);
-        Queue.Replace(playlist, index);
+        Queue.Replace(playable, targetIndex);
 
         return PlayCurrentAsync(cancellationToken);
     }
@@ -343,6 +383,14 @@ public sealed class PlaybackCoordinator : IDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(track);
+
+        // 列表行已经挡过一次；这里再挡一次，避免别的入口绕过界面直接点播无音源曲目。
+        if (track.IsUnavailable)
+        {
+            _logger.LogInformation("曲目无音源，拒绝点播：{Title}", track.Title);
+            Blocked?.Invoke(this, new PlaybackBlockedEventArgs(track, PlaybackDenialReason.TrackUnavailable, null));
+            return Task.CompletedTask;
+        }
 
         _logger.LogDebug("点播：{Title}", track.Title);
 

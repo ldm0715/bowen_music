@@ -67,7 +67,8 @@
 
                         <Grid
                             Padding="{StaticResource SpaceRowPadding}"
-                            ColumnSpacing="{StaticResource SpaceRow}">
+                            ColumnSpacing="{StaticResource SpaceRow}"
+                            Opacity="{x:Bind ContentOpacity}">
                             <!--
                                 列宽写的是字面量而不是 token：ColumnDefinition.Width 是 GridLength，
                                 而 token 定义的是 x:Double —— {StaticResource} 返回的是 double 对象，

@@ -75,6 +75,21 @@ public sealed record Track
     /// <summary>服务端标记这首歌需要单曲或专辑购买。同样只用于展示。</summary>
     public bool RequiresPurchase { get; init; }
 
+    /// <summary>
+    /// 服务端标记这首歌当前没有可播音源（下架、版权失效）。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// 判据是响应里的 <c>offline=true</c> 或 <c>online=0</c>，<b>两个键都缺时一律当作可播</b> ——
+    /// 搜索等接口不给这两个字段，按「缺省即不可播」会把整页都灰掉。
+    /// </para>
+    /// <para>
+    /// <b>不要拿 <see cref="Audios"/> 是否为空来判断。</b> 实测这 9 首无音源曲目仍然带着
+    /// 4–14 档音源声明，只是服务端不认为它们现在能播。
+    /// </para>
+    /// </remarks>
+    public bool IsUnavailable { get; init; }
+
     /// <summary>是否有本项目可播的档位。为 <c>false</c> 时只能试听或不可播。</summary>
     public bool HasPlayableQuality => AvailableQualities.Any(q => Enum.IsDefined(q))
         || AudioVariants.Any(AudioQualityTable.IsSupportedVariant);

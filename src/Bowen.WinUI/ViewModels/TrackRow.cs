@@ -73,6 +73,18 @@ public sealed partial class TrackRow : ObservableObject
 
     public Uri? CoverImage => Source.CoverImage;
 
+    /// <summary>这首歌当前没有可播音源（下架 / 版权失效）。</summary>
+    public bool IsUnavailable => Source.IsUnavailable;
+
+    /// <summary>
+    /// 不可播行的内容不透明度。
+    /// </summary>
+    /// <remarks>
+    /// 只调内容层，不调整行：整行变淡会连悬停高亮和定位闪烁一起压暗，
+    /// 看起来像「这一行坏了」而不是「这首歌暂时不能播」。
+    /// </remarks>
+    public double ContentOpacity => IsUnavailable ? 0.45 : 1.0;
+
     // ── 付费：显示逻辑收口在 Formats，这里只做转发 ──
 
     public Visibility PayLabelVisibility => Formats.PayLabelVisibility(Source.RequiresVip, Source.RequiresPurchase);
@@ -142,7 +154,10 @@ public sealed partial class TrackRow : ObservableObject
     public Visibility IndexVisibility => Vis(!IsSelectionMode && !IsCurrent && !IsPointerOver);
 
     /// <summary>行尾「更多」按钮：悬停或菜单开着时可见，<b>多选态一律收起</b>（点它没有意义，还会误触）。</summary>
-    public Visibility MoreVisibility => Vis(!IsSelectionMode && (IsPointerOver || IsMenuOpen));
+    /// <remarks>
+    /// <b>无音源行也收起</b>：菜单里的播放入口点了只会失败，留着等于给用户挖坑。
+    /// </remarks>
+    public Visibility MoreVisibility => Vis(!IsSelectionMode && !IsUnavailable && (IsPointerOver || IsMenuOpen));
 
     /// <summary>多选态下的勾选框。</summary>
     public Visibility SelectionCheckVisibility => Vis(IsSelectionMode);

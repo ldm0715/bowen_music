@@ -200,6 +200,63 @@ public sealed class PlaylistApiTests : IDisposable
         Assert.Contains("pn=2", _handler.LastRequest.Url);
     }
 
+    /// <summary>
+    /// 歌单曲目固定走移动头。
+    /// </summary>
+    /// <remarks>
+    /// 桌面头下服务端会删掉无音源曲目（实测同一歌单 110 首标称只回 99 首）；
+    /// <c>plat=android</c> + <c>ver=5.9.8</c> 才返回完整成员表。只覆盖这一条请求，
+    /// 别的接口仍用桌面版本。
+    /// </remarks>
+    [Fact]
+    public async Task PlaylistTracks_UsesMobileHeaders()
+    {
+        RespondWith("playlist-tracks.json");
+
+        await _api.GetPlaylistTracksAsync(99980832, AccountSource, new PagedCursor(PagingConvention.OneBased, 30), Ct);
+
+        Assert.Equal("android", _handler.LastRequest.Header("plat"));
+        Assert.Equal("5.9.8", _handler.LastRequest.Header("ver"));
+    }
+
+    /// <summary>公开歌单没有验证过移动头，保持桌面头，避免引入未验证的行为差异。</summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(13)]
+    public async Task PublicPlaylistTracks_KeepDesktopHeaders(int source)
+    {
+        RespondWith("playlist-tracks.json");
+
+        await _api.GetPlaylistTracksAsync(99980832, source, new PagedCursor(PagingConvention.OneBased, 30), Ct);
+
+        Assert.Equal("win", _handler.LastRequest.Header("plat"));
+        Assert.Equal("1.1.7", _handler.LastRequest.Header("ver"));
+    }
+
+    /// <summary>
+    /// <c>offline=true</c> / <c>online=0</c> 的曲目要标成不可播。
+    /// </summary>
+    /// <remarks>
+    /// 这两个键缺失时不能判成不可播：搜索等接口不给它们，按缺省灰掉会误伤整页。
+    /// </remarks>
+    [Fact]
+    public async Task PlaylistTracks_MarksUnavailableTracks()
+    {
+        _handler.Responder = _ => ReplayHandler.Json(
+            """
+            {"code":200,"msg":"success","data":{"total":2,"list":[
+              {"id":1,"name":"可播","online":1,"offline":false},
+              {"id":2,"name":"无音源","online":0,"offline":true}
+            ]}}
+            """);
+
+        var page = await _api.GetPlaylistTracksAsync(99980832, AccountSource, new PagedCursor(PagingConvention.OneBased, 30), Ct);
+
+        Assert.Equal(2, page.Items.Count);
+        Assert.False(page.Items[0].IsUnavailable);
+        Assert.True(page.Items[1].IsUnavailable);
+    }
+
     /// <summary>响应里给的是空列表时游标就到底了，不该再请求下一页。</summary>
     [Fact]
     public async Task PlaylistTracks_EmptyPage_ExhaustsCursor()

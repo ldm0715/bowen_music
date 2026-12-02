@@ -295,12 +295,22 @@ public sealed partial class TrackListToolbar : UserControl
             return;
         }
 
-        var added = await actions.AddToQueueAsync(tracks);
+        var (playable, skipped) = SplitUnavailable(tracks);
+
+        if (playable.Count == 0)
+        {
+            actions.ShowNotice("这些歌都没有音源，已跳过。", NoticeSeverity.Informational);
+            return;
+        }
+
+        var added = await actions.AddToQueueAsync(playable);
 
         actions.ShowNotice(
-            added > 0
-                ? $"已加入 {added} 首到播放队列"
-                : "这些歌都已在播放队列里",
+            WithSkipped(
+                added > 0
+                    ? $"已加入 {added} 首到播放队列"
+                    : "这些歌都已在播放队列里",
+                skipped),
             added > 0 ? NoticeSeverity.Success : NoticeSeverity.Informational);
     }
 
@@ -358,6 +368,14 @@ public sealed partial class TrackListToolbar : UserControl
         }
 
         var tracks = target.GetSelectedTracks();
+        var (playable, skipped) = SplitUnavailable(tracks);
+
+        if (playable.Count == 0)
+        {
+            actions.ShowNotice("选中的歌都没有音源，已跳过。", NoticeSeverity.Informational);
+            return;
+        }
+
         using var cts = BeginBatch();
 
         LikedSongsBatchOutcome result;
@@ -365,7 +383,7 @@ public sealed partial class TrackListToolbar : UserControl
         try
         {
             var progress = new Progress<BatchProgress>(p => CountText.Text = $"正在加入 {p.Done}/{p.Total} 首…");
-            result = await actions.SetLikedManyAsync(tracks, liked: true, progress, cts.Token);
+            result = await actions.SetLikedManyAsync(playable, liked: true, progress, cts.Token);
         }
         finally
         {
@@ -385,13 +403,17 @@ public sealed partial class TrackListToolbar : UserControl
                 actions.ShowNotice("这批歌正在处理中，请稍候。");
                 break;
             case LikedSongsOutcome.Succeeded when result.Canceled:
-                actions.ShowNotice($"已取消，成功喜欢 {result.Succeeded} 首");
+                actions.ShowNotice(WithSkipped($"已取消，成功喜欢 {result.Succeeded} 首", skipped));
                 break;
             case LikedSongsOutcome.Succeeded when result.Failed > 0:
-                actions.ShowNotice($"成功喜欢 {result.Succeeded} 首，{result.Failed} 首失败", NoticeSeverity.Error);
+                actions.ShowNotice(
+                    WithSkipped($"成功喜欢 {result.Succeeded} 首，{result.Failed} 首失败", skipped),
+                    NoticeSeverity.Error);
                 break;
             case LikedSongsOutcome.Succeeded:
-                actions.ShowNotice($"已喜欢 {result.Succeeded} 首", NoticeSeverity.Success);
+                actions.ShowNotice(
+                    WithSkipped($"已喜欢 {result.Succeeded} 首", skipped),
+                    NoticeSeverity.Success);
                 break;
             default:
                 actions.ShowNotice("操作失败，请稍后再试", NoticeSeverity.Error);
@@ -404,6 +426,19 @@ public sealed partial class TrackListToolbar : UserControl
         if (_actions is not { } actions || Target is not { } target || target.SelectionCount == 0)
         {
             return;
+        }
+
+        var (playable, skipped) = SplitUnavailable(target.GetSelectedTracks());
+
+        if (playable.Count == 0)
+        {
+            actions.ShowNotice("选中的歌都没有音源，已跳过。", NoticeSeverity.Informational);
+            return;
+        }
+
+        if (skipped > 0)
+        {
+            actions.ShowNotice($"已跳过 {skipped} 首无音源。", NoticeSeverity.Informational);
         }
 
         var picker = new BatchPlaylistPicker();
@@ -445,7 +480,7 @@ public sealed partial class TrackListToolbar : UserControl
             }
         };
 
-        await picker.LoadAsync(actions, target.GetSelectedTracks());
+        await picker.LoadAsync(actions, playable);
         await dialog.ShowAsync();
     }
 
@@ -546,6 +581,31 @@ public sealed partial class TrackListToolbar : UserControl
             RefreshList();
         }
     }
+
+    /// <summary>
+    /// 拆出可播曲目，并返回被跳过的无音源条数。
+    /// </summary>
+    /// <remarks>
+    /// <b>「移出」刻意不过这一层</b>：移出无音源歌曲正是整理歌单时要做的事，
+    /// 跳过它们等于让这些条目永远留在歌单里。
+    /// </remarks>
+    private static (List<Track> Playable, int Skipped) SplitUnavailable(IReadOnlyList<Track> tracks)
+    {
+        var playable = new List<Track>(tracks.Count);
+
+        foreach (var track in tracks)
+        {
+            if (!track.IsUnavailable)
+            {
+                playable.Add(track);
+            }
+        }
+
+        return (playable, tracks.Count - playable.Count);
+    }
+
+    private static string WithSkipped(string message, int skipped)
+        => skipped > 0 ? $"{message}，跳过 {skipped} 首无音源" : message;
 
     private static string Describe(int removed, int failed, bool canceled, bool liked)
     {

@@ -55,6 +55,9 @@ public sealed class BodianApiTests : IDisposable
         Assert.False(string.IsNullOrWhiteSpace(first.Title));
         Assert.True(first.Duration > TimeSpan.Zero);
         Assert.NotEmpty(first.AvailableQualities);
+
+        // 搜索响应不带 online/offline，缺省必须当作可播，不能整页灰掉。
+        Assert.All(page.Items, track => Assert.False(track.IsUnavailable));
     }
 
     /// <summary>

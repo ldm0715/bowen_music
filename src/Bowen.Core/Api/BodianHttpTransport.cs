@@ -141,7 +141,8 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
             request.AcceptedCodes,
             dataTypeInfo,
             cancellationToken,
-            platform: request.Platform);
+            platform: request.Platform,
+            version: request.Version);
     }
 
     /// <summary>歌词站在另一个域，不走 <c>/api</c> 前缀、不签名、不带身份 query。</summary>
@@ -173,7 +174,8 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
         IReadOnlyCollection<BodianErrorCode> acceptedCodes,
         JsonTypeInfo<T> dataTypeInfo,
         CancellationToken cancellationToken,
-        string? platform = null)
+        string? platform = null,
+        string? version = null)
     {
         var safeUrl = SafeUrl.From(url);
         var revision = _session.Revision;
@@ -198,7 +200,18 @@ public sealed class BodianHttpTransport : IBodianTransport, IDisposable
         }
 
         // 只挂一次：TryAddWithoutValidation 对同名头是追加，调两次会发出重复头。
-        var headerOptions = platform is null ? _options : _options with { Platform = platform };
+        var headerOptions = _options;
+
+        if (platform is not null)
+        {
+            headerOptions = headerOptions with { Platform = platform };
+        }
+
+        if (version is not null)
+        {
+            headerOptions = headerOptions with { Version = version };
+        }
+
         BodianHeaders.Apply(request, headerOptions, _device, _session);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

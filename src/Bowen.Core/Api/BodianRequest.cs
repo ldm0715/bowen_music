@@ -44,6 +44,16 @@ public sealed record BodianRequest
     /// <summary>此请求的 plat 头覆盖值；移动端专属的评论列表使用 android。</summary>
     public string? Platform { get; init; }
 
+    /// <summary>
+    /// 此请求的 <c>ver</c> 头覆盖值。
+    /// </summary>
+    /// <remarks>
+    /// <b>歌单曲目要配 <c>android</c> 一起用</b>：桌面头下服务端会删掉没有音源的曲目，
+    /// 移动头且 <c>ver=5.9.8</c> 时才返回完整成员表（实测同一歌单 99 首 vs 108 首）。
+    /// 只对那一条请求覆盖，其他接口仍用桌面版本。
+    /// </remarks>
+    public string? Version { get; init; }
+
     /// <summary>业务参数。<c>uid</c> / <c>token</c> / <c>timestamp</c> / <c>sign</c> 由传输层补。</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Query { get; init; } = [];
 
