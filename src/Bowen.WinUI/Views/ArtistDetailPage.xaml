@@ -366,7 +366,10 @@
             Visibility="{x:Bind local:Formats.Visible(ViewModel.IsIntroTab), Mode=OneWay}">
             <StackPanel Margin="0,0,0,24" Spacing="24">
                 <!-- 歌手简介：默认显示截断后的短预览，展开后走逐行虚拟化 ItemsRepeater 避免大段文本卡顿 -->
-                <StackPanel Spacing="8">
+                <StackPanel
+                    x:Name="IntroSection"
+                    Spacing="8"
+                    SizeChanged="OnIntroSectionSizeChanged">
                     <TextBlock
                         Style="{StaticResource SubtitleTextBlockStyle}"
                         Text="歌手简介" />
@@ -377,6 +380,7 @@
                         Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowEmptyIntro), Mode=OneWay}" />
 
                     <TextBlock
+                        x:Name="IntroPreviewText"
                         LineHeight="22"
                         MaxLines="5"
                         Text="{x:Bind ViewModel.IntroPreview, Mode=OneWay}"
@@ -402,7 +406,15 @@
                         Visibility="{x:Bind local:Formats.Visible(ViewModel.CanExpandIntro), Mode=OneWay}" />
                 </StackPanel>
 
-                <!-- 相似歌手推荐：用 ItemsRepeater + UniformGridLayout 接入外层 ScrollViewer，避免嵌套滚动 -->
+                <!--
+                    相似歌手推荐：用 ItemsControl + WrapPanel 自动换行。
+
+                    ★ 不要换成 UniformGridLayout：它给所有格子钉死一个 MinItemHeight，
+                      而卡片高度由字体行高决定（换字体或调字号后文字更高），底部那行
+                      「N 首单曲」会被裁掉。WrapPanel 按每个子项自己的高度排行，高度跟着内容走。
+                    ★ 只有十条左右，不需要虚拟化；默认面板不是滚动列表，接在外层 ScrollViewer 里
+                      不会出现第二条滚动条。
+                -->
                 <StackPanel
                     Spacing="12"
                     Visibility="{x:Bind local:Formats.Visible(ViewModel.HasSimilarArtists), Mode=OneWay}">
@@ -410,16 +422,13 @@
                         Style="{StaticResource SubtitleTextBlockStyle}"
                         Text="相似歌手" />
 
-                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.SimilarArtists, Mode=OneWay}">
-                        <ItemsRepeater.Layout>
-                            <UniformGridLayout
-                                ItemsStretch="None"
-                                MinColumnSpacing="8"
-                                MinItemHeight="152"
-                                MinItemWidth="108"
-                                MinRowSpacing="8" />
-                        </ItemsRepeater.Layout>
-                        <ItemsRepeater.ItemTemplate>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.SimilarArtists, Mode=OneWay}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <controls:WrapPanel HorizontalSpacing="8" VerticalSpacing="8" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:Artist">
                                 <Button
                                     Width="108"
@@ -470,8 +479,8 @@
                                     </Grid>
                                 </Button>
                             </DataTemplate>
-                        </ItemsRepeater.ItemTemplate>
-                    </ItemsRepeater>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

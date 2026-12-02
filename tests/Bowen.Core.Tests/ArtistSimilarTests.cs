@@ -162,6 +162,81 @@ public sealed class ArtistSimilarTests : IDisposable
         Assert.Equal("独立音乐人，代表作若干。", vm.IntroPreview);
     }
 
+    [Fact]
+    public void ArtistDetailViewModel_IntroArrives_RaisesPreviewVisibilityNotifications()
+    {
+        // 导航带过来的歌手没有简介，详情后到。短简介不会改变 CanExpandIntro，
+        // 预览块的显隐只能靠 IntroLines 的通知刷新 —— 漏了它整段介绍会一直隐藏。
+        var vm = CreateViewModel(new Artist { Id = 5, Name = "先无简介" });
+
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.Artist = new Artist { Id = 5, Name = "后到简介", Description = "一段五行内排得完的简介。" };
+
+        Assert.True(vm.HasIntro);
+        Assert.False(vm.ShowEmptyIntro);
+        Assert.True(vm.ShowIntroCollapsed);
+        Assert.Contains(nameof(ArtistDetailViewModel.ShowIntroCollapsed), raised);
+        Assert.Contains(nameof(ArtistDetailViewModel.ShowIntroExpanded), raised);
+    }
+
+    [Fact]
+    public void ArtistDetailViewModel_IntroWithinPreviewLimit_NotCollapsibleUntilMeasuredOverflow()
+    {
+        // 300 字：超过原先的 200 字阈值，但没有触发 400 字预览截断 ——
+        // 五行排得下时预览就是全文，不该显示「展开全部」。
+        var vm = CreateViewModel(new Artist
+        {
+            Id = 3,
+            Name = "长介绍歌手",
+            Description = new string('好', 300),
+        });
+
+        Assert.True(vm.HasIntro);
+        Assert.Equal(300, vm.IntroPreview.Length);
+        Assert.False(vm.CanExpandIntro);
+        Assert.True(vm.ShowIntroCollapsed);
+
+        // 视图实测当前宽度下排不下 → 按钮出现。
+        vm.UpdateIntroOverflow(true);
+        Assert.True(vm.CanExpandIntro);
+        Assert.Equal("展开全部", vm.IntroToggleLabel);
+
+        // 展开后即使实测不再溢出，按钮也要留着，否则收不回去。
+        vm.ToggleIntroExpandedCommand.Execute(null);
+        Assert.True(vm.IsIntroExpanded);
+        vm.UpdateIntroOverflow(false);
+        Assert.True(vm.CanExpandIntro);
+        Assert.Equal("收起", vm.IntroToggleLabel);
+
+        // 收起后重新实测：排得下 → 按钮消失。
+        vm.ToggleIntroExpandedCommand.Execute(null);
+        Assert.False(vm.IsIntroExpanded);
+        vm.UpdateIntroOverflow(false);
+        Assert.False(vm.CanExpandIntro);
+        Assert.True(vm.ShowIntroCollapsed);
+    }
+
+    [Fact]
+    public void ArtistDetailViewModel_PreviewTruncated_AlwaysCollapsible()
+    {
+        // 超过 400 字预览被截断，展开一定还有正文；视图说「没溢出」也不能把按钮收掉。
+        var vm = CreateViewModel(new Artist
+        {
+            Id = 4,
+            Name = "长篇歌手",
+            Description = new string('好', ArtistDetailViewModel.IntroPreviewMaxLength + 100),
+        });
+
+        Assert.True(vm.HasIntro);
+        Assert.True(vm.CanExpandIntro);
+        Assert.EndsWith("…", vm.IntroPreview, StringComparison.Ordinal);
+
+        vm.UpdateIntroOverflow(false);
+        Assert.True(vm.CanExpandIntro);
+    }
+
     private ArtistDetailViewModel CreateViewModel(Artist artist)
     {
         var coordinator = new PlaybackCoordinator(_api, new FakePlaybackEngine(), new FakePlayHistoryStore());

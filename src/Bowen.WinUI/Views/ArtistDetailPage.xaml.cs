@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using Bowen.Core.Models;
 using Bowen.WinUI.Services;
 using Bowen.WinUI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Foundation;
 using Windows.Foundation.Collections;
 
 namespace Bowen.WinUI.Views;
@@ -24,6 +26,9 @@ public sealed partial class ArtistDetailPage : Page, INavigationAware, INavigati
         _albumFactory = albumFactory;
         _artistFactory = artistFactory;
         InitializeComponent();
+
+        // 简介预览是否溢出只有排版之后才知道，见 UpdateIntroOverflow。
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
     public ArtistDetailViewModel ViewModel { get; }
     public object NavigationIdentity => ("artist", ViewModel.Artist.Id);
@@ -47,6 +52,60 @@ public sealed partial class ArtistDetailPage : Page, INavigationAware, INavigati
 
         CoverTransitionAnimator.PrepareFromClick(element, Formats.ArtistCoverKey(artist.Id));
         _navigation.Navigate(_artistFactory(artist));
+    }
+
+    /// <summary>介绍预览换了文案、或展开/收起切换后都要重新判断按钮要不要留。</summary>
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ArtistDetailViewModel.IntroPreview) or nameof(ArtistDetailViewModel.IsIntroExpanded))
+        {
+            UpdateIntroOverflow();
+        }
+    }
+
+    /// <summary>窗口或侧栏宽度变化会改变预览的换行结果，重新量一次。</summary>
+    private void OnIntroSectionSizeChanged(object sender, SizeChangedEventArgs e) => UpdateIntroOverflow();
+
+    /// <summary>
+    /// 按当前宽度实测折叠预览：全文排得下就不显示「展开全部」，排不下才保留。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>为什么不用字符数判断</b>：字数多不等于没显示完。一段 300 字的介绍在宽窗口里
+    /// 五行就排完了，按钮点开也没有新内容；反过来，同一段话在窄窗口里可能已经溢出。
+    /// 这里用一个不在可视树上的同款 <see cref="TextBlock"/> 按相同字体、字号、行高和
+    /// 可用宽度量一遍全文，高度超过 <c>MaxLines × LineHeight</c> 才算溢出。
+    /// </para>
+    /// <para>
+    /// 预览本身被 400 字截断时不必量：那种情况展开一定还有正文，
+    /// 由 <see cref="ArtistDetailViewModel.UpdateIntroOverflow"/> 无条件保留按钮。
+    /// 展开态下预览块被折叠，但本章区宽度仍在，测量照常成立。
+    /// </para>
+    /// </remarks>
+    private void UpdateIntroOverflow()
+    {
+        var width = IntroSection.ActualWidth;
+        if (width <= 0 || !ViewModel.HasIntro)
+        {
+            return;
+        }
+
+        var probe = new TextBlock
+        {
+            FontFamily = IntroPreviewText.FontFamily,
+            FontSize = IntroPreviewText.FontSize,
+            FontWeight = IntroPreviewText.FontWeight,
+            LineHeight = IntroPreviewText.LineHeight,
+            LineStackingStrategy = IntroPreviewText.LineStackingStrategy,
+            TextLineBounds = IntroPreviewText.TextLineBounds,
+            TextWrapping = TextWrapping.Wrap,
+            Text = ViewModel.IntroPreview,
+        };
+
+        probe.Measure(new Size(width, double.PositiveInfinity));
+
+        var collapsedHeight = Math.Max(1, IntroPreviewText.MaxLines) * IntroPreviewText.LineHeight;
+        ViewModel.UpdateIntroOverflow(probe.DesiredSize.Height > collapsedHeight + 0.5);
     }
 
     /// <summary>
