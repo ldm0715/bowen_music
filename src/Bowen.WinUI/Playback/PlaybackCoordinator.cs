@@ -633,6 +633,15 @@ public sealed class PlaybackCoordinator : IDisposable
     public bool MoveQueueItem(int fromItemIndex, int toItemIndex)
         => Queue.MoveItem(fromItemIndex, toItemIndex);
 
+    /// <summary>
+    /// 一次性打乱队列顺序。
+    /// </summary>
+    /// <remarks>
+    /// <b>不改播放模式、不打断正在播的那首</b>，只是把面板里的顺序洗一遍；
+    /// 非随机模式下之后的「下一首」跟着新顺序走。实现见 <see cref="PlayQueue.ShuffleItems"/>。
+    /// </remarks>
+    public bool ShuffleQueue() => Queue.ShuffleItems();
+
     /// <summary>队列顺序能不能被用户重排。界面据此决定显不显示拖动条。</summary>
     public bool CanReorderQueue => Queue.CanReorder;
 

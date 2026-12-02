@@ -615,6 +615,8 @@ public sealed partial class PlayQueuePanel : UserControl
 
     private void OnClearClick(object sender, RoutedEventArgs e) => ClearRequested?.Invoke(this, EventArgs.Empty);
 
+    private void OnShuffleClick(object sender, RoutedEventArgs e) => ViewModel?.Shuffle();
+
     private void OnCloseClick(object sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     // ── 拖动排序 ────────────────────────────────────────────────────────────
