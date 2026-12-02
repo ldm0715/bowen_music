@@ -89,6 +89,55 @@ internal static class MonthPosterDrawing
         session.DrawTextLayout(layout, centerX - (width / 2), y, color);
     }
 
+    /// <summary>按文字实际墨迹顶部对齐绘制，避免 Uniform 行距导致的基线偏移。</summary>
+    public static void DrawTop(
+        CanvasDrawingSession session,
+        CanvasDevice device,
+        string text,
+        float x,
+        float topY,
+        float width,
+        CanvasTextFormat format,
+        Color color)
+    {
+        using var layout = new CanvasTextLayout(device, text, format, width, 0);
+        session.DrawTextLayout(layout, x, topY - (float)layout.DrawBounds.Y, color);
+    }
+
+    /// <summary>右对齐并按文字实际墨迹顶部对齐绘制。</summary>
+    public static void DrawTopRight(
+        CanvasDrawingSession session,
+        CanvasDevice device,
+        string text,
+        float right,
+        float topY,
+        float width,
+        CanvasTextFormat format,
+        Color color)
+    {
+        format.HorizontalAlignment = CanvasHorizontalAlignment.Right;
+        using var layout = new CanvasTextLayout(device, text, format, width, 0);
+        session.DrawTextLayout(layout, right - width, topY - (float)layout.DrawBounds.Y, color);
+    }
+
+    /// <summary>按文字实际墨迹在指定纵向区间内垂直居中绘制。</summary>
+    public static void DrawMiddle(
+        CanvasDrawingSession session,
+        CanvasDevice device,
+        string text,
+        float x,
+        float boxTop,
+        float boxHeight,
+        float width,
+        CanvasTextFormat format,
+        Color color)
+    {
+        using var layout = new CanvasTextLayout(device, text, format, width, 0);
+        var ink = layout.DrawBounds;
+        var drawY = boxTop + ((boxHeight - (float)ink.Height) / 2f) - (float)ink.Y;
+        session.DrawTextLayout(layout, x, drawY, color);
+    }
+
     /// <summary>把图片按「居中裁切」画进指定矩形，圆角裁切。</summary>
     public static void DrawCover(
         CanvasDrawingSession session,
@@ -375,28 +424,28 @@ internal sealed record MonthPosterPalette(
     Color Shadow)
 {
     public static MonthPosterPalette Dark { get; } = new(
-        Color.FromArgb(0xFF, 0x07, 0x0A, 0x12),
-        Color.FromArgb(0xFF, 0x10, 0x1A, 0x33),
-        Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF),
-        Color.FromArgb(0xFF, 0x94, 0xA3, 0xB8),
-        Color.FromArgb(0xFF, 0x5E, 0xEA, 0xD4),
-        Color.FromArgb(0xFF, 0x8B, 0x5C, 0xF6),
-        Color.FromArgb(0xFF, 0x1B, 0x24, 0x3B),
-        Color.FromArgb(0xFF, 0x1E, 0x3A, 0x5F),
-        Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF),
-        Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF),
-        Color.FromArgb(0x50, 0x00, 0x00, 0x00));
+        Color.FromArgb(0xFF, 0x07, 0x11, 0x0D),
+        Color.FromArgb(0xFF, 0x0D, 0x1E, 0x17),
+        Color.FromArgb(0xFF, 0xF4, 0xFA, 0xF7),
+        Color.FromArgb(0xFF, 0x8A, 0xA3, 0x97),
+        Color.FromArgb(0xFF, 0x34, 0xD3, 0x99),
+        Color.FromArgb(0xFF, 0x86, 0xEF, 0xAC),
+        Color.FromArgb(0xFF, 0x16, 0x2B, 0x22),
+        Color.FromArgb(0xFF, 0x12, 0x38, 0x2A),
+        Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF),
+        Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF),
+        Color.FromArgb(0x55, 0x00, 0x00, 0x00));
 
     public static MonthPosterPalette Light { get; } = new(
-        Color.FromArgb(0xFF, 0xF7, 0xF8, 0xFC),
-        Color.FromArgb(0xFF, 0xE6, 0xEC, 0xF8),
-        Color.FromArgb(0xFF, 0x0F, 0x17, 0x2A),
-        Color.FromArgb(0xFF, 0x64, 0x74, 0x8B),
-        Color.FromArgb(0xFF, 0x0E, 0x9F, 0x8E),
-        Color.FromArgb(0xFF, 0x6D, 0x4A, 0xE0),
-        Color.FromArgb(0xFF, 0xD8, 0xDE, 0xEA),
-        Color.FromArgb(0xFF, 0x5B, 0x7B, 0xB4),
+        Color.FromArgb(0xFF, 0xF5, 0xFB, 0xF8),
+        Color.FromArgb(0xFF, 0xE6, 0xF2, 0xEC),
+        Color.FromArgb(0xFF, 0x0E, 0x1F, 0x18),
+        Color.FromArgb(0xFF, 0x5B, 0x73, 0x67),
+        Color.FromArgb(0xFF, 0x05, 0x96, 0x69),
+        Color.FromArgb(0xFF, 0x34, 0xD3, 0x99),
+        Color.FromArgb(0xFF, 0xD3, 0xE5, 0xDC),
+        Color.FromArgb(0xFF, 0x2B, 0x6E, 0x56),
         Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF),
-        Color.FromArgb(0x1F, 0x0F, 0x17, 0x2A),
-        Color.FromArgb(0x22, 0x0F, 0x17, 0x2A));
+        Color.FromArgb(0x18, 0x0E, 0x1F, 0x18),
+        Color.FromArgb(0x20, 0x0E, 0x1F, 0x18));
 }
