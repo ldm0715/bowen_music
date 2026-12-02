@@ -83,6 +83,14 @@ public sealed partial class TrackListView : UserControl
             typeof(TrackListView),
             new PropertyMetadata(null));
 
+    /// <summary>列表内容之前的附加内容（例如「本周最爱」的第 1 名焦点卡片），跟着列表一起滚。</summary>
+    public static readonly DependencyProperty HeaderProperty =
+        DependencyProperty.Register(
+            nameof(Header),
+            typeof(object),
+            typeof(TrackListView),
+            new PropertyMetadata(null, OnHeaderChanged));
+
     /// <summary>列表内容之后的附加内容，页面拿它放「没有更多了哦~」与失败重试。</summary>
     /// <remarks>
     /// <b>转给内部列表的 <c>Footer</c>，让它跟着列表一起滚。</b> 钉在页面底部的话，
@@ -222,6 +230,12 @@ public sealed partial class TrackListView : UserControl
         set => SetValue(LoadMoreCommandProperty, value);
     }
 
+    public object? Header
+    {
+        get => GetValue(HeaderProperty);
+        set => SetValue(HeaderProperty, value);
+    }
+
     public object? Footer
     {
         get => GetValue(FooterProperty);
@@ -339,8 +353,11 @@ public sealed partial class TrackListView : UserControl
     private static void OnItemsSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListView)d).Observe(e.NewValue as INotifyCollectionChanged);
 
-    // 直接推给内部列表，不走 x:Bind：Footer 属性元素与子内容的赋值顺序在 XAML 里没有保证，
-    // OneTime 绑定时可能还没轮到 Footer。
+    // 直接推给内部列表，不走 x:Bind：Header / Footer 属性元素与子内容的赋值顺序在 XAML 里没有保证，
+    // OneTime 绑定时可能还没轮到它们。
+    private static void OnHeaderChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((TrackListView)d).List.Header = e.NewValue;
+
     private static void OnFooterChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListView)d).List.Footer = e.NewValue;
 
@@ -445,6 +462,13 @@ public sealed partial class TrackListView : UserControl
             Source = ranked.Track,
             Ordinal = ranked.Rank,
             PadOrdinal = false,
+        },
+        PlayRankingRow ranking => new TrackRow
+        {
+            Source = ranking.Track,
+            Ordinal = ranking.Rank,
+            PadOrdinal = false,
+            TrailingText = ranking.PlayCountLabel,
         },
         Track track => new TrackRow { Source = track, Ordinal = ordinal },
         _ => null,

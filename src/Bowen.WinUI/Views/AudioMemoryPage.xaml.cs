@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using Bowen.Core.Api;
+using Bowen.Core.Models;
 using Bowen.Core.Models.AudioMemory;
 using Bowen.WinUI.Controls;
 using Bowen.WinUI.Services;
@@ -109,6 +110,9 @@ public sealed partial class AudioMemoryPage : Page, INavigationAware, IAccountSc
             ViewModel.Weekly.PlayCommand.Execute(row);
         }
     }
+
+    private void OnWeeklyTrackInvoked(object? sender, Track track)
+        => _ = ViewModel.Weekly.PlayTrackAsync(track);
 
     private void OnReportTrackPlayClick(object sender, RoutedEventArgs e)
     {

@@ -136,7 +136,14 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
             return;
         }
 
-        await _coordinator.EnqueueAndPlayAsync(row.Track).ConfigureAwait(true);
+        await PlayTrackAsync(row.Track).ConfigureAwait(true);
+    }
+
+    public async Task PlayTrackAsync(Track track)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+
+        await _coordinator.EnqueueAndPlayAsync(track).ConfigureAwait(true);
     }
 
     /// <summary>换账号：丢掉上一个账号的数据，下一次进入重新拉。</summary>
@@ -269,4 +276,17 @@ public sealed record PlayRankingRow(int Rank, Track Track, long PlayCount)
     public string RankLabel => Rank.ToString(CultureInfo.InvariantCulture);
 
     public string PlayCountLabel => $"{CommentCountLabel.Format(PlayCount)} 次";
+
+    /// <summary>
+    /// 供第 1 名焦点卡片复用曲目行控件（<c>TrackLink</c> / <c>TrackMoreButton</c> / 角标）。
+    /// <c>IsPointerOver</c> 常置为 <c>true</c>，让焦点卡片的「更多」按钮与播放按钮一起常驻可见。
+    /// </summary>
+    public TrackRow TrackRow { get; } = new()
+    {
+        Source = Track,
+        Ordinal = Rank,
+        PadOrdinal = false,
+        TrailingText = $"{CommentCountLabel.Format(PlayCount)} 次",
+        IsPointerOver = true,
+    };
 }

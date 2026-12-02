@@ -93,6 +93,15 @@ public sealed partial class TrackRow : ObservableObject
 
     public string DurationText => Formats.Duration(Source.Duration);
 
+    /// <summary>
+    /// 右侧附加列的自定义文案（例如「本周最爱」里的播放次数）。
+    /// 不设时默认显示曲目时长 <see cref="DurationText"/>。
+    /// </summary>
+    public string? TrailingText { get; set; }
+
+    /// <summary>右侧附加列实际显示的文案：优先 <see cref="TrailingText"/>，否则为时长。</summary>
+    public string RightColumnText => TrailingText ?? DurationText;
+
     // ── MV：有 MV 才显示那颗角标 ──
 
     /// <remarks>

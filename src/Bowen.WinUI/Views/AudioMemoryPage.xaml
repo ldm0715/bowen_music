@@ -23,6 +23,7 @@
 
         <DataTemplate x:Key="WeeklyHeroTemplate" x:DataType="vm:PlayRankingRow">
             <Border
+                Margin="0,0,0,8"
                 Padding="16"
                 Background="{ThemeResource BowenAcrylicBrush}"
                 CornerRadius="{StaticResource RadiusMd}">
@@ -51,95 +52,55 @@
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Style="{StaticResource CaptionTextBlockStyle}"
                             Text="本周最爱" />
-                        <TextBlock
-                            Style="{StaticResource SubtitleTextBlockStyle}"
-                            Text="{x:Bind Track.Title}"
-                            TextTrimming="CharacterEllipsis" />
-                        <TextBlock
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Style="{StaticResource MemoryTextStyle}"
-                            Text="{x:Bind Track.ArtistText}"
-                            TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock
+                                Style="{StaticResource SubtitleTextBlockStyle}"
+                                Text="{x:Bind Track.Title}"
+                                TextTrimming="CharacterEllipsis" />
+                            <Border
+                                Padding="6,1"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                CornerRadius="{StaticResource RadiusXs}"
+                                Visibility="{x:Bind TrackRow.PayLabelVisibility}">
+                                <TextBlock FontSize="{StaticResource FontSizeCaption}" Text="{x:Bind TrackRow.PayLabel}" />
+                            </Border>
+                            <Border
+                                Padding="6,1"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource SystemFillColorAttentionBackgroundBrush}"
+                                CornerRadius="{StaticResource RadiusXs}"
+                                Visibility="{x:Bind TrackRow.MvLabelVisibility}">
+                                <TextBlock FontSize="{StaticResource FontSizeCaption}" Text="MV" />
+                            </Border>
+                        </StackPanel>
+                        <controls:TrackLink Kind="Artist" Row="{x:Bind TrackRow}" />
+                        <controls:TrackLink Kind="Album" Row="{x:Bind TrackRow}" />
                         <TextBlock
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                             Style="{StaticResource CaptionTextBlockStyle}"
                             Text="{x:Bind PlayCountLabel}" />
                     </StackPanel>
 
-                    <Button
+                    <StackPanel
                         Grid.Column="2"
                         VerticalAlignment="Center"
-                        AutomationProperties.Name="播放"
-                        Click="OnWeeklyPlayClick"
-                        Style="{StaticResource BowenIconButton}"
-                        Tag="{x:Bind}"
-                        ToolTipService.ToolTip="播放">
-                        <controls:Icon Data="{StaticResource IconPlay}" Size="16" />
-                    </Button>
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <Button
+                            AutomationProperties.Name="播放"
+                            Click="OnWeeklyPlayClick"
+                            Style="{StaticResource BowenIconButton}"
+                            Tag="{x:Bind}"
+                            ToolTipService.ToolTip="播放">
+                            <controls:Icon Data="{StaticResource IconPlay}" Size="16" />
+                        </Button>
+                        <controls:TrackMoreButton
+                            VerticalAlignment="Center"
+                            Row="{x:Bind TrackRow}" />
+                    </StackPanel>
                 </Grid>
             </Border>
-        </DataTemplate>
-
-        <DataTemplate x:Key="WeeklyRowTemplate" x:DataType="vm:PlayRankingRow">
-            <Grid Padding="4,6" ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="28" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock
-                    VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                    Style="{StaticResource MemoryTextStyle}"
-                    Text="{x:Bind RankLabel}" />
-
-                <Border
-                    Grid.Column="1"
-                    Width="44"
-                    Height="44"
-                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
-                    CornerRadius="{StaticResource RadiusSm}">
-                    <Image
-                        Source="{x:Bind local:Formats.RowCoverSource(Track.CoverImage)}"
-                        Stretch="UniformToFill" />
-                </Border>
-
-                <StackPanel
-                    Grid.Column="2"
-                    VerticalAlignment="Center"
-                    Spacing="2">
-                    <TextBlock
-                        Style="{StaticResource MemoryTextStyle}"
-                        Text="{x:Bind Track.Title}"
-                        TextTrimming="CharacterEllipsis" />
-                    <TextBlock
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="{x:Bind Track.ArtistText}"
-                        TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-
-                <TextBlock
-                    Grid.Column="3"
-                    VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{StaticResource MemoryTextStyle}"
-                    Text="{x:Bind PlayCountLabel}" />
-
-                <Button
-                    Grid.Column="4"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="播放"
-                    Click="OnWeeklyPlayClick"
-                    Style="{StaticResource BowenIconButton}"
-                    Tag="{x:Bind}"
-                    ToolTipService.ToolTip="播放">
-                    <controls:Icon Data="{StaticResource IconPlay}" Size="16" />
-                </Button>
-            </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="ReportTrackRowTemplate" x:DataType="vm:ReportTrackRow">
@@ -463,28 +424,28 @@
                     </StackPanel>
                 </Grid>
 
-                <ScrollViewer Grid.Row="1" Padding="{StaticResource SpaceVerticalScrollContentPadding}">
-                    <StackPanel Spacing="8">
+                <controls:TrackListView
+                    x:Name="WeeklyTrackList"
+                    Grid.Row="1"
+                    ItemsSource="{x:Bind ViewModel.Weekly.Rest}"
+                    TrackInvoked="OnWeeklyTrackInvoked"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.HasHero), Mode=OneWay}">
+                    <controls:TrackListView.Header>
                         <ContentControl
                             HorizontalContentAlignment="Stretch"
                             Content="{x:Bind ViewModel.Weekly.Hero, Mode=OneWay}"
                             ContentTemplate="{StaticResource WeeklyHeroTemplate}"
                             Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.HasHero), Mode=OneWay}" />
+                    </controls:TrackListView.Header>
+                </controls:TrackListView>
 
-                        <ItemsControl
-                            ItemTemplate="{StaticResource WeeklyRowTemplate}"
-                            ItemsSource="{x:Bind ViewModel.Weekly.Rest, Mode=OneWay}"
-                            Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.HasRest), Mode=OneWay}" />
-
-                        <TextBlock
-                            Margin="4,24,4,0"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="多听几首，下周这里就会出现你的最爱。"
-                            TextWrapping="Wrap"
-                            Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.ShowEmpty), Mode=OneWay}" />
-
-                    </StackPanel>
-                </ScrollViewer>
+                <TextBlock
+                    Grid.Row="1"
+                    Margin="4,24,4,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="多听几首，下周这里就会出现你的最爱。"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.Weekly.ShowEmpty), Mode=OneWay}" />
 
                 <controls:LoadingView
                     Grid.Row="1"

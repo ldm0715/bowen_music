@@ -84,7 +84,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="0.7*" />
-                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="32" />
                             </Grid.ColumnDefinitions>
 
@@ -189,16 +189,18 @@
                                 Row="{x:Bind}" />
 
                             <!--
-                                时长。TextBlock 没有 OpenType feature 属性（等宽数字做不到），
-                                所以只能靠固定列宽 + 右对齐。
+                                时长或自定义右侧文案（如本周最爱的播放次数）。
+                                TextBlock 没有 OpenType feature 属性（等宽数字做不到），
+                                所以靠 MinWidth="40" + 右对齐保持时长列宽稳定，同时不截断更长的播放次数。
                             -->
                             <TextBlock
                                 Grid.Column="4"
+                                MinWidth="40"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center"
                                 FontSize="{StaticResource FontSizeCaption}"
                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                Text="{x:Bind DurationText}" />
+                                Text="{x:Bind RightColumnText}" />
 
                             <!-- 悬停才出现的「更多」。显隐由控件自己按 MoreVisibility 绑，这里只给数据。 -->
                             <controls:TrackMoreButton
