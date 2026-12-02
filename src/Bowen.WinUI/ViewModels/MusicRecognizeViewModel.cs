@@ -231,7 +231,9 @@ public sealed partial class MusicRecognizeViewModel : ObservableObject, IDisposa
         }
     }
 
-    [RelayCommand]
+    // 允许在识别进行中再次执行，否则 AsyncRelayCommand 会在整个识别期间禁用命令，
+    // 导致界面上的“停止识别”按钮无法点击。实际的启停互斥由 IsRunning 判断保证。
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleLiveRecognizeAsync()
     {
         if (IsRunning)
