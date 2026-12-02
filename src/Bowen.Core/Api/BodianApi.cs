@@ -568,6 +568,20 @@ public sealed class BodianApi : IBodianApi
     /// </remarks>
     private const int AccountPlaylistSource = 5;
 
+    /// <summary>
+    /// 歌单曲目接口的移动端请求头。
+    /// </summary>
+    /// <remarks>
+    /// <b>桌面头下服务端会把没有音源的曲目从响应里删掉</b>（实测同一歌单 110 首标称、
+    /// 桌面头只回 99 首）；换成 <c>plat=android</c> 且 <c>ver=5.9.8</c> 后返回 108 首，
+    /// 其中 9 首带 <c>offline=true</c>。这两个值必须成对使用 —— 只换 <c>plat</c>
+    /// 会连正常曲目一起少给（实测只剩 80 首）。只在这一条请求上覆盖，其他接口保持桌面头。
+    /// </remarks>
+    private const string PlaylistTracksPlatform = "android";
+
+    /// <inheritdoc cref="PlaylistTracksPlatform"/>
+    private const string PlaylistTracksVersion = "5.9.8";
+
     public async Task<IReadOnlyList<Playlist>> GetCreatedPlaylistsAsync(
         CancellationToken cancellationToken = default)
     {
@@ -845,6 +859,10 @@ public sealed class BodianApi : IBodianApi
 
         var sourceText = source.ToString(CultureInfo.InvariantCulture);
 
+        // 只有账号歌单（自建与「我喜欢的」）实测过移动头能完整返回。
+        // 公开歌单（4 / 13）是否同样返回无音源条目还没验过，先不换头，避免引入未验证的回归。
+        var useMobileHeaders = source == AccountPlaylistSource;
+
         return await PagedList.FetchNextAsync(
             cursor,
             async (paging, token) =>
@@ -860,6 +878,10 @@ public sealed class BodianApi : IBodianApi
                         Path = Endpoints.PlaylistTracks(playlistId),
                         Query = query,
                         Signed = true,
+
+                        // 移动头才返回无音源曲目，见 PlaylistTracksPlatform 的说明。
+                        Platform = useMobileHeaders ? PlaylistTracksPlatform : null,
+                        Version = useMobileHeaders ? PlaylistTracksVersion : null,
                     },
                     BodianJsonContext.Default.PlaylistTracksPayload,
                     token).ConfigureAwait(false);
@@ -868,10 +890,11 @@ public sealed class BodianApi : IBodianApi
                 var items = payload?.List?.Select(MapTrack).ToArray() ?? [];
 
                 _logger.LogInformation(
-                    "歌单 {PlaylistId} 返回 {Count} 首（offset={Offset}）",
+                    "歌单 {PlaylistId} 返回 {Count} 首（offset={Offset}，无音源 {Unavailable} 首）",
                     playlistId,
                     items.Length,
-                    cursor.Offset);
+                    cursor.Offset,
+                    items.Count(item => item.IsUnavailable));
 
                 return new PagedResult<Track>(items, cursor.Offset, cursor.PageSize, payload?.Total);
             },
@@ -2015,6 +2038,9 @@ public sealed class BodianApi : IBodianApi
             AvailableQualities = MapAudioVariants(dto).Select(v => v.Quality).Distinct().OrderDescending().ToArray(),
             RequiresVip = requiresVip,
             RequiresPurchase = requiresPurchase,
+
+            // 两个键缺省时按可播处理：搜索等接口不给它们。移动头的歌单曲目才会带 off 标记。
+            IsUnavailable = dto.Offline is true || dto.Online is 0,
 
             // 搜索结果不带 lrc_info，那里会是 null —— 取词策略对 null 有兜底。
             Lyrics = dto.LrcInfo is { } lrc

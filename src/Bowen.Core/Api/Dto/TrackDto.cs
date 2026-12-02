@@ -69,11 +69,23 @@ internal sealed class TrackDto
 
     [JsonPropertyName("vid")] public long Vid { get; init; }
 
-    /// <summary>注意是**数字**不是 bool。</summary>
-    [JsonPropertyName("online")] public int Online { get; init; }
+    /// <summary>
+    /// 是否在线可播。**可空**：只有部分列表接口给这个键，缺了不能当成 0。
+    /// </summary>
+    /// <remarks>
+    /// 移动头的歌单曲目会返回 <c>online=0</c> 的无音源条目；搜索等接口可能没有这个键。
+    /// 用 <c>int?</c> 才能把「明确为 0」与「没给」分开。
+    /// </remarks>
+    [JsonPropertyName("online")] public int? Online { get; init; }
 
-    /// <summary>仅 <c>music/info</c> 有。这个**是 bool**（与 <see cref="Online"/> 相反）。</summary>
-    [JsonPropertyName("offline")] public bool Offline { get; init; }
+    /// <summary>
+    /// 服务端明确标记的下线状态。这个**是 bool**。
+    /// </summary>
+    /// <remarks>
+    /// 原先只在 <c>music/info</c> 见过；移动头的歌单曲目也会带，且无音源条目全是 <c>true</c>。
+    /// 可空，缺键时不能当成「在线」推断之外的任何结论。
+    /// </remarks>
+    [JsonPropertyName("offline")] public bool? Offline { get; init; }
 
     [JsonPropertyName("preOnline")] public bool PreOnline { get; init; }
 

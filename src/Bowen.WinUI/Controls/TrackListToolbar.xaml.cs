@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Windows.Input;
 using Bowen.Core.Models;
 using Bowen.Core.Services;
@@ -59,6 +60,21 @@ public sealed partial class TrackListToolbar : UserControl
             typeof(string),
             typeof(TrackListToolbar),
             new PropertyMetadata(""));
+
+    /// <summary>
+    /// 右端要不要显示「已加载 N 首」。默认关闭。
+    /// </summary>
+    /// <remarks>
+    /// <b>只在左侧报服务端总数的页面打开</b>（专辑详情、歌单详情）。那些页面的总数在滚动加载时
+    /// 不会变，用户看不出已经取回了多少；其余页面左侧本来就是已加载条数，再报一次就是两个一样的数字。
+    /// 条数直接取 <see cref="TrackListView.Rows"/>，不经过页面 —— 页面没有第二个真值来源。
+    /// </remarks>
+    public static readonly DependencyProperty ShowLoadedCountProperty =
+        DependencyProperty.Register(
+            nameof(ShowLoadedCount),
+            typeof(bool),
+            typeof(TrackListToolbar),
+            new PropertyMetadata(false, OnShowLoadedCountChanged));
 
     /// <summary>
     /// 可以从哪个自建歌单里移出曲目。<c>0</c>（默认）表示这一页没有「移出」这个动作。
@@ -132,6 +148,12 @@ public sealed partial class TrackListToolbar : UserControl
         set => SetValue(SummaryTextProperty, value);
     }
 
+    public bool ShowLoadedCount
+    {
+        get => (bool)GetValue(ShowLoadedCountProperty);
+        set => SetValue(ShowLoadedCountProperty, value);
+    }
+
     private static void OnTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var toolbar = (TrackListToolbar)d;
@@ -139,17 +161,25 @@ public sealed partial class TrackListToolbar : UserControl
         if (e.OldValue is TrackListView previous)
         {
             previous.SelectionChanged -= toolbar.OnTargetSelectionChanged;
+            previous.Rows.CollectionChanged -= toolbar.OnTargetRowsChanged;
         }
 
         if (e.NewValue is TrackListView current)
         {
             current.SelectionChanged += toolbar.OnTargetSelectionChanged;
+            current.Rows.CollectionChanged += toolbar.OnTargetRowsChanged;
         }
 
         toolbar.SyncFromTarget();
+        toolbar.SyncLoadedCount();
     }
 
     private void OnTargetSelectionChanged(object? sender, EventArgs e) => SyncFromTarget();
+
+    private void OnTargetRowsChanged(object? sender, NotifyCollectionChangedEventArgs e) => SyncLoadedCount();
+
+    private static void OnShowLoadedCountChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((TrackListToolbar)d).SyncLoadedCount();
 
     private static void OnRemoveTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListToolbar)d).SyncRemoveAction();
@@ -214,6 +244,22 @@ public sealed partial class TrackListToolbar : UserControl
         SelectAllButton.IsEnabled = target.Rows.Count > 0 && _batch is null;
     }
 
+    /// <summary>把列表的已加载条数刷到右端。列表为空时整块不占位。</summary>
+    /// <remarks>
+    /// 数的是 <see cref="TrackListView.Rows"/> 而不是数据源：后者在分页列表里是同一个
+    /// <c>ObservableCollection</c>，两者条数一致；用行数则连「投影时被跳过的条目」也算不到，
+    /// 与用户实际看到的行严格对齐。
+    /// </remarks>
+    private void SyncLoadedCount()
+    {
+        var count = Target?.Rows.Count ?? 0;
+
+        LoadedCountText.Text = $"已加载 {count} 首";
+        LoadedCountText.Visibility = ShowLoadedCount && count > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
     // ── 普通态 ──────────────────────────────────────────────────────────────
 
     /// <summary>把列表里**已经加载的**全部加到播放队列。</summary>
@@ -249,12 +295,22 @@ public sealed partial class TrackListToolbar : UserControl
             return;
         }
 
-        var added = await actions.AddToQueueAsync(tracks);
+        var (playable, skipped) = SplitUnavailable(tracks);
+
+        if (playable.Count == 0)
+        {
+            actions.ShowNotice("这些歌都没有音源，已跳过。", NoticeSeverity.Informational);
+            return;
+        }
+
+        var added = await actions.AddToQueueAsync(playable);
 
         actions.ShowNotice(
-            added > 0
-                ? $"已加入 {added} 首到播放队列"
-                : "这些歌都已在播放队列里",
+            WithSkipped(
+                added > 0
+                    ? $"已加入 {added} 首到播放队列"
+                    : "这些歌都已在播放队列里",
+                skipped),
             added > 0 ? NoticeSeverity.Success : NoticeSeverity.Informational);
     }
 
@@ -312,6 +368,14 @@ public sealed partial class TrackListToolbar : UserControl
         }
 
         var tracks = target.GetSelectedTracks();
+        var (playable, skipped) = SplitUnavailable(tracks);
+
+        if (playable.Count == 0)
+        {
+            actions.ShowNotice("选中的歌都没有音源，已跳过。", NoticeSeverity.Informational);
+            return;
+        }
+
         using var cts = BeginBatch();
 
         LikedSongsBatchOutcome result;
@@ -319,7 +383,7 @@ public sealed partial class TrackListToolbar : UserControl
         try
         {
             var progress = new Progress<BatchProgress>(p => CountText.Text = $"正在加入 {p.Done}/{p.Total} 首…");
-            result = await actions.SetLikedManyAsync(tracks, liked: true, progress, cts.Token);
+            result = await actions.SetLikedManyAsync(playable, liked: true, progress, cts.Token);
         }
         finally
         {
@@ -339,13 +403,17 @@ public sealed partial class TrackListToolbar : UserControl
                 actions.ShowNotice("这批歌正在处理中，请稍候。");
                 break;
             case LikedSongsOutcome.Succeeded when result.Canceled:
-                actions.ShowNotice($"已取消，成功喜欢 {result.Succeeded} 首");
+                actions.ShowNotice(WithSkipped($"已取消，成功喜欢 {result.Succeeded} 首", skipped));
                 break;
             case LikedSongsOutcome.Succeeded when result.Failed > 0:
-                actions.ShowNotice($"成功喜欢 {result.Succeeded} 首，{result.Failed} 首失败", NoticeSeverity.Error);
+                actions.ShowNotice(
+                    WithSkipped($"成功喜欢 {result.Succeeded} 首，{result.Failed} 首失败", skipped),
+                    NoticeSeverity.Error);
                 break;
             case LikedSongsOutcome.Succeeded:
-                actions.ShowNotice($"已喜欢 {result.Succeeded} 首", NoticeSeverity.Success);
+                actions.ShowNotice(
+                    WithSkipped($"已喜欢 {result.Succeeded} 首", skipped),
+                    NoticeSeverity.Success);
                 break;
             default:
                 actions.ShowNotice("操作失败，请稍后再试", NoticeSeverity.Error);
@@ -358,6 +426,19 @@ public sealed partial class TrackListToolbar : UserControl
         if (_actions is not { } actions || Target is not { } target || target.SelectionCount == 0)
         {
             return;
+        }
+
+        var (playable, skipped) = SplitUnavailable(target.GetSelectedTracks());
+
+        if (playable.Count == 0)
+        {
+            actions.ShowNotice("选中的歌都没有音源，已跳过。", NoticeSeverity.Informational);
+            return;
+        }
+
+        if (skipped > 0)
+        {
+            actions.ShowNotice($"已跳过 {skipped} 首无音源。", NoticeSeverity.Informational);
         }
 
         var picker = new BatchPlaylistPicker();
@@ -399,7 +480,7 @@ public sealed partial class TrackListToolbar : UserControl
             }
         };
 
-        await picker.LoadAsync(actions, target.GetSelectedTracks());
+        await picker.LoadAsync(actions, playable);
         await dialog.ShowAsync();
     }
 
@@ -500,6 +581,31 @@ public sealed partial class TrackListToolbar : UserControl
             RefreshList();
         }
     }
+
+    /// <summary>
+    /// 拆出可播曲目，并返回被跳过的无音源条数。
+    /// </summary>
+    /// <remarks>
+    /// <b>「移出」刻意不过这一层</b>：移出无音源歌曲正是整理歌单时要做的事，
+    /// 跳过它们等于让这些条目永远留在歌单里。
+    /// </remarks>
+    private static (List<Track> Playable, int Skipped) SplitUnavailable(IReadOnlyList<Track> tracks)
+    {
+        var playable = new List<Track>(tracks.Count);
+
+        foreach (var track in tracks)
+        {
+            if (!track.IsUnavailable)
+            {
+                playable.Add(track);
+            }
+        }
+
+        return (playable, tracks.Count - playable.Count);
+    }
+
+    private static string WithSkipped(string message, int skipped)
+        => skipped > 0 ? $"{message}，跳过 {skipped} 首无音源" : message;
 
     private static string Describe(int removed, int failed, bool canceled, bool liked)
     {

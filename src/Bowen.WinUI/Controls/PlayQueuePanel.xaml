@@ -27,6 +27,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock
                 FontSize="14"
@@ -40,18 +41,42 @@
                 Text="{x:Bind ViewModel.CountText, Mode=OneWay}"
                 VerticalAlignment="Center" />
 
-            <!-- 空队列时藏起来：没有东西可清，摆一个灰按钮只会让人以为点坏了。 -->
+            <!--
+                一次性打乱队列顺序。**不改播放模式**，当前曲目也不变；与播放条上的随机播放是两件事。
+                少于两首时置灰：再洗一次还是同一个顺序。
+                与「清空」同一套按钮样式：有底色，避免两颗图标贴在卡片上像纯装饰。
+            -->
             <Button
                 Grid.Column="2"
+                Width="32"
+                Height="32"
                 MinWidth="0"
-                Padding="8,4"
-                AutomationProperties.Name="清空播放队列"
-                Click="OnClearClick"
-                Content="清空"
-                FontSize="12"
-                Visibility="{x:Bind local:Formats.VisibleWhenFalse(ViewModel.IsEmpty), Mode=OneWay}" />
+                MinHeight="0"
+                Padding="0"
+                AutomationProperties.Name="打乱播放队列"
+                Click="OnShuffleClick"
+                IsEnabled="{x:Bind ViewModel.CanShuffle, Mode=OneWay}"
+                ToolTipService.ToolTip="打乱队列顺序"
+                Visibility="{x:Bind local:Formats.VisibleWhenFalse(ViewModel.IsEmpty), Mode=OneWay}">
+                <controls:Icon Size="14" Data="{StaticResource IconShuffle}" />
+            </Button>
+
+            <!-- 空队列时藏起来：没有东西可清，摆一个灰按钮只会让人以为点坏了。 -->
             <Button
                 Grid.Column="3"
+                Width="32"
+                Height="32"
+                MinWidth="0"
+                MinHeight="0"
+                Padding="0"
+                AutomationProperties.Name="清空播放队列"
+                Click="OnClearClick"
+                ToolTipService.ToolTip="清空播放队列"
+                Visibility="{x:Bind local:Formats.VisibleWhenFalse(ViewModel.IsEmpty), Mode=OneWay}">
+                <controls:Icon Size="14" Data="{StaticResource IconDelete}" />
+            </Button>
+            <Button
+                Grid.Column="4"
                 Width="32"
                 Height="32"
                 MinWidth="0"

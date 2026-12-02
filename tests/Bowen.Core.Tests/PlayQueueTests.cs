@@ -449,6 +449,50 @@ public sealed class PlayQueueTests
         Assert.Same(current, queue.Current);
     }
 
+    /// <summary>
+    /// 一次性打乱：面板顺序变了，但当前曲目不变、模式不变。
+    /// </summary>
+    [Fact]
+    public void ShuffleItems_ShufflesTheVisibleOrderAndKeepsCurrentTrack()
+    {
+        var queue = Queue(new Random(23), 1, 2, 3, 4, 5);
+        queue.MoveToItem(2);
+        var current = queue.Current;
+        var before = queue.Items.Select(track => track.Id).ToArray();
+
+        Assert.True(queue.ShuffleItems());
+
+        Assert.Same(current, queue.Current);
+        Assert.Equal(before.OrderBy(id => id), queue.Items.Select(track => track.Id).OrderBy(id => id));
+        Assert.False(before.SequenceEqual(queue.Items.Select(track => track.Id)));
+        Assert.Equal(PlayMode.Sequential, queue.Mode);
+    }
+
+    [Fact]
+    public void ShuffleItems_InShuffleMode_KeepsTheMode()
+    {
+        var queue = Queue(new Random(29), 1, 2, 3, 4);
+        queue.Mode = PlayMode.Shuffle;
+        var current = queue.Current;
+
+        Assert.True(queue.ShuffleItems());
+
+        Assert.Equal(PlayMode.Shuffle, queue.Mode);
+        Assert.Same(current, queue.Current);
+    }
+
+    /// <summary>少于两首时洗了也是原样，直接返回 false 且不发变更事件。</summary>
+    [Fact]
+    public void ShuffleItems_WithFewerThanTwoTracks_DoesNothing()
+    {
+        Assert.False(new PlayQueue().ShuffleItems());
+
+        var queue = Queue(1);
+
+        Assert.False(queue.ShuffleItems());
+        Assert.Equal(0, CountChanges(queue, q => Assert.False(q.ShuffleItems())));
+    }
+
     [Fact]
     public void SwitchingBackToSequential_RestoresTheVisibleOrder()
     {

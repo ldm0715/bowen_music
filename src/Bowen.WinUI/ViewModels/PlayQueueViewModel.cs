@@ -43,6 +43,10 @@ public sealed partial class PlayQueueViewModel : ObservableObject
     [ObservableProperty]
     public partial string CountText { get; set; } = "";
 
+    /// <summary>队列能不能打乱：至少两首。少于两首时按钮置灰。</summary>
+    [ObservableProperty]
+    public partial bool CanShuffle { get; set; }
+
     /// <summary>
     /// 抽屉是不是开着。由界面（主窗口）置位，抽屉的显隐直接绑它。
     /// </summary>
@@ -136,6 +140,15 @@ public sealed partial class PlayQueueViewModel : ObservableObject
     public void Clear() => _coordinator.ClearQueue();
 
     /// <summary>
+    /// 一次性打乱队列顺序。
+    /// </summary>
+    /// <remarks>
+    /// <b>不改播放模式、不切换当前曲目</b>：洗牌实现与随机播放共用，见
+    /// <see cref="PlaybackCoordinator.ShuffleQueue"/>。
+    /// </remarks>
+    public void Shuffle() => _coordinator.ShuffleQueue();
+
+    /// <summary>
     /// 把第 <paramref name="from"/> 首挪到第 <paramref name="to"/> 位（挪完后的最终下标）。
     /// </summary>
     /// <remarks>
@@ -209,6 +222,7 @@ public sealed partial class PlayQueueViewModel : ObservableObject
         }
 
         IsEmpty = Rows.Count == 0;
+        CanShuffle = Rows.Count > 1;
         CountText = Rows.Count == 0 ? "" : $"共 {Rows.Count} 首";
     }
 
@@ -261,6 +275,7 @@ public sealed partial class PlayQueueViewModel : ObservableObject
         }
 
         IsEmpty = Rows.Count == 0;
+        CanShuffle = Rows.Count > 1;
         CountText = Rows.Count == 0 ? "" : $"共 {Rows.Count} 首";
         return true;
     }

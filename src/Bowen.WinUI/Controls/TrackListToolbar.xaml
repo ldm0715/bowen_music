@@ -48,6 +48,18 @@
                 Grid.Column="1"
                 Orientation="Horizontal"
                 Spacing="2">
+                <!--
+                    右端补一个「已加载 N 首」。左侧报服务端总数时它是唯一会变的数字：
+                    长歌单首屏只有一页，总数不会动，用户看不到滚动加载的进度。
+                    只有宿主页面显式打开 ShowLoadedCount 才出现 —— 其余页面左侧本来就是已加载条数。
+                -->
+                <TextBlock
+                    x:Name="LoadedCountText"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource BowenPageStatus}"
+                    Visibility="Collapsed" />
+
                 <Button
                     x:Name="AddAllButton"
                     AutomationProperties.Name="全部加入播放列表"

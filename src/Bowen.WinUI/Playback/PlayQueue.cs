@@ -384,6 +384,78 @@ public sealed class PlayQueue
         : from > to && index >= to && index < from ? index + 1
         : index;
 
+    /// <summary>
+    /// 一次性打乱队列的显示顺序，<b>不改播放模式</b>，当前曲目保持不变。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// 与随机播放复用同一套洗牌：非随机模式下面板顺序就是播放顺序，打乱后下一首按新顺序走；
+    /// 随机模式下再洗一次播放排列，当前曲目仍排在第一位。
+    /// </para>
+    /// <para>
+    /// <b>不改 <see cref="Mode"/></b>，所以播放条上的随机播放选中态不动 ——
+    /// 这是本方法与切模式的区别，也是这个按钮存在的理由。
+    /// </para>
+    /// </remarks>
+    /// <returns>打乱成功返回 <c>true</c>；少于两首返回 <c>false</c> 且不抛 <see cref="Changed"/>。</returns>
+    public bool ShuffleItems()
+    {
+        if (_items.Count < 2)
+        {
+            return false;
+        }
+
+        var current = Current;
+
+        ShuffleInPlace(_items);
+
+        if (current is null)
+        {
+            // 非空队列正常都有当前曲目；这里只是兜住「队列建好但还没起播」的中间态。
+            if (_mode == PlayMode.Shuffle)
+            {
+                Reshuffle(keepFirst: null, avoidFirst: -1);
+            }
+            else
+            {
+                ResetToIdentityOrder();
+            }
+        }
+        else
+        {
+            var index = IndexOfItem(current);
+            ApplyOrderForStart(index < 0 ? 0 : index);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+
+        return true;
+    }
+
+    /// <summary>按引用找曲目在显示顺序里的下标。找不到返回 <c>-1</c>。</summary>
+    private int IndexOfItem(Track track)
+    {
+        for (var i = 0; i < _items.Count; i++)
+        {
+            if (ReferenceEquals(_items[i], track))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>原地 Fisher-Yates 洗牌。随机播放与一次性打乱共用这一份。</summary>
+    private void ShuffleInPlace<T>(IList<T> list)
+    {
+        for (var i = list.Count - 1; i > 0; i--)
+        {
+            var j = _random.Next(i + 1);
+            (list[i], list[j]) = (list[j], list[i]);
+        }
+    }
+
     /// <summary>移到下一首。到不到头由 <see cref="Mode"/> 决定。</summary>
     public bool MoveNext()
     {
@@ -521,12 +593,7 @@ public sealed class PlayQueue
     private void Reshuffle(int? keepFirst, int avoidFirst)
     {
         ResetToIdentityOrder();
-
-        for (var i = _order.Count - 1; i > 0; i--)
-        {
-            var j = _random.Next(i + 1);
-            (_order[i], _order[j]) = (_order[j], _order[i]);
-        }
+        ShuffleInPlace(_order);
 
         if (keepFirst is { } first)
         {
