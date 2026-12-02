@@ -16,7 +16,7 @@ using WinRT.Interop;
 
 namespace Bowen.WinUI.Controls;
 
-/// <summary>月报海报的两种版式。</summary>
+/// <summary>音波回忆海报的版式。</summary>
 public enum MonthPosterKind
 {
     /// <summary>封面墙 + 本月统计。</summary>
@@ -24,6 +24,9 @@ public enum MonthPosterKind
 
     /// <summary>播放最多的前 10 首小票。</summary>
     Tracks,
+
+    /// <summary>本周最爱 Top 10。</summary>
+    Weekly,
 }
 
 /// <summary>
@@ -114,7 +117,12 @@ internal static class MonthPosterDialog
 
         var title = new TextBlock
         {
-            Text = kind == MonthPosterKind.Overview ? "月度总览海报" : "歌曲总览海报",
+            Text = kind switch
+            {
+                MonthPosterKind.Overview => "月度总览海报",
+                MonthPosterKind.Weekly => "本周最爱海报",
+                _ => "歌曲总览海报",
+            },
             FontSize = 20,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
@@ -136,7 +144,7 @@ internal static class MonthPosterDialog
 
         var viewer = new CommentImageViewer
         {
-            Title = "月报海报预览",
+            Title = kind == MonthPosterKind.Weekly ? "本周最爱海报预览" : "月报海报预览",
             Visibility = Visibility.Collapsed,
         };
 
@@ -260,9 +268,12 @@ internal static class MonthPosterDialog
 
             try
             {
-                var bytes = kind == MonthPosterKind.Overview
-                    ? await MonthOverviewPosterRenderer.RenderAsync(renderContent, dark)
-                    : await MonthTracksPosterRenderer.RenderAsync(renderContent, dark);
+                var bytes = kind switch
+                {
+                    MonthPosterKind.Overview => await MonthOverviewPosterRenderer.RenderAsync(renderContent, dark),
+                    MonthPosterKind.Weekly => await WeeklyFavoritesPosterRenderer.RenderAsync(renderContent, dark),
+                    _ => await MonthTracksPosterRenderer.RenderAsync(renderContent, dark),
+                };
                 if (current != generation) return;
 
                 var bitmap = await LoadBitmapAsync(bytes);
@@ -381,8 +392,12 @@ internal static class MonthPosterDialog
         await dialog.ShowAsync();
     }
 
-    private static string SafeFileName(MonthPosterContent content, MonthPosterKind kind)
-        => $"音波回忆_{content.Year}{content.Month:00}_{(kind == MonthPosterKind.Overview ? "月度总览" : "歌曲总览")}";
+    private static string SafeFileName(MonthPosterContent content, MonthPosterKind kind) => kind switch
+    {
+        MonthPosterKind.Overview => $"音波回忆_{content.Year}{content.Month:00}_月度总览",
+        MonthPosterKind.Weekly => $"音波回忆_{DateTime.Now:yyyyMMdd}_本周最爱",
+        _ => $"音波回忆_{content.Year}{content.Month:00}_歌曲总览",
+    };
 
     private static Image CreatePreviewImage() => new()
     {

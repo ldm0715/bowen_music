@@ -47,12 +47,14 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasHero))]
+    [NotifyPropertyChangedFor(nameof(CanExport))]
     public partial PlayRankingRow? Hero { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
     [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
     [NotifyPropertyChangedFor(nameof(ShowError))]
+    [NotifyPropertyChangedFor(nameof(CanExport))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -80,6 +82,8 @@ public sealed partial class WeeklyFavoritesViewModel : ObservableObject, IDispos
 
     /// <summary>第一名的卡片。没有排行时为 <c>null</c>。</summary>
     public bool HasHero => Hero is not null;
+
+    public bool CanExport => HasHero && !IsBusy;
 
     public bool HasRest => Rest.Count > 0;
 

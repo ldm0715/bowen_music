@@ -150,6 +150,25 @@ public sealed partial class AudioMemoryPage : Page, INavigationAware, IAccountSc
         }
     }
 
+    private async void OnExportWeeklyClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Weekly.Hero is null)
+        {
+            return;
+        }
+
+        await MonthPosterDialog.ShowAsync(
+            BuildWeeklyPosterContent(ViewModel.Weekly),
+            MonthPosterKind.Weekly,
+            XamlRoot,
+            ActualTheme,
+            _windowHandles.WindowHandle,
+            _clipboard,
+            _notices,
+            _fontSettings,
+            _logger);
+    }
+
     private async void OnExportOverviewClick(object sender, RoutedEventArgs e)
         => await ShowPosterAsync(MonthPosterKind.Overview);
 
@@ -207,6 +226,47 @@ public sealed partial class AudioMemoryPage : Page, INavigationAware, IAccountSc
             report.TimeRank,
             FormatListenTime(report.ListenTotalMinutes),
             albumCovers,
+            tracks);
+    }
+
+    private MonthPosterContent BuildWeeklyPosterContent(WeeklyFavoritesViewModel weekly)
+    {
+        var allRows = new List<PlayRankingRow>();
+        if (weekly.Hero is not null)
+        {
+            allRows.Add(weekly.Hero);
+        }
+
+        allRows.AddRange(weekly.Rest);
+
+        var tracks = allRows
+            .Take(10)
+            .Select(row => new MonthPosterTrack(
+                row.Rank,
+                row.Track.Title,
+                row.Track.ArtistText,
+                row.Track.CoverImage,
+                row.PlayCount))
+            .ToArray();
+
+        var top = tracks.FirstOrDefault();
+        var now = DateTime.Now;
+
+        return new MonthPosterContent(
+            _login.Nickname,
+            _login.Account?.Avatar,
+            _fontSettings.CurrentFontFamily,
+            _fontSettings.CurrentFontFamily,
+            now.Year,
+            now.Month,
+            top?.Title ?? "—",
+            top?.Artist ?? "",
+            top?.Cover,
+            weekly.TotalCount,
+            (int)Math.Min(int.MaxValue, weekly.TotalPlays),
+            null,
+            "—",
+            [],
             tracks);
     }
 

@@ -439,14 +439,28 @@
                         Text="{x:Bind ViewModel.Weekly.StatusText, Mode=OneWay}"
                         TextTrimming="CharacterEllipsis" />
 
-                    <Button
+                    <StackPanel
                         Grid.Column="1"
-                        AutomationProperties.Name="重新加载"
-                        Command="{x:Bind ViewModel.Weekly.ReloadCommand}"
-                        Style="{StaticResource BowenIconButton}"
-                        ToolTipService.ToolTip="重新加载">
-                        <controls:Icon Data="{StaticResource IconRefresh}" Size="16" />
-                    </Button>
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <Button
+                            AutomationProperties.Name="重新加载"
+                            Command="{x:Bind ViewModel.Weekly.ReloadCommand}"
+                            Style="{StaticResource BowenIconButton}"
+                            ToolTipService.ToolTip="重新加载">
+                            <controls:Icon Data="{StaticResource IconRefresh}" Size="16" />
+                        </Button>
+
+                        <Button
+                            AutomationProperties.Name="导出海报"
+                            Click="OnExportWeeklyClick"
+                            IsEnabled="{x:Bind ViewModel.Weekly.CanExport, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <controls:Icon Data="{StaticResource IconDownload}" Size="14" />
+                                <TextBlock Text="导出海报" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
                 <ScrollViewer Grid.Row="1" Padding="{StaticResource SpaceVerticalScrollContentPadding}">

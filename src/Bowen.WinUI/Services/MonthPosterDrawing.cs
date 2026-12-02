@@ -221,6 +221,21 @@ internal static class MonthPosterDrawing
         Color textColor,
         Color mutedColor,
         string? fontFamily)
+        => DrawBrandFooter(
+            session, device, icon, width, height, $"{year}.{month:00}",
+            textColor, mutedColor, fontFamily);
+
+    /// <summary>海报通用页脚：应用图标 + 品牌 + 标语 + 右侧日期文案。</summary>
+    public static void DrawBrandFooter(
+        CanvasDrawingSession session,
+        CanvasDevice device,
+        CanvasBitmap? icon,
+        float width,
+        float height,
+        string rightLabel,
+        Color textColor,
+        Color mutedColor,
+        string? fontFamily)
     {
         var brandY = height - 136;
         var taglineY = height - 96;
@@ -252,8 +267,8 @@ internal static class MonthPosterDrawing
         using var dateFormat = Text(
             18, DisplayFont, alignment: CanvasHorizontalAlignment.Right);
         DrawRight(
-            session, device, $"{year}.{month:00}",
-            width - 80, height - 130, 260, dateFormat, mutedColor);
+            session, device, rightLabel,
+            width - 80, height - 130, 320, dateFormat, mutedColor);
     }
 
     public static CanvasLinearGradientBrush VerticalGradient(
