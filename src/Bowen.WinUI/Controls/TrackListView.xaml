@@ -210,13 +210,16 @@
             </controls:VirtualizedListView.ItemTemplate>
         </controls:VirtualizedListView>
 
-        <!-- 右下角快捷操作：两颗独立圆形按钮（回到顶部 / 定位当前播放歌曲），避开右侧滚动条区域。 -->
+        <!--
+            右下角快捷操作：两颗独立圆形按钮（回到顶部 / 定位当前播放歌曲）竖排成一列，
+            避开右侧滚动条区域。竖排只占一颗按钮的宽度，对列表内容的横向遮挡更少。
+        -->
         <StackPanel
             x:Name="QuickActionsBar"
             Margin="0,0,28,12"
             HorizontalAlignment="Right"
             VerticalAlignment="Bottom"
-            Orientation="Horizontal"
+            Orientation="Vertical"
             Spacing="8"
             Visibility="Collapsed">
             <Border

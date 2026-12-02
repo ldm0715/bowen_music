@@ -132,7 +132,8 @@ public sealed partial class TrackListView : UserControl
             new PropertyMetadata(true, OnShowQuickActionsChanged));
 
     /// <summary>开启快捷操作栏时给列表底部预留的内边距，保证最后一行可滚出浮栏区域。</summary>
-    private const double QuickActionsBottomReserve = 60;
+    /// <remarks>竖排两颗按钮 36 + 间距 8 + 36，加底部外边距 12，共 92；取 96 留一点余量。</remarks>
+    private const double QuickActionsBottomReserve = 96;
 
     /// <summary>悬浮按钮投影抬升高度。</summary>
     private const float QuickActionsLift = 12;
