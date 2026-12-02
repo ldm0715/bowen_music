@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Windows.Input;
 using Bowen.Core.Models;
 using Bowen.Core.Services;
@@ -59,6 +60,21 @@ public sealed partial class TrackListToolbar : UserControl
             typeof(string),
             typeof(TrackListToolbar),
             new PropertyMetadata(""));
+
+    /// <summary>
+    /// 右端要不要显示「已加载 N 首」。默认关闭。
+    /// </summary>
+    /// <remarks>
+    /// <b>只在左侧报服务端总数的页面打开</b>（专辑详情、歌单详情）。那些页面的总数在滚动加载时
+    /// 不会变，用户看不出已经取回了多少；其余页面左侧本来就是已加载条数，再报一次就是两个一样的数字。
+    /// 条数直接取 <see cref="TrackListView.Rows"/>，不经过页面 —— 页面没有第二个真值来源。
+    /// </remarks>
+    public static readonly DependencyProperty ShowLoadedCountProperty =
+        DependencyProperty.Register(
+            nameof(ShowLoadedCount),
+            typeof(bool),
+            typeof(TrackListToolbar),
+            new PropertyMetadata(false, OnShowLoadedCountChanged));
 
     /// <summary>
     /// 可以从哪个自建歌单里移出曲目。<c>0</c>（默认）表示这一页没有「移出」这个动作。
@@ -132,6 +148,12 @@ public sealed partial class TrackListToolbar : UserControl
         set => SetValue(SummaryTextProperty, value);
     }
 
+    public bool ShowLoadedCount
+    {
+        get => (bool)GetValue(ShowLoadedCountProperty);
+        set => SetValue(ShowLoadedCountProperty, value);
+    }
+
     private static void OnTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var toolbar = (TrackListToolbar)d;
@@ -139,17 +161,25 @@ public sealed partial class TrackListToolbar : UserControl
         if (e.OldValue is TrackListView previous)
         {
             previous.SelectionChanged -= toolbar.OnTargetSelectionChanged;
+            previous.Rows.CollectionChanged -= toolbar.OnTargetRowsChanged;
         }
 
         if (e.NewValue is TrackListView current)
         {
             current.SelectionChanged += toolbar.OnTargetSelectionChanged;
+            current.Rows.CollectionChanged += toolbar.OnTargetRowsChanged;
         }
 
         toolbar.SyncFromTarget();
+        toolbar.SyncLoadedCount();
     }
 
     private void OnTargetSelectionChanged(object? sender, EventArgs e) => SyncFromTarget();
+
+    private void OnTargetRowsChanged(object? sender, NotifyCollectionChangedEventArgs e) => SyncLoadedCount();
+
+    private static void OnShowLoadedCountChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((TrackListToolbar)d).SyncLoadedCount();
 
     private static void OnRemoveTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListToolbar)d).SyncRemoveAction();
@@ -212,6 +242,22 @@ public sealed partial class TrackListToolbar : UserControl
         BatchPlaylistButton.IsEnabled = hasSelection && _batch is null;
         BatchRemoveButton.IsEnabled = hasSelection && _batch is null;
         SelectAllButton.IsEnabled = target.Rows.Count > 0 && _batch is null;
+    }
+
+    /// <summary>把列表的已加载条数刷到右端。列表为空时整块不占位。</summary>
+    /// <remarks>
+    /// 数的是 <see cref="TrackListView.Rows"/> 而不是数据源：后者在分页列表里是同一个
+    /// <c>ObservableCollection</c>，两者条数一致；用行数则连「投影时被跳过的条目」也算不到，
+    /// 与用户实际看到的行严格对齐。
+    /// </remarks>
+    private void SyncLoadedCount()
+    {
+        var count = Target?.Rows.Count ?? 0;
+
+        LoadedCountText.Text = $"已加载 {count} 首";
+        LoadedCountText.Visibility = ShowLoadedCount && count > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     // ── 普通态 ──────────────────────────────────────────────────────────────

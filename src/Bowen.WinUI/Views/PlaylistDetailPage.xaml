@@ -209,6 +209,7 @@
             Margin="0,16,0,8"
             ReloadCommand="{x:Bind ViewModel.ReloadCommand}"
             RemovablePlaylistId="{x:Bind ViewModel.RemovablePlaylistId, Mode=OneWay}"
+            ShowLoadedCount="True"
             SummaryText="{x:Bind ViewModel.CountText, Mode=OneWay}"
             Target="{x:Bind PlaylistTracksList}" />
 
