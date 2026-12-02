@@ -257,7 +257,21 @@ public sealed partial class AlbumDetailViewModel : ObservableObject
 
             if (Tracks.Items.Count > 0)
             {
+                var playable = Tracks.Items.Count(track => !track.IsUnavailable);
+
+                if (playable == 0)
+                {
+                    _notice.Show("这张专辑没有可播放的歌曲。", NoticeSeverity.Informational);
+                    return;
+                }
+
                 await _coordinator.PlayFromAsync([.. Tracks.Items], 0, CollectionOrigin).ConfigureAwait(true);
+
+                _notice.Show(
+                    playable == Tracks.Items.Count
+                        ? $"已开始播放 {playable} 首"
+                        : $"已开始播放 {playable} 首，跳过 {Tracks.Items.Count - playable} 首无音源",
+                    NoticeSeverity.Success);
             }
         }
         finally

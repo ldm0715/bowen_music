@@ -265,7 +265,23 @@ public sealed partial class PlaylistDetailViewModel : PlaylistTracksViewModel
 
             if (Tracks.Count > 0)
             {
+                var playable = Tracks.Count(track => !track.IsUnavailable);
+                var skipped = Tracks.Count - playable;
+
+                if (playable == 0)
+                {
+                    _notice.Show("这个歌单没有可播放的歌曲。", NoticeSeverity.Informational);
+                    return;
+                }
+
                 await Coordinator.PlayFromAsync([.. Tracks], 0, CollectionOrigin).ConfigureAwait(true);
+
+                // 与工具栏「全部加入播放列表」对齐：动作结束给一条通知，并带上被跳过的无音源条数。
+                _notice.Show(
+                    skipped > 0
+                        ? $"已开始播放 {playable} 首，跳过 {skipped} 首无音源"
+                        : $"已开始播放 {playable} 首",
+                    NoticeSeverity.Success);
             }
         }
         finally
