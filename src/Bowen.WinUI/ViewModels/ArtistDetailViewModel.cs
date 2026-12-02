@@ -37,8 +37,8 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
     /// <summary>折叠态最多展示的行数，与 XAML 中预览 TextBlock 的 MaxLines 保持一致。</summary>
     internal const int IntroCollapsedMaxLines = 5;
 
-    /// <summary>超过此字符数或行数超过 <see cref="IntroCollapsedMaxLines"/> 时提供折叠/展开开关。</summary>
-    internal const int IntroCollapsibleThreshold = 200;
+    /// <summary>预览被 <see cref="IntroPreviewMaxLength"/> 截断过，展开后一定还有正文。</summary>
+    private bool _introPreviewTruncated;
 
     private readonly IBodianApi _api;
     private readonly PlaybackCoordinator _coordinator;
@@ -95,9 +95,18 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
     public partial Artist Artist { get; set; }
 
     /// <summary>介绍按行拆开的段落，展开时交给虚拟化列表逐段排版。</summary>
+    /// <remarks>
+    /// <b>必须把两个可见性属性一起通知。</b> 预览块与展开列表的显隐由
+    /// <see cref="ShowIntroCollapsed"/> / <see cref="ShowIntroExpanded"/> 决定，它们既依赖
+    /// <see cref="CanExpandIntro"/> 也依赖「有没有简介」。只通知前者的话，从「无简介」变成
+    /// 「有简介」而 <see cref="CanExpandIntro"/> 恰好没变（短简介就是这种情况）时，
+    /// 预览块收不到通知，会一直停在隐藏态 —— 整段介绍连带「暂无介绍」一起消失。
+    /// </remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasIntro))]
     [NotifyPropertyChangedFor(nameof(ShowEmptyIntro))]
+    [NotifyPropertyChangedFor(nameof(ShowIntroCollapsed))]
+    [NotifyPropertyChangedFor(nameof(ShowIntroExpanded))]
     public partial IReadOnlyList<string> IntroLines { get; private set; } = [];
 
     /// <summary>介绍折叠态的短预览文案，防止上万字文本直接进入单 TextBlock 排版。</summary>
@@ -138,11 +147,33 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
 
     partial void OnArtistChanged(Artist value)
     {
-        var (lines, preview, collapsible) = BuildIntroState(value.Description);
+        var (lines, preview, previewTruncated) = BuildIntroState(value.Description);
+        _introPreviewTruncated = previewTruncated;
+        IsIntroExpanded = false;
+
+        // 视图量出实际溢出之前先给一个保守值：预览被截断、或原文本身超过五行，
+        // 展开后一定有新内容。其余情况（预览就是全文、且可能五行内排完）先不显示按钮，
+        // 等页面按当前宽度量完再通过 UpdateIntroOverflow 修正。
+        CanExpandIntro = previewTruncated || lines.Count > IntroCollapsedMaxLines;
+
+        // 最后再更新文案：页面在收到 IntroPreview 通知后实测溢出，
+        // 这时 _introPreviewTruncated 与初始 CanExpandIntro 都已经就位，结果不会被覆盖。
         IntroLines = lines;
         IntroPreview = preview;
-        CanExpandIntro = collapsible;
-        IsIntroExpanded = false;
+    }
+
+    /// <summary>
+    /// 页面量完「折叠预览在当前宽度下是否真的溢出」之后回报。
+    /// </summary>
+    /// <remarks>
+    /// <b>为什么不能只看字数</b>：字数多不等于没显示完 —— 一段 300 字的介绍在宽窗口里
+    /// 五行就排完了，再显示「展开全部」点开也没有新内容。反过来，窄窗口里 300 字
+    /// 可能已经溢出，必须保留按钮。所以最终判据由视图实测，这里只负责合并两个
+    /// 视图算不出来的条件：预览被 400 字截断、以及展开状态下按钮必须留着（否则收不回去）。
+    /// </remarks>
+    public void UpdateIntroOverflow(bool overflows)
+    {
+        CanExpandIntro = _introPreviewTruncated || IsIntroExpanded || overflows;
     }
 
     [RelayCommand]
@@ -154,7 +185,7 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
         }
     }
 
-    private static (IReadOnlyList<string> Lines, string Preview, bool Collapsible) BuildIntroState(string description)
+    private static (IReadOnlyList<string> Lines, string Preview, bool PreviewTruncated) BuildIntroState(string description)
     {
         if (string.IsNullOrWhiteSpace(description))
         {
@@ -170,12 +201,12 @@ public sealed partial class ArtistDetailViewModel : ObservableObject
             lines[index] = rawLines[index].Length == 0 ? " " : rawLines[index];
         }
 
-        var preview = normalized.Length > IntroPreviewMaxLength
+        var previewTruncated = normalized.Length > IntroPreviewMaxLength;
+        var preview = previewTruncated
             ? string.Concat(normalized.AsSpan(0, IntroPreviewMaxLength).TrimEnd(), "…")
             : normalized;
 
-        var collapsible = rawLines.Length > IntroCollapsedMaxLines || normalized.Length > IntroCollapsibleThreshold;
-        return (lines, preview, collapsible);
+        return (lines, preview, previewTruncated);
     }
 
     /// <summary>当前页签的下标，与 <see cref="Tabs"/> 一一对应。</summary>
