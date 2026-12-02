@@ -10,7 +10,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace Bowen.WinUI.Controls;
 
 /// <summary>
-/// 曲目列表右上角的操作条：全部加入播放列表 / 多选 / 刷新，以及多选态的批量动作。
+/// 曲目列表右上角的操作条：全部加入播放列表（仅专辑 / 歌单页）/ 多选 / 刷新，以及多选态的批量动作。
 /// </summary>
 /// <remarks>
 /// <para>
@@ -77,6 +77,22 @@ public sealed partial class TrackListToolbar : UserControl
             new PropertyMetadata(false, OnShowLoadedCountChanged));
 
     /// <summary>
+    /// 右端要不要显示「全部加入播放列表」。默认关闭。
+    /// </summary>
+    /// <remarks>
+    /// <b>只在专辑、歌单、榜单与 AI 歌单打开。</b> 这些页的集合是有边界的
+    /// （一整张专辑 / 一个歌单 / 一个榜 / 一组 AI 推荐），「全部」说得通；
+    /// 搜索、歌手、最近播放、我喜欢的等页要么列表很大、要么根本没有「全部」的概念，
+    /// 摆一颗按钮只会让人疑惑 —— 那些页面用多选。
+    /// </remarks>
+    public static readonly DependencyProperty ShowAddAllProperty =
+        DependencyProperty.Register(
+            nameof(ShowAddAll),
+            typeof(bool),
+            typeof(TrackListToolbar),
+            new PropertyMetadata(false, OnShowAddAllChanged));
+
+    /// <summary>
     /// 可以从哪个自建歌单里移出曲目。<c>0</c>（默认）表示这一页没有「移出」这个动作。
     /// </summary>
     /// <remarks>
@@ -100,6 +116,7 @@ public sealed partial class TrackListToolbar : UserControl
 
     private ITrackBatchActions? _actions;
     private CancellationTokenSource? _batch;
+    private CancellationTokenSource? _addAll;
 
     public TrackListToolbar()
     {
@@ -115,7 +132,13 @@ public sealed partial class TrackListToolbar : UserControl
             SyncRemoveAction();
         };
 
-        Unloaded += (_, _) => CancelBatch();
+        Unloaded += (_, _) =>
+        {
+            CancelBatch();
+
+            // 页面切走时别再把整个列表排在后台拉完 —— 拉完还会往队列里加。
+            _addAll?.Cancel();
+        };
     }
 
     public long RemovablePlaylistId
@@ -154,6 +177,12 @@ public sealed partial class TrackListToolbar : UserControl
         set => SetValue(ShowLoadedCountProperty, value);
     }
 
+    public bool ShowAddAll
+    {
+        get => (bool)GetValue(ShowAddAllProperty);
+        set => SetValue(ShowAddAllProperty, value);
+    }
+
     private static void OnTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var toolbar = (TrackListToolbar)d;
@@ -180,6 +209,11 @@ public sealed partial class TrackListToolbar : UserControl
 
     private static void OnShowLoadedCountChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListToolbar)d).SyncLoadedCount();
+
+    private static void OnShowAddAllChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((TrackListToolbar)d).AddAllButton.Visibility = (bool)e.NewValue
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     private static void OnRemoveTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListToolbar)d).SyncRemoveAction();
@@ -262,15 +296,65 @@ public sealed partial class TrackListToolbar : UserControl
 
     // ── 普通态 ──────────────────────────────────────────────────────────────
 
-    /// <summary>把列表里**已经加载的**全部加到播放队列。</summary>
+    /// <summary>
+    /// 把整个列表加到播放队列。
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>先把剩余页拉完再追加，「全部」必须名副其实。</b> 拉取动作由页面提供
+    /// （<see cref="TrackListView.LoadAllAsync"/>）—— 工具栏不认识各页的 ViewModel。
+    /// 没有分页的页面（AI 歌单）没有这个委托，已加载的就是全部。
+    /// </para>
+    /// <para>
+    /// <b>拉不完也照常加入已拉到的部分</b>：队列短一点比整次操作失败好；
+    /// 提示里明说「其余歌曲未加载」，不装作已经全了。
+    /// </para>
+    /// </remarks>
     private async void OnAddAllToQueueClick(object sender, RoutedEventArgs e)
     {
-        if (Target is not { } target || _batch is not null)
+        if (Target is not { } target || _batch is not null || _addAll is not null)
         {
             return;
         }
 
-        await AddToQueueAsync(target.SourceTracks);
+        var complete = true;
+
+        if (target.LoadAllAsync is { } loadAll)
+        {
+            using var cts = new CancellationTokenSource();
+            _addAll = cts;
+            AddAllButton.IsEnabled = false;
+
+            try
+            {
+                complete = await loadAll(cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                // 取数失败由各页的 LoadAllAsync 自己收进状态文案；走到这里说明是意外。
+                complete = false;
+            }
+            finally
+            {
+                AddAllButton.IsEnabled = _actions is not null;
+                _addAll = null;
+            }
+        }
+
+        var tracks = target.SourceTracks;
+
+        // 进来时列表本身还在加载（LoadAllAsync 会早退并返回 false）：没有可加的东西，别报「无音源」。
+        if (!complete && tracks.Count == 0)
+        {
+            _actions?.ShowNotice("列表还没加载完，请稍后再试。");
+            return;
+        }
+
+        await AddToQueueAsync(tracks, complete);
     }
 
     /// <summary>批量加入选中的那些。与「全部加入」共用一处提示逻辑。</summary>
@@ -285,10 +369,10 @@ public sealed partial class TrackListToolbar : UserControl
     }
 
     /// <remarks>
-    /// <b>只加传进来的那些</b>，不回头翻页拉全 —— 按钮因此是瞬时的。
-    /// 提示里带上真实条数，免得用户以为整个列表都进去了。
+    /// <b>只加传进来的那些</b>；是否还有页没拉完由调用方告诉这里（<paramref name="complete"/>），
+    /// 没拉完时提示里明说，不装作已经全了。
     /// </remarks>
-    private async Task AddToQueueAsync(IReadOnlyList<Track> tracks)
+    private async Task AddToQueueAsync(IReadOnlyList<Track> tracks, bool complete = true)
     {
         if (_actions is not { } actions || tracks.Count == 0)
         {
@@ -306,11 +390,13 @@ public sealed partial class TrackListToolbar : UserControl
         var added = await actions.AddToQueueAsync(playable);
 
         actions.ShowNotice(
-            WithSkipped(
-                added > 0
-                    ? $"已加入 {added} 首到播放队列"
-                    : "这些歌都已在播放队列里",
-                skipped),
+            WithIncomplete(
+                WithSkipped(
+                    added > 0
+                        ? $"已加入 {added} 首到播放队列"
+                        : "这些歌都已在播放队列里",
+                    skipped),
+                complete),
             added > 0 ? NoticeSeverity.Success : NoticeSeverity.Informational);
     }
 
@@ -606,6 +692,9 @@ public sealed partial class TrackListToolbar : UserControl
 
     private static string WithSkipped(string message, int skipped)
         => skipped > 0 ? $"{message}，跳过 {skipped} 首无音源" : message;
+
+    private static string WithIncomplete(string message, bool complete)
+        => complete ? message : $"{message}，其余歌曲未加载";
 
     private static string Describe(int removed, int failed, bool canceled, bool liked)
     {

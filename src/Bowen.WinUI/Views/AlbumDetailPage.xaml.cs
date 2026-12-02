@@ -33,6 +33,10 @@ public sealed partial class AlbumDetailPage : Page, INavigationAware, IAccountSc
         _artistFactory = artistFactory;
 
         InitializeComponent();
+
+        // 「全部加入」前先把剩余页拉完：只加已加载的那一屏不是「全部」。
+        AlbumTracksList.LoadAllAsync = token =>
+            ViewModel.Tracks.LoadAllAsync(TrackListView.LoadAllPageLimit, token);
     }
 
     public AlbumDetailViewModel ViewModel { get; }

@@ -66,6 +66,7 @@
             Grid.Row="1"
             Margin="0,0,0,8"
             ReloadCommand="{x:Bind ViewModel.Tracks.ReloadCommand}"
+            ShowAddAll="True"
             SummaryText="{x:Bind ViewModel.Tracks.StatusText, Mode=OneWay}"
             Target="{x:Bind BangTracksList}" />
 

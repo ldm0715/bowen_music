@@ -44,6 +44,7 @@
             Grid.Row="1"
             Margin="0,0,0,8"
             ReloadCommand="{x:Bind ViewModel.ReloadCommand}"
+            ShowAddAll="True"
             SummaryText="{x:Bind ViewModel.StatusText, Mode=OneWay}"
             Target="{x:Bind AiTracksList}" />
 

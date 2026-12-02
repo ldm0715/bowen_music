@@ -1,4 +1,5 @@
 using Bowen.Core.Models;
+using Bowen.WinUI.Controls;
 using Bowen.WinUI.Services;
 using Bowen.WinUI.ViewModels;
 using Microsoft.UI.Xaml.Controls;
@@ -21,6 +22,10 @@ public sealed partial class BangDetailPage : Page, INavigationAware
         ViewModel = viewModel;
 
         InitializeComponent();
+
+        // 「全部加入」前先把剩余页拉完：只加已加载的那一屏不是「全部」。
+        BangTracksList.LoadAllAsync = token =>
+            ViewModel.Tracks.LoadAllAsync(TrackListView.LoadAllPageLimit, token);
     }
 
     public BangDetailViewModel ViewModel { get; }

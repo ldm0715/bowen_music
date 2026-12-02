@@ -60,12 +60,19 @@
                     Style="{StaticResource BowenPageStatus}"
                     Visibility="Collapsed" />
 
+                <!--
+                    只在专辑、歌单、榜单与 AI 歌单出现（ShowAddAll，默认为关）。
+                    点它会先把剩余页拉完，再加整个列表 —— 「全部」名副其实。
+                    其余页面要么列表很大、要么根本没有「全部」的概念，摆这颗按钮
+                    反而让人疑惑；那些页面仍可以用多选完成同样的追加。
+                -->
                 <Button
                     x:Name="AddAllButton"
                     AutomationProperties.Name="全部加入播放列表"
                     Click="OnAddAllToQueueClick"
                     Style="{StaticResource BowenIconButton}"
-                    ToolTipService.ToolTip="全部加入播放列表（只加入已加载的）">
+                    ToolTipService.ToolTip="全部加入播放列表"
+                    Visibility="Collapsed">
                     <controls:Icon Size="16" Data="{StaticResource IconPlaylistAdd}" />
                 </Button>
 

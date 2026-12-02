@@ -251,8 +251,8 @@ public sealed partial class TrackListView : UserControl
     /// 当前列表里的全部曲目，按显示顺序。
     /// </summary>
     /// <remarks>
-    /// 工具栏的「全部加入播放列表」用它 —— <b>只算已经加载进来的</b>，不再回头翻页拉全，
-    /// 所以按钮是瞬时响应的；提示里会带上真实条数，不让用户以为加的是整个歌单。
+    /// 工具栏的「全部加入播放列表」用它。按钮所在页面若有 <see cref="LoadAllAsync"/>，
+    /// 工具栏会先把剩余页拉完再取这里；没有分页的页面（AI 歌单）取到的就是全部。
     /// </remarks>
     public IReadOnlyList<Track> SourceTracks
     {
@@ -268,6 +268,22 @@ public sealed partial class TrackListView : UserControl
             return tracks;
         }
     }
+
+    /// <summary>
+    /// 「全部加入播放列表」之前把整个列表拉完。<c>null</c> 表示这一页没有分页
+    /// （已加载的就是全部）。
+    /// </summary>
+    /// <remarks>
+    /// 由页面在构造时接上自己的 <c>LoadAllAsync</c>。工具栏不直接认识各页的 ViewModel，
+    /// 所以走这个委托。返回值表示是否真的拉到了底：中途失败或撞页数上限时为 <c>false</c>。
+    /// </remarks>
+    public Func<CancellationToken, Task<bool>>? LoadAllAsync { get; set; }
+
+    /// <summary>
+    /// 「全部加入播放列表」最多翻多少页。<b>有限值不是保守，是防止服务端异常时无限拉取</b> ——
+    /// 正常情况下任何歌单都到不了这个量级（30 首/页 × 200 页）。
+    /// </summary>
+    public const int LoadAllPageLimit = 200;
 
     /// <summary>被勾上的曲目，<b>按列表顺序</b>而不是点击顺序 —— 加进歌单后看到的是列表原本的次序。</summary>
     public IReadOnlyList<Track> GetSelectedTracks()

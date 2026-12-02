@@ -150,6 +150,7 @@
             Grid.Row="2"
             Margin="0,16,0,8"
             ReloadCommand="{x:Bind ViewModel.Tracks.ReloadCommand}"
+            ShowAddAll="True"
             ShowLoadedCount="True"
             SummaryText="{x:Bind ViewModel.CountText, Mode=OneWay}"
             Target="{x:Bind AlbumTracksList}" />
