@@ -11,7 +11,7 @@
         主窗口右侧那个播放队列抽屉的内容。
 
         **是内存播放队列，不是服务器歌单** —— 与曲目行「更多」菜单里的「添加到歌单」是两回事。
-        面板做四件事：点行切歌、删单曲、清空、拖动手柄调整顺序（拖动那张浮起来的卡片是 DragGhost，
+        面板做五件事：点行切歌、删单曲、清空、拖动手柄调整顺序、定位回正在播放那一行（拖动那张浮起来的卡片是 DragGhost，
         手势在 code-behind 里，见 docs/play-queue.md §12）。列表要撑满抽屉高度，所以根容器是 Grid
         而不是 StackPanel（后者会把列表压成内容高度，下面的空白就露出来了）。
     -->
@@ -24,6 +24,7 @@
         <Grid Padding="18,16,10,8" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -42,12 +43,30 @@
                 VerticalAlignment="Center" />
 
             <!--
+                回到正在播放那一行：用户往下翻远了之后一键滚回去。
+                与打乱、清空同一套按钮样式：有底色，避免几颗图标贴在卡片上像纯装饰。
+            -->
+            <Button
+                Grid.Column="2"
+                Width="32"
+                Height="32"
+                MinWidth="0"
+                MinHeight="0"
+                Padding="0"
+                AutomationProperties.Name="定位当前播放歌曲"
+                Click="OnLocateClick"
+                ToolTipService.ToolTip="定位当前播放歌曲"
+                Visibility="{x:Bind local:Formats.VisibleWhenFalse(ViewModel.IsEmpty), Mode=OneWay}">
+                <controls:Icon Size="14" Data="{StaticResource IconLocate}" />
+            </Button>
+
+            <!--
                 一次性打乱队列顺序。**不改播放模式**，当前曲目也不变；与播放条上的随机播放是两件事。
                 少于两首时置灰：再洗一次还是同一个顺序。
                 与「清空」同一套按钮样式：有底色，避免两颗图标贴在卡片上像纯装饰。
             -->
             <Button
-                Grid.Column="2"
+                Grid.Column="3"
                 Width="32"
                 Height="32"
                 MinWidth="0"
@@ -63,7 +82,7 @@
 
             <!-- 空队列时藏起来：没有东西可清，摆一个灰按钮只会让人以为点坏了。 -->
             <Button
-                Grid.Column="3"
+                Grid.Column="4"
                 Width="32"
                 Height="32"
                 MinWidth="0"
@@ -76,7 +95,7 @@
                 <controls:Icon Size="14" Data="{StaticResource IconDelete}" />
             </Button>
             <Button
-                Grid.Column="4"
+                Grid.Column="5"
                 Width="32"
                 Height="32"
                 MinWidth="0"

@@ -18,7 +18,7 @@ namespace Bowen.WinUI.Controls;
 /// </summary>
 /// <remarks>
 /// <para>
-/// 面板做四件事：点行切歌、删单曲、清空、<b>拖动手柄调整顺序</b>。
+/// 面板做五件事：点行切歌、删单曲、清空、<b>拖动手柄调整顺序</b>、定位回正在播放那一行。
 /// </para>
 /// <para>
 /// <b>拖拽是手写的</b>（<c>CapturePointer</c> + <c>PointerMoved</c> + 捕获丢失收尾），与项目里其它拖拽
@@ -308,6 +308,11 @@ public sealed partial class PlayQueuePanel : UserControl
     /// 把某一行摆到可视区竖直正中。量不到尺寸（还没布局完）时返回 <c>false</c>，
     /// 让调用方下一轮再试。
     /// </summary>
+    /// <param name="row">要摆到正中的那一行。</param>
+    /// <param name="animate">
+    /// 是否播滚动动画。打开时的首次定位必须关掉（否则看得见列表先滚一截），
+    /// 用户点「定位」时则开着，滚回正在播放那一行才有「带过去」的感觉。
+    /// </param>
     /// <remarks>
     /// <para>
     /// <b>偏移一次算准，不靠先滚一下再挪回去。</b> 早先的写法是 <c>ScrollIntoView(Leading)</c>
@@ -326,7 +331,7 @@ public sealed partial class PlayQueuePanel : UserControl
     /// 就停在能到的最中间，不会把列表拉出一段空白。
     /// </para>
     /// </remarks>
-    private bool CenterOn(PlayQueueRow row)
+    private bool CenterOn(PlayQueueRow row, bool animate = false)
     {
         if (ViewModel is not { } viewModel
             || FindDescendant<ScrollViewer>(RowList) is not { } scroll
@@ -354,7 +359,7 @@ public sealed partial class PlayQueuePanel : UserControl
         var anchorTop = anchorRow.TransformToVisual(panel).TransformPoint(default).Y;
         var rowTop = anchorTop + ((viewModel.Rows.IndexOf(row) - anchor) * pitch);
 
-        scroll.ChangeView(null, rowTop - ((scroll.ViewportHeight - pitch) / 2), null, true);
+        scroll.ChangeView(null, rowTop - ((scroll.ViewportHeight - pitch) / 2), null, !(animate && AppMotion.IsEnabled));
 
         return true;
     }
@@ -616,6 +621,26 @@ public sealed partial class PlayQueuePanel : UserControl
     private void OnClearClick(object sender, RoutedEventArgs e) => ClearRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnShuffleClick(object sender, RoutedEventArgs e) => ViewModel?.Shuffle();
+
+    /// <summary>
+    /// 回到正在播放那一行：用户往下翻远了之后，一键把它滚回可视区正中。
+    /// </summary>
+    /// <remarks>
+    /// 与打开时的定位共用 <see cref="CenterOn"/>，区别只在于这里播滚动动画；
+    /// 量不到尺寸时退回 <c>ScrollIntoView</c>，至少把它带进可视区。
+    /// </remarks>
+    private void OnLocateClick(object sender, RoutedEventArgs e)
+    {
+        if (CurrentRow() is not { } row)
+        {
+            return;
+        }
+
+        if (!CenterOn(row, animate: true))
+        {
+            RowList.ScrollIntoView(row);
+        }
+    }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 
