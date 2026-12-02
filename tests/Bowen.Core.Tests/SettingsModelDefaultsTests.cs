@@ -151,6 +151,7 @@ public sealed class SettingsModelDefaultsTests
         var value = Load(SettingsTestJsonContext.Default.ViewModeSettings);
 
         Assert.False(value.UseGrid);
+        Assert.Equal(QuickActionsLayout.Vertical, value.QuickActionsLayout);
     }
 
     [Fact]

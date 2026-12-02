@@ -145,6 +145,19 @@
 - 设置存在统一 `config.json` 的 `shellBackground` section。设计与实现见
   [`shell-background.md`](shell-background.md)。
 
+### 1.9 列表快捷按钮排列（2026-12-02）
+
+「外观 → 页面与输入」新增「列表快捷按钮」，可选**竖排 / 横排**，默认竖排。
+
+- 管的是曲目列表右下角那颗浮动的「回到顶部 / 定位当前播放歌曲」操作栏。竖排只占一颗按钮的宽度，
+  对列表内容的横向遮挡更少；横排更矮，适合窗口下方空间紧张时。
+- 两个方向下按钮顺序不变：「回到顶部」在前，「定位当前播放歌曲」在后。
+- 值存在 `config.json` 的 `viewMode` section（`QuickActionsLayout`），写字符串枚举名；
+  未知值按默认竖排继续。
+- 改完立即生效，不需要重启：设置页写的是 `ViewModeService` 单例，
+  `TrackListView` 经 App 资源 `BowenViewMode` 订阅它的 `PropertyChanged`。
+  列表底部为浮栏预留的内边距也随方向切换（竖排 96、横排 56 DIP）。
+
 ---
 
 ## 2. 三种值：实时状态、默认值、当前值

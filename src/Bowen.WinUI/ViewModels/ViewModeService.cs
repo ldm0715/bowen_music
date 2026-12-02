@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Bowen.WinUI.ViewModels;
 
 /// <summary>
-/// 「用封面卡片还是行列表」这一个开关的**唯一持有者**。
+/// 列表页显示偏好的**唯一持有者**：封面卡片 / 行列表，以及右下角快捷操作栏的排列方向。
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,12 +19,17 @@ namespace Bowen.WinUI.ViewModels;
 /// <c>x:Bind</c> 只要求最后一步可通知，而这一层是单例、实例不换，所以页面侧不需要任何订阅，
 /// 也就没有「临时 ViewModel 订阅单例服务」那种泄漏。
 /// </para>
+/// <para>
+/// <see cref="QuickActionsLayout"/> 由 <c>TrackListView</c> 通过 App 资源取这一份实例，
+/// 设置页改完所有列表立即换排布，不必重建页面。
+/// </para>
 /// </remarks>
 public sealed partial class ViewModeService : ObservableObject
 {
     private readonly IViewModeSettingsStore _store;
     private bool _useGrid;
     private bool _defaultUseGrid;
+    private QuickActionsLayout _quickActionsLayout;
 
     public ViewModeService(IViewModeSettingsStore store)
     {
@@ -33,8 +38,10 @@ public sealed partial class ViewModeService : ObservableObject
 
         // 读一次就够：构造之后不再从文件读回来。
         // 读到的是**默认值**，当前状态下一次从它起步，之后两者各走各的。
-        _defaultUseGrid = store.Load().UseGrid;
+        var saved = store.Load();
+        _defaultUseGrid = saved.UseGrid;
         _useGrid = _defaultUseGrid;
+        _quickActionsLayout = saved.QuickActionsLayout;
     }
 
     /// <summary>
@@ -76,9 +83,31 @@ public sealed partial class ViewModeService : ObservableObject
 
             _defaultUseGrid = value;
             OnPropertyChanged();
-            _store.Save(new ViewModeSettings { UseGrid = value });
+            SaveSettings();
 
             UseGrid = value;
+        }
+    }
+
+    /// <summary>
+    /// 曲目列表右下角快捷操作栏的排列方向。<b>只由设置页改写。</b>
+    /// </summary>
+    /// <remarks>
+    /// 没有「默认值 / 当前值」两层：改完立刻落盘，所有活着的列表同时换排布。
+    /// </remarks>
+    public QuickActionsLayout QuickActionsLayout
+    {
+        get => _quickActionsLayout;
+        set
+        {
+            if (_quickActionsLayout == value)
+            {
+                return;
+            }
+
+            _quickActionsLayout = value;
+            OnPropertyChanged();
+            SaveSettings();
         }
     }
 
@@ -91,4 +120,11 @@ public sealed partial class ViewModeService : ObservableObject
 
     [RelayCommand]
     private void Toggle() => UseGrid = !UseGrid;
+
+    /// <summary>把这一份偏好整段写回。两个字段共用一份记录，不能只写自己那一个。</summary>
+    private void SaveSettings() => _store.Save(new ViewModeSettings
+    {
+        UseGrid = _defaultUseGrid,
+        QuickActionsLayout = _quickActionsLayout,
+    });
 }

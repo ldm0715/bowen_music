@@ -396,6 +396,15 @@
                                     </controls:SettingsRow.RightContent>
                                 </controls:SettingsRow>
                                 <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                <controls:SettingsRow Description="歌曲列表右下角的回到顶部与定位按钮；竖排占宽更少，横排更矮" Header="列表快捷按钮">
+                                    <controls:SettingsRow.RightContent>
+                                        <ComboBox
+                                            ItemsSource="{x:Bind ViewModel.QuickActionsLayoutOptions}"
+                                            SelectedIndex="{x:Bind ViewModel.QuickActionsLayoutIndex, Mode=TwoWay}"
+                                            AutomationProperties.Name="列表快捷按钮排列" />
+                                    </controls:SettingsRow.RightContent>
+                                </controls:SettingsRow>
+                                <Border Style="{StaticResource BowenSettingsRowDivider}" />
                                 <controls:SettingsRow Description="启动后直接进入的页面；未登录时账号页回退到发现" Header="默认打开的页面">
                                     <controls:SettingsRow.RightContent>
                                         <ComboBox

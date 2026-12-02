@@ -522,6 +522,9 @@ public partial class App : Application
         // 只能从这里知道应用当前是浅色还是深色，好让 popup 不跟着沉浸页的深色走。
         Resources["BowenTheme"] = _host.Services.GetRequiredService<ThemeViewModel>();
 
+        // 列表显示偏好：曲目列表要按它决定右下角快捷操作栏竖排还是横排。
+        Resources["BowenViewMode"] = _host.Services.GetRequiredService<ViewModeService>();
+
         // 封面控件是 XAML 实例化的，卡片上的死链要补一次详情 —— 同样只能走资源通道。
         Resources["BowenPlaylistCovers"] = new PlaylistCoverResolver(
             _host.Services.GetRequiredService<IBodianApi>(),

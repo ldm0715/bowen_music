@@ -131,9 +131,13 @@ public sealed partial class TrackListView : UserControl
             typeof(TrackListView),
             new PropertyMetadata(true, OnShowQuickActionsChanged));
 
-    /// <summary>开启快捷操作栏时给列表底部预留的内边距，保证最后一行可滚出浮栏区域。</summary>
-    /// <remarks>竖排两颗按钮 36 + 间距 8 + 36，加底部外边距 12，共 92；取 96 留一点余量。</remarks>
-    private const double QuickActionsBottomReserve = 96;
+    /// <summary>快捷操作栏竖排时给列表底部预留的内边距，保证最后一行可滚出浮栏区域。</summary>
+    /// <remarks>两颗按钮 36 + 间距 8 + 36，加底部外边距 12，共 92；取 96 留一点余量。</remarks>
+    private const double VerticalQuickActionsBottomReserve = 96;
+
+    /// <summary>快捷操作栏横排时给列表底部预留的内边距。</summary>
+    /// <remarks>一排按钮 36，加底部外边距 12，共 48；取 56 留一点余量。</remarks>
+    private const double HorizontalQuickActionsBottomReserve = 56;
 
     /// <summary>悬浮按钮投影抬升高度。</summary>
     private const float QuickActionsLift = 12;
@@ -148,6 +152,7 @@ public sealed partial class TrackListView : UserControl
     private readonly ThemeShadow _locateCurrentShadow = new();
     private INotifyCollectionChanged? _observed;
     private PlayerViewModel? _nowPlaying;
+    private ViewModeService? _viewMode;
     private ITrackBatchActions? _actions;
     private ScrollViewer? _scrollViewer;
     private DispatcherQueueTimer? _flashWaitTimer;
@@ -472,6 +477,24 @@ public sealed partial class TrackListView : UserControl
             }
         }
 
+        // 快捷操作栏横排还是竖排，同样来自 App 资源里的单例。
+        var viewMode = Application.Current.Resources["BowenViewMode"] as ViewModeService;
+        if (!ReferenceEquals(viewMode, _viewMode))
+        {
+            if (_viewMode is not null)
+            {
+                _viewMode.PropertyChanged -= OnViewModeChanged;
+            }
+
+            _viewMode = viewMode;
+
+            if (_viewMode is not null)
+            {
+                _viewMode.PropertyChanged += OnViewModeChanged;
+            }
+        }
+
+        ApplyQuickActionsLayout();
         EnsureScrollViewerAttached();
         SyncCurrent();
         SyncQuickActions();
@@ -485,9 +508,33 @@ public sealed partial class TrackListView : UserControl
             _nowPlaying = null;
         }
 
+        if (_viewMode is not null)
+        {
+            _viewMode.PropertyChanged -= OnViewModeChanged;
+            _viewMode = null;
+        }
+
         DetachScrollViewer();
         CancelPendingFlash();
         StopLocateFlash();
+    }
+
+    private void OnViewModeChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ViewModeService.QuickActionsLayout))
+        {
+            ApplyQuickActionsLayout();
+        }
+    }
+
+    /// <summary>按设置把右下角快捷操作栏排成一列或一行，并同步列表底部留白。</summary>
+    private void ApplyQuickActionsLayout()
+    {
+        QuickActionsBar.Orientation = _viewMode?.QuickActionsLayout == QuickActionsLayout.Horizontal
+            ? Orientation.Horizontal
+            : Orientation.Vertical;
+
+        ApplyListPadding();
     }
 
     private void OnNowPlayingChanged(object? sender, PropertyChangedEventArgs e)
@@ -525,8 +572,12 @@ public sealed partial class TrackListView : UserControl
                 ? thickness
                 : new Thickness(0, 0, 24, 0);
 
+        var reserve = _viewMode?.QuickActionsLayout == QuickActionsLayout.Horizontal
+            ? HorizontalQuickActionsBottomReserve
+            : VerticalQuickActionsBottomReserve;
+
         List.Padding = ShowQuickActions
-            ? new Thickness(basePadding.Left, basePadding.Top, basePadding.Right, basePadding.Bottom + QuickActionsBottomReserve)
+            ? new Thickness(basePadding.Left, basePadding.Top, basePadding.Right, basePadding.Bottom + reserve)
             : basePadding;
     }
 

@@ -49,6 +49,28 @@ public sealed class ViewModeSettingsStoreTests : IDisposable
         Assert.Equal(useGrid, NewStore().Load().UseGrid);
     }
 
+    [Theory]
+    [InlineData(QuickActionsLayout.Vertical)]
+    [InlineData(QuickActionsLayout.Horizontal)]
+    public void Save_ThenLoad_RoundTripsQuickActionsLayout(QuickActionsLayout layout)
+    {
+        NewStore().Save(new ViewModeSettings { QuickActionsLayout = layout });
+
+        Assert.Equal(layout, NewStore().Load().QuickActionsLayout);
+    }
+
+    [Fact]
+    public void Normalized_InvalidQuickActionsLayout_FallsBackToVertical()
+    {
+        // 手改坏文件或旧版本写入未知枚举值时，不能把整份设置读废。
+        var normalized = new ViewModeSettings
+        {
+            QuickActionsLayout = (QuickActionsLayout)99,
+        }.Normalized();
+
+        Assert.Equal(QuickActionsLayout.Vertical, normalized.QuickActionsLayout);
+    }
+
     [Fact]
     public void Save_CreatesMissingDirectory()
     {

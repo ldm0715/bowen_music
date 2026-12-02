@@ -102,6 +102,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         // 选项本身按「读起来就是当前状态」写，不再用「列表显示方式」这种带默认暗示的开关文案。
         ListDisplayOptions = ["行列表", "封面卡片"];
 
+        // 顺序必须与 QuickActionsLayout 的「竖排 / 横排」判定一一对应。
+        QuickActionsLayoutOptions = ["竖排", "横排"];
+
         // 顺序必须与 StartupSections 一一对应。默认是「我喜欢的」（StartupSection 的默认值），
         // 不是列表首项。
         StartupPageOptions = ["发现", "排行榜", "乐库与歌手", "我喜欢的", "最近播放", "收藏的专辑", "收藏的歌单", "关注的歌手", "音波回忆"];
@@ -148,6 +151,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> AlignmentOptions { get; }
 
     public IReadOnlyList<string> ListDisplayOptions { get; }
+
+    /// <summary>曲目列表右下角快捷操作栏的排列选项：0 = 竖排，1 = 横排。</summary>
+    public IReadOnlyList<string> QuickActionsLayoutOptions { get; }
 
     /// <summary>「默认打开的页面」下拉框的选项，顺序与 <see cref="StartupSections"/> 一致。</summary>
     public IReadOnlyList<string> StartupPageOptions { get; }
@@ -268,6 +274,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>
+    /// 快捷操作栏排列，给下拉框用的下标。<b>0 = 竖排，1 = 横排</b>。
+    /// </summary>
+    /// <remarks>
+    /// 与 <see cref="ListDisplayIndex"/> 同一个写法：真实状态在 <see cref="ViewModeService"/> 里，
+    /// 这里只是读它、写它的窗口。
+    /// </remarks>
+    public int QuickActionsLayoutIndex
+    {
+        get => ViewMode.QuickActionsLayout == QuickActionsLayout.Horizontal ? 1 : 0;
+        set
+        {
+            if (_syncing || value is < 0 or > 1)
+            {
+                return;
+            }
+
+            ViewMode.QuickActionsLayout = value == 1
+                ? QuickActionsLayout.Horizontal
+                : QuickActionsLayout.Vertical;
+        }
+    }
+
+    /// <summary>
     /// 歌词译文默认开关。<b>读写的是默认值</b>（<see cref="LyricsViewModel.DefaultShowTranslation"/>），
     /// 不是歌词页当前这一次显示不显示。
     /// </summary>
@@ -333,6 +362,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             // 这几个是从别的对象算出来的，不跟着上面那批走，得自己喊一声。
             OnPropertyChanged(nameof(ListDisplayIndex));
+            OnPropertyChanged(nameof(QuickActionsLayoutIndex));
             OnPropertyChanged(nameof(DefaultShowTranslation));
             OnPropertyChanged(nameof(DesktopLyricsRowsEnabled));
             OnPropertyChanged(nameof(DesktopLyricsAlignmentEnabled));
