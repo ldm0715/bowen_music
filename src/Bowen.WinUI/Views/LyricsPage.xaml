@@ -637,136 +637,154 @@
                         </Canvas>
 
                         <!--
-                            磁带：壳、两个磁轮与大张纸标签。纸标签在磁轮之上，
-                            只在两个磁轮处挖圆孔；换带时这一层与封面一起滑出。
+                            磁带：深炭黑塑料壳、四角微螺丝、底部梯形磁头桥、双卷盘（六齿白轮毂）
+                            与复古绿条纸标签；换带时这一层与封面一起滑出。
                         -->
                         <Canvas x:Name="CassetteTapeLayer" Width="320" Height="320" IsHitTestVisible="False">
-                            <Border Canvas.Left="65" Canvas.Top="46" Width="190" Height="138" CornerRadius="2"
-                                Background="#E7E9EA" BorderBrush="#C2C6C9" BorderThickness="1" />
-                            <!-- 磁带壳倒角 -->
-                            <Rectangle Width="188" Height="1" Canvas.Left="66" Canvas.Top="47" Fill="#59FFFFFF" />
-                            <Rectangle Width="188" Height="1" Canvas.Left="66" Canvas.Top="183" Fill="#1F000000" />
+                            <!-- 磁带塑料外壳：经典深炭黑，带顶部反光与立体倒角 -->
+                            <Border Canvas.Left="65" Canvas.Top="46" Width="190" Height="138" CornerRadius="4"
+                                BorderBrush="#111316" BorderThickness="1">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#31353B" Offset="0" />
+                                        <GradientStop Color="#23262B" Offset="0.5" />
+                                        <GradientStop Color="#1B1E22" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <!-- 磁带壳内沿高光与四角微螺丝 -->
+                            <Rectangle Width="186" Height="1" Canvas.Left="67" Canvas.Top="47" Fill="#2EFFFFFF" />
+                            <Ellipse Width="3.5" Height="3.5" Canvas.Left="69" Canvas.Top="50" Fill="#585D65" />
+                            <Ellipse Width="3.5" Height="3.5" Canvas.Left="247.5" Canvas.Top="50" Fill="#585D65" />
+                            <Ellipse Width="3.5" Height="3.5" Canvas.Left="69" Canvas.Top="177" Fill="#585D65" />
+                            <Ellipse Width="3.5" Height="3.5" Canvas.Left="247.5" Canvas.Top="177" Fill="#585D65" />
 
-                            <!-- 卷盘：深灰色圆环表示绕上去的磁带厚度，圈数随播放进度变化 -->
-                            <Grid x:Name="CassetteReelLeftSpin" Width="54" Height="54" Canvas.Left="73" Canvas.Top="85">
-                                <Grid x:Name="CassetteReelLeftTape" Width="54" Height="54">
-                                    <!-- 卷绕的磁带：外径 20、内孔 8；和带基同一块深灰料，接缝看不出来 -->
+                            <!-- 卷盘：深灰棕色绕带圈 + 经典白色六齿磁带轮毂（全偶数尺寸 + 关闭布局舍入，转动零偏心） -->
+                            <Grid x:Name="CassetteReelLeftSpin" Width="54" Height="54" Canvas.Left="73" Canvas.Top="85"
+                                UseLayoutRounding="False">
+                                <Grid x:Name="CassetteReelLeftTape" Width="54" Height="54" UseLayoutRounding="False">
                                     <Path Data="F0 M7,27 A20,20 0 1 1 47,27 A20,20 0 1 1 7,27 Z M19,27 A8,8 0 1 1 35,27 A8,8 0 1 1 19,27 Z"
-                                        Fill="#43474B" />
-                                    <!-- 卷层细纹：五道浅色同心圆，读出绕了多少圈，也让转动看得出来 -->
-                                    <Ellipse Width="38" Height="38" Stroke="#1CFFFFFF" StrokeThickness="0.75" />
-                                    <Ellipse Width="33" Height="33" Stroke="#24FFFFFF" StrokeThickness="0.75" />
-                                    <Ellipse Width="28" Height="28" Stroke="#1AFFFFFF" StrokeThickness="0.75" />
-                                    <Ellipse Width="23" Height="23" Stroke="#22FFFFFF" StrokeThickness="0.75" />
-                                    <Ellipse Width="19" Height="19" Stroke="#18FFFFFF" StrokeThickness="0.75" />
+                                        Fill="#2A2623" />
+                                    <Ellipse Width="36" Height="36" Stroke="#1EFFFFFF" StrokeThickness="0.8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse Width="32" Height="32" Stroke="#24FFFFFF" StrokeThickness="0.8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse Width="28" Height="28" Stroke="#1AFFFFFF" StrokeThickness="0.8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse Width="24" Height="24" Stroke="#22FFFFFF" StrokeThickness="0.8" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
-                                <Rectangle Width="2.5" Height="18" Fill="#9AA0A5" RenderTransformOrigin="0.5,0.5" />
-                                <Rectangle Width="2.5" Height="18" Fill="#9AA0A5" RenderTransformOrigin="0.5,0.5">
+                                <!-- 白色六齿轮毂 -->
+                                <Ellipse Width="18" Height="18" Fill="#ECEAE2" Stroke="#B5B1A6" StrokeThickness="0.8"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Rectangle Width="2" Height="16" Fill="#2B2F35" RenderTransformOrigin="0.5,0.5"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Rectangle Width="2" Height="16" Fill="#2B2F35" RenderTransformOrigin="0.5,0.5"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Rectangle.RenderTransform>
                                         <RotateTransform Angle="60" />
                                     </Rectangle.RenderTransform>
                                 </Rectangle>
-                                <Rectangle Width="2.5" Height="18" Fill="#9AA0A5" RenderTransformOrigin="0.5,0.5">
+                                <Rectangle Width="2" Height="16" Fill="#2B2F35" RenderTransformOrigin="0.5,0.5"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Rectangle.RenderTransform>
                                         <RotateTransform Angle="120" />
                                     </Rectangle.RenderTransform>
                                 </Rectangle>
-                                <Ellipse Width="16" Height="16" Fill="#C7CCD0" Stroke="#8E9499" StrokeThickness="1" />
-                                <Ellipse Width="6" Height="6" Fill="#4E5459" />
+                                <Ellipse Width="12" Height="12" Fill="#ECEAE2"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Ellipse Width="6" Height="6" Fill="#1E2126"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Grid>
-                            <Grid x:Name="CassetteReelRightSpin" Width="54" Height="54" Canvas.Left="193" Canvas.Top="85">
-                                <Grid x:Name="CassetteReelRightTape" Width="54" Height="54">
-                                    <!-- 卷绕的磁带：外径 20、内孔 8；和带基同一块深灰料，接缝看不出来 -->
+                            <Grid x:Name="CassetteReelRightSpin" Width="54" Height="54" Canvas.Left="193" Canvas.Top="85"
+                                UseLayoutRounding="False">
+                                <Grid x:Name="CassetteReelRightTape" Width="54" Height="54" UseLayoutRounding="False">
                                     <Path Data="F0 M7,27 A20,20 0 1 1 47,27 A20,20 0 1 1 7,27 Z M19,27 A8,8 0 1 1 35,27 A8,8 0 1 1 19,27 Z"
-                                        Fill="#43474B" />
-                                    <!-- 卷层细纹：五道浅色同心圆，读出绕了多少圈，也让转动看得出来 -->
-                                    <Ellipse Width="38" Height="38" Stroke="#1CFFFFFF" StrokeThickness="0.75" />
-                                    <Ellipse Width="33" Height="33" Stroke="#24FFFFFF" StrokeThickness="0.75" />
-                                    <Ellipse Width="28" Height="28" Stroke="#1AFFFFFF" StrokeThickness="0.75" />
-                                    <Ellipse Width="23" Height="23" Stroke="#22FFFFFF" StrokeThickness="0.75" />
-                                    <Ellipse Width="19" Height="19" Stroke="#18FFFFFF" StrokeThickness="0.75" />
+                                        Fill="#2A2623" />
+                                    <Ellipse Width="36" Height="36" Stroke="#1EFFFFFF" StrokeThickness="0.8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse Width="32" Height="32" Stroke="#24FFFFFF" StrokeThickness="0.8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse Width="28" Height="28" Stroke="#1AFFFFFF" StrokeThickness="0.8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Ellipse Width="24" Height="24" Stroke="#22FFFFFF" StrokeThickness="0.8" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
-                                <Rectangle Width="2.5" Height="18" Fill="#9AA0A5" RenderTransformOrigin="0.5,0.5" />
-                                <Rectangle Width="2.5" Height="18" Fill="#9AA0A5" RenderTransformOrigin="0.5,0.5">
+                                <Ellipse Width="18" Height="18" Fill="#ECEAE2" Stroke="#B5B1A6" StrokeThickness="0.8"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Rectangle Width="2" Height="16" Fill="#2B2F35" RenderTransformOrigin="0.5,0.5"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Rectangle Width="2" Height="16" Fill="#2B2F35" RenderTransformOrigin="0.5,0.5"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Rectangle.RenderTransform>
                                         <RotateTransform Angle="60" />
                                     </Rectangle.RenderTransform>
                                 </Rectangle>
-                                <Rectangle Width="2.5" Height="18" Fill="#9AA0A5" RenderTransformOrigin="0.5,0.5">
+                                <Rectangle Width="2" Height="16" Fill="#2B2F35" RenderTransformOrigin="0.5,0.5"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Rectangle.RenderTransform>
                                         <RotateTransform Angle="120" />
                                     </Rectangle.RenderTransform>
                                 </Rectangle>
-                                <Ellipse Width="16" Height="16" Fill="#C7CCD0" Stroke="#8E9499" StrokeThickness="1" />
-                                <Ellipse Width="6" Height="6" Fill="#4E5459" />
+                                <Ellipse Width="12" Height="12" Fill="#ECEAE2"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Ellipse Width="6" Height="6" Fill="#1E2126"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Grid>
 
-                            <!--
-                                带基：绕在两个卷盘外圈的闭环履带。路径在 code-behind 里按带量半径
-                                重算：左盘外缘半圈 → 下切线 → 右盘外缘半圈 → 上切线，一笔闭合，
-                                没有端头；和卷盘同色，切点压在环的外缘上。
-                            -->
-                            <Path x:Name="CassetteTapeBridge" Stroke="#43474B" StrokeThickness="1.5"
+                            <!-- 带基：绕在两个卷盘外圈的闭环履带 -->
+                            <Path x:Name="CassetteTapeBridge" Stroke="#2A2623" StrokeThickness="1.5"
                                 StrokeLineJoin="Round" IsHitTestVisible="False" />
 
-                            <!--
-                                纸标签：覆盖磁带正面约七成的大张纸。只在左右两个磁轮处挖圆孔，
-                                中间留给专辑封面；圆孔尺寸与 code-behind 里给封面做的合成裁剪
-                                一致，两边对齐后一起缩放。
-                            -->
-                            <Path Data="F0 M78.5,58 H241.5 A2.5,2.5 0 0 1 244,60.5 V169.5 A2.5,2.5 0 0 1 241.5,172 H78.5 A2.5,2.5 0 0 1 76,169.5 V60.5 A2.5,2.5 0 0 1 78.5,58 Z M76,112 A24,24 0 1 1 124,112 A24,24 0 1 1 76,112 Z M196,112 A24,24 0 1 1 244,112 A24,24 0 1 1 196,112 Z">
+                            <!-- 纸标签：复古米白贴纸，只在左右两个磁轮处挖圆孔 -->
+                            <Path Data="F0 M76.5,54 H243.5 A2.5,2.5 0 0 1 246,56.5 V157.5 A2.5,2.5 0 0 1 243.5,160 H76.5 A2.5,2.5 0 0 1 74,157.5 V56.5 A2.5,2.5 0 0 1 76.5,54 Z M77,112 A23,23 0 1 1 123,112 A23,23 0 1 1 77,112 Z M197,112 A23,23 0 1 1 243,112 A23,23 0 1 1 197,112 Z">
                                 <Path.Fill>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#F8F5EC" Offset="0" />
-                                        <GradientStop Color="#F1EDE2" Offset="0.55" />
-                                        <GradientStop Color="#E9E4D6" Offset="1" />
+                                        <GradientStop Color="#F6F2E8" Offset="0" />
+                                        <GradientStop Color="#EDE7D8" Offset="0.6" />
+                                        <GradientStop Color="#E3DCCB" Offset="1" />
                                     </LinearGradientBrush>
                                 </Path.Fill>
                             </Path>
-                            <!-- 纸张外沿：一圈细描边，让标签从同色塑料壳上分离出来 -->
-                            <Border Canvas.Left="76" Canvas.Top="58" Width="168" Height="114" CornerRadius="2.5"
-                                BorderBrush="#D9D2C1" BorderThickness="1" IsHitTestVisible="False" />
-                            <!-- 卷带孔上的一层极淡玻璃 + 一圈切口阴影，滚轮在里面转 -->
-                            <Ellipse Canvas.Left="76" Canvas.Top="88" Width="48" Height="48"
-                                Stroke="#4A000000" StrokeThickness="1" IsHitTestVisible="False">
-                                <Ellipse.Fill>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#1AFFFFFF" Offset="0" />
-                                        <GradientStop Color="#08000000" Offset="0.55" />
-                                        <GradientStop Color="#00000000" Offset="1" />
+                            <!-- 复古磁带顶部的装饰色带：颜色由 code-behind 随封面主色动态切换 -->
+                            <Rectangle x:Name="CassetteLabelStripe" Canvas.Left="74" Canvas.Top="54" Width="172" Height="15" RadiusX="2" RadiusY="2">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#059669" Offset="0" />
+                                        <GradientStop Color="#10B981" Offset="0.55" />
+                                        <GradientStop Color="#047857" Offset="1" />
                                     </LinearGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
-                            <Ellipse Canvas.Left="196" Canvas.Top="88" Width="48" Height="48"
-                                Stroke="#4A000000" StrokeThickness="1" IsHitTestVisible="False">
-                                <Ellipse.Fill>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="#1AFFFFFF" Offset="0" />
-                                        <GradientStop Color="#08000000" Offset="0.55" />
-                                        <GradientStop Color="#00000000" Offset="1" />
-                                    </LinearGradientBrush>
-                                </Ellipse.Fill>
-                            </Ellipse>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <Rectangle x:Name="CassetteLabelStripeAccent" Canvas.Left="74" Canvas.Top="69" Width="172" Height="2" Fill="#34D399" />
 
-                            <!-- 标签印刷：只占纸标签左右两条留白，不被封面盖住 -->
-                            <TextBlock Canvas.Left="82" Canvas.Top="63" FontSize="4.5" Foreground="#8D8678"
-                                Text="STEREO" IsHitTestVisible="False" />
-                            <TextBlock Canvas.Left="82" Canvas.Top="70.5" FontSize="4" Foreground="#938C7D"
-                                Text="TYPE II" IsHitTestVisible="False" />
-                            <TextBlock Canvas.Left="206" Canvas.Top="63" Width="34" FontSize="4.5" Foreground="#8D8678"
-                                TextAlignment="Right" Text="60 MIN" IsHitTestVisible="False" />
-                            <TextBlock Canvas.Left="206" Canvas.Top="70.5" Width="34" FontSize="4" Foreground="#938C7D"
-                                TextAlignment="Right" Text="SIDE A" IsHitTestVisible="False" />
+                            <!-- 纸标签顶栏文字（印在装饰色带上） -->
+                            <TextBlock Canvas.Left="80" Canvas.Top="57" FontSize="5.5" FontWeight="SemiBold"
+                                Foreground="#F2FFFFFF" Text="HIGH BIAS · TYPE II" IsHitTestVisible="False" />
+                            <TextBlock Canvas.Left="202" Canvas.Top="57" Width="38" FontSize="5.5" FontWeight="SemiBold"
+                                Foreground="#F2FFFFFF" TextAlignment="Right" Text="C-60  A" IsHitTestVisible="False" />
 
-                            <!-- 曲名与歌手印在纸标签下沿：跟着磁带一起滑出，不再印在机器上 -->
-                            <TextBlock x:Name="CassetteTitleText" Canvas.Left="76" Canvas.Top="154" Width="168"
-                                FontSize="7" FontWeight="SemiBold" Foreground="#6B6455" TextAlignment="Center"
+                            <!-- 中间视窗凹槽框（衬托封面，上方略微上移为下方曲名歌手留足空间） -->
+                            <Border Canvas.Left="129" Canvas.Top="74" Width="62" Height="62" CornerRadius="3"
+                                Background="#1C1F24" BorderBrush="#C8C0AE" BorderThickness="1" IsHitTestVisible="False" />
+
+                            <!-- 卷带孔凹槽阴影圈 -->
+                            <Ellipse Canvas.Left="77" Canvas.Top="89" Width="46" Height="46"
+                                Stroke="#66000000" StrokeThickness="1.2" IsHitTestVisible="False" />
+                            <Ellipse Canvas.Left="197" Canvas.Top="89" Width="46" Height="46"
+                                Stroke="#66000000" StrokeThickness="1.2" IsHitTestVisible="False" />
+
+                            <!-- 曲名与歌手印在纸标签下沿 -->
+                            <TextBlock x:Name="CassetteTitleText" Canvas.Left="76" Canvas.Top="139" Width="168"
+                                FontSize="6.5" FontWeight="SemiBold" Foreground="#262420" TextAlignment="Center"
                                 TextTrimming="CharacterEllipsis" MaxLines="1"
                                 Text="{x:Bind Player.Title, Mode=OneWay}" IsHitTestVisible="False" />
-                            <TextBlock x:Name="CassetteArtistText" Canvas.Left="76" Canvas.Top="163.5" Width="168"
-                                FontSize="5.5" Foreground="#8A8273" TextAlignment="Center"
+                            <TextBlock x:Name="CassetteArtistText" Canvas.Left="76" Canvas.Top="148.5" Width="168"
+                                FontSize="5.5" Foreground="#524C41" TextAlignment="Center"
                                 TextTrimming="CharacterEllipsis" MaxLines="1"
                                 Text="{x:Bind Player.ArtistText, Mode=OneWay}" IsHitTestVisible="False" />
+
+                            <!-- 标志性的磁带底部梯形凸起（带主导轴孔与定位孔） -->
+                            <Path Data="M104,184 L112,165 H208 L216,184 Z"
+                                Fill="#292D33" Stroke="#141619" StrokeThickness="1" />
+                            <Line X1="113" Y1="166" X2="207" Y2="166" Stroke="#2AFFFFFF" StrokeThickness="0.8" />
+                            <!-- 梯形上的四个经典定位/压带孔 -->
+                            <Ellipse Width="5.5" Height="5.5" Canvas.Left="120" Canvas.Top="173" Fill="#111316" Stroke="#444A52" StrokeThickness="0.6" />
+                            <Ellipse Width="4" Height="4" Canvas.Left="138" Canvas.Top="174.5" Fill="#111316" />
+                            <Ellipse Width="4" Height="4" Canvas.Left="178" Canvas.Top="174.5" Fill="#111316" />
+                            <Ellipse Width="5.5" Height="5.5" Canvas.Left="194.5" Canvas.Top="173" Fill="#111316" Stroke="#444A52" StrokeThickness="0.6" />
                         </Canvas>
 
                         <!--
@@ -778,8 +796,8 @@
                             <Ellipse Width="12" Height="12" Canvas.Left="94" Canvas.Top="106" Stroke="#8A6A38"
                                 StrokeThickness="1">
                                 <Ellipse.Fill>
-                                    <RadialGradientBrush Center="0.35,0.3" GradientOrigin="0.35,0.3"
-                                        RadiusX="0.8" RadiusY="0.8">
+                                    <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.45,0.45"
+                                        RadiusX="0.65" RadiusY="0.65">
                                         <GradientStop Color="#F2DDB0" Offset="0" />
                                         <GradientStop Color="#C9A76E" Offset="0.65" />
                                         <GradientStop Color="#9A7A45" Offset="1" />
@@ -789,8 +807,8 @@
                             <Ellipse Width="12" Height="12" Canvas.Left="214" Canvas.Top="106" Stroke="#8A6A38"
                                 StrokeThickness="1">
                                 <Ellipse.Fill>
-                                    <RadialGradientBrush Center="0.35,0.3" GradientOrigin="0.35,0.3"
-                                        RadiusX="0.8" RadiusY="0.8">
+                                    <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.45,0.45"
+                                        RadiusX="0.65" RadiusY="0.65">
                                         <GradientStop Color="#F2DDB0" Offset="0" />
                                         <GradientStop Color="#C9A76E" Offset="0.65" />
                                         <GradientStop Color="#9A7A45" Offset="1" />
@@ -862,11 +880,24 @@
 
                         <!-- 曲名与歌手印在磁带的纸标签上，仓门下方只留出厂印刷 -->
 
-                        <!-- 出厂印刷 -->
-                        <TextBlock Canvas.Left="56" Canvas.Top="28" FontSize="6.5" Foreground="#55595C"
-                            Text="BOWEN" IsHitTestVisible="False" />
-                        <TextBlock Canvas.Left="212" Canvas.Top="224" FontSize="5.5" Foreground="#6A6E72"
-                            Text="AUTO REVERSE" IsHitTestVisible="False" />
+                        <!-- 出厂丝印与中控指示区：消除窗下空白，增强随身听硬件质感 -->
+                        <TextBlock Canvas.Left="56" Canvas.Top="28" FontSize="6.5" FontWeight="SemiBold"
+                            Foreground="#8C9196" Text="BOWEN WALKMAN" IsHitTestVisible="False" />
+                        <TextBlock Canvas.Left="208" Canvas.Top="28.5" Width="56" FontSize="5.5"
+                            TextAlignment="Right" Foreground="#7A7F84" Text="STEREO" IsHitTestVisible="False" />
+
+                        <!-- 仓窗下方的中控条：绿色 OPERATE 指示灯 + AUTO REVERSE 丝印 -->
+                        <Ellipse Width="5" Height="5" Canvas.Left="62" Canvas.Top="207" Fill="#34D399" IsHitTestVisible="False" />
+                        <Ellipse Width="9" Height="9" Canvas.Left="60" Canvas.Top="205" Fill="#4034D399" IsHitTestVisible="False" />
+                        <TextBlock Canvas.Left="72" Canvas.Top="205.5" FontSize="5.5" Foreground="#8C9196"
+                            Text="OPERATE" IsHitTestVisible="False" />
+
+                        <TextBlock Canvas.Left="196" Canvas.Top="205.5" Width="64" FontSize="5.5"
+                            TextAlignment="Right" Foreground="#7E8388" Text="AUTO REVERSE" IsHitTestVisible="False" />
+
+                        <!-- 凹陷式机械按键槽：让 4 颗实体按键像嵌在机身里的琴键 -->
+                        <Border Canvas.Left="56" Canvas.Top="242" Width="208" Height="34" CornerRadius="5"
+                            Background="#15171A" BorderBrush="#38FFFFFF" BorderThickness="0,0,0,1" IsHitTestVisible="False" />
 
                         <!-- 底部机械按键：上一首 / 播放 / 停止 / 下一首 -->
                         <Button x:Name="CassettePreviousButton" Canvas.Left="61" Canvas.Top="246" Width="40" Height="26"
@@ -899,15 +930,15 @@
                             AutomationProperties.Name="播放或暂停" ToolTipService.ToolTip="播放或暂停 (Space)">
                             <Button.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#F26454" Offset="0" />
-                                    <GradientStop Color="#D8352A" Offset="0.45" />
-                                    <GradientStop Color="#AC2018" Offset="1" />
+                                    <GradientStop Color="#22C58B" Offset="0" />
+                                    <GradientStop Color="#059669" Offset="0.45" />
+                                    <GradientStop Color="#047857" Offset="1" />
                                 </LinearGradientBrush>
                             </Button.Background>
                             <Button.BorderBrush>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#FF8A7D" Offset="0" />
-                                    <GradientStop Color="#8E1C15" Offset="1" />
+                                    <GradientStop Color="#6EE7B7" Offset="0" />
+                                    <GradientStop Color="#065F46" Offset="1" />
                                 </LinearGradientBrush>
                             </Button.BorderBrush>
                             <Grid>

@@ -69,8 +69,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private Border? _customShellDot;
     private Color? _autoShellColor;
     private int _autoShellRequest;
+    private int _cassetteTapeColorRequest;
     private readonly CoverPaletteLoader _paletteLoader;
     private readonly CoverPaletteLoader _shellPaletteLoader;
+    private readonly CoverPaletteLoader _cassetteTapePaletteLoader;
     private Color? _autoSolidColor;
     private int _autoColorRequest;
     private readonly SolidColorBrush _solidBackgroundBrush = new(Color.FromArgb(0xFF, 0x0B, 0x12, 0x22));
@@ -278,6 +280,9 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             (Application.Current.Resources["BowenLoggerFactory"] as ILoggerFactory)?.CreateLogger<CoverPaletteLoader>());
         // 外壳自动取色单独一份：与纯色背景同时开启时，两边的请求不会互相取消。
         _shellPaletteLoader = new CoverPaletteLoader(
+            (Application.Current.Resources["BowenLoggerFactory"] as ILoggerFactory)?.CreateLogger<CoverPaletteLoader>());
+        // 磁带色带单独跟随专辑封面取色，与外壳自定义颜色解耦。
+        _cassetteTapePaletteLoader = new CoverPaletteLoader(
             (Application.Current.Resources["BowenLoggerFactory"] as ILoggerFactory)?.CreateLogger<CoverPaletteLoader>());
         // 海报单独一份取色器：对话框里的请求不能取消歌词页正在进行的自动取色。
         _posterPaletteLoader = new CoverPaletteLoader(
@@ -802,6 +807,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         {
             _ = RefreshSolidColorAsync();
             _ = RefreshShellColorAsync();
+            _ = RefreshCassetteTapeColorAsync();
         }
 
 
@@ -986,6 +992,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         CoverSwapLabel.Background = cassette ? null : _coverSwapLabelBackground;
         ApplyShellColor();
         if ((mp3 || cassette) && ShellColorAuto) _ = RefreshShellColorAsync();
+        if (cassette) _ = RefreshCassetteTapeColorAsync();
         // 随身听与磁带的专辑图都不铺满封面槽，底色会从机身周围透出来，必须清掉。
         if (!_entranceActive)
         {
@@ -1048,9 +1055,9 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         CornerRadius frameRadius;
         if (cassette)
         {
-            labelWidth = Math.Round(size * 0.2875);
+            labelWidth = Math.Round(size * 0.18125);
             labelHeight = labelWidth;
-            frameRadius = new CornerRadius(Math.Max(1.5, Math.Round(size * 0.00625)));
+            frameRadius = new CornerRadius(Math.Max(2, Math.Round(size * 0.0078)));
         }
         else if (mp3)
         {
@@ -1081,7 +1088,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             CoverFrame.HorizontalAlignment = HorizontalAlignment.Left;
             CoverFrame.VerticalAlignment = VerticalAlignment.Top;
             CoverFrame.Margin = new Thickness(
-                Math.Round(size * 0.35625), Math.Round(size * 0.19375), 0, 0);
+                Math.Round(size * 0.409375), Math.Round(size * 0.2375), 0, 0);
         }
         else if (mp3)
         {
@@ -1103,9 +1110,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         CoverSwapLabel.VerticalAlignment = CoverFrame.VerticalAlignment;
         CoverSwapLabel.Margin = CoverFrame.Margin;
 
-        // 磁带纸标签的开窗要跟着尺寸重算；切回其它样式时把裁剪清掉。
-        if (cassette) ApplyCassetteLabelClip(size);
-        else ClearCassetteLabelClip();
+        // 新版磁带封面已完全收在左右两卷盘之间的独立视窗内，不再与卷盘重叠，无需做圆形挖空裁剪。
+        ClearCassetteLabelClip();
 
         for (var index = 0; index < _vinylGrooves.Count; index++)
         {
@@ -2527,6 +2533,40 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             },
         };
         CassetteDoor.BorderBrush = new SolidColorBrush(Mix(baseColor, Colors.Black, 0.30));
+    }
+
+    /// <summary>磁带标签色带始终跟随专辑封面取色，与播放器外壳自定义颜色独立。</summary>
+    private async Task RefreshCassetteTapeColorAsync()
+    {
+        if (Lyrics.CoverStyle != LyricsCoverStyle.Cassette)
+        {
+            return;
+        }
+
+        var request = ++_cassetteTapeColorRequest;
+        var seeds = await _cassetteTapePaletteLoader.LoadAsync(Player.CurrentTrackId ?? 0, Player.CurrentCoverUri);
+
+        if (request != _cassetteTapeColorRequest || Lyrics.CoverStyle != LyricsCoverStyle.Cassette)
+        {
+            return;
+        }
+
+        var baseColor = seeds.Count > 0
+            ? Color.FromArgb(0xFF, seeds[0].R, seeds[0].G, seeds[0].B)
+            : Color.FromArgb(0xFF, 0x05, 0x96, 0x69);
+
+        CassetteLabelStripe.Fill = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0),
+            EndPoint = new Point(1, 0),
+            GradientStops =
+            {
+                new GradientStop { Color = Mix(baseColor, Colors.Black, 0.14), Offset = 0 },
+                new GradientStop { Color = Mix(baseColor, Colors.White, 0.08), Offset = 0.55 },
+                new GradientStop { Color = Mix(baseColor, Colors.Black, 0.30), Offset = 1 },
+            },
+        };
+        CassetteLabelStripeAccent.Fill = new SolidColorBrush(Mix(baseColor, Colors.White, 0.25));
     }
 
     private static Color Mix(Color from, Color to, double amount)
