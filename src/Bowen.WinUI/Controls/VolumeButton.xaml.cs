@@ -27,6 +27,9 @@ namespace Bowen.WinUI.Controls;
 /// </remarks>
 public sealed partial class VolumeButton : UserControl
 {
+    /// <summary>滚轮每格调整的音量步进，与快捷键保持一致。</summary>
+    private const double WheelVolumeStep = 5;
+
     /// <summary>鼠标移开之后多久收起滑条。</summary>
     private static readonly TimeSpan PointerLeaveDelay = TimeSpan.FromMilliseconds(250);
 
@@ -56,6 +59,7 @@ public sealed partial class VolumeButton : UserControl
         VolumePopupHost.AddHandler(PointerEnteredEvent, new PointerEventHandler(OnVolumePointerEntered), true);
         VolumePopupHost.AddHandler(PointerExitedEvent, new PointerEventHandler(OnVolumePointerExited), true);
         VolumePopupHost.AddHandler(PointerMovedEvent, new PointerEventHandler(OnVolumePointerMoved), true);
+        VolumePopupHost.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(OnVolumePointerWheelChanged), true);
         VolumeSlider.AddHandler(PointerPressedEvent, new PointerEventHandler(OnVolumeSliderPressed), true);
         VolumeSlider.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnVolumeSliderReleased), true);
         VolumeSlider.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnVolumeSliderReleased), true);
@@ -208,6 +212,30 @@ public sealed partial class VolumeButton : UserControl
     {
         _pointerOver = false;
         ScheduleVolumeClose();
+    }
+
+    private void OnVolumePointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if (ViewModel is not { } source)
+        {
+            return;
+        }
+
+        var wheelDelta = e.GetCurrentPoint(VolumePopupHost).Properties.MouseWheelDelta;
+        if (wheelDelta == 0)
+        {
+            return;
+        }
+
+        // 静音且音量已在 100 时向上滚，单靠赋值不会触发 OnVolumeChanged，先解除静音。
+        if (source.IsMuted && wheelDelta > 0)
+        {
+            source.ToggleMute();
+        }
+
+        var step = wheelDelta > 0 ? WheelVolumeStep : -WheelVolumeStep;
+        source.Volume = Math.Clamp(source.Volume + step, VolumeSlider.Minimum, VolumeSlider.Maximum);
+        e.Handled = true;
     }
 
     /// <summary>点击图标 = 静音开关。滑条不在这里开 —— 悬停与上/下键各有一条路。</summary>
