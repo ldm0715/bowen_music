@@ -55,6 +55,33 @@ public sealed partial class PlaylistDetailPage : Page, INavigationAware, INaviga
 
     private void OnTrackInvoked(object? sender, Track track) => ViewModel.PlayCommand.Execute(track);
 
+    private async void OnReorderTracksClick(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.BeginReorderAsync();
+    }
+
+    private void OnTrackMoved(object? sender, (int OldIndex, int NewIndex) e)
+        => ViewModel.MoveTrack(e.OldIndex, e.NewIndex);
+
+    private void OnTrackQuickMoveRequested(object? sender, (Track Track, TrackMoveDirection Direction) e)
+    {
+        switch (e.Direction)
+        {
+            case TrackMoveDirection.Top:
+                ViewModel.MoveTrackToTop(e.Track);
+                break;
+            case TrackMoveDirection.Up:
+                ViewModel.MoveTrackUp(e.Track);
+                break;
+            case TrackMoveDirection.Down:
+                ViewModel.MoveTrackDown(e.Track);
+                break;
+            case TrackMoveDirection.Bottom:
+                ViewModel.MoveTrackToBottom(e.Track);
+                break;
+        }
+    }
+
     /// <summary>
     /// 收藏 / 取消收藏。
     /// </summary>

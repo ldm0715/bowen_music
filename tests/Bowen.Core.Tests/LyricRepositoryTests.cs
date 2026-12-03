@@ -129,6 +129,8 @@ public sealed class LyricRepositoryTests
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task RemovePlaylistMusicAsync(long playlistId, IReadOnlyList<long> musicIds,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task SortPlaylistMusicAsync(long playlistId, IReadOnlyList<long> musicIds,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ShareOutcome> ReportTrackShareAsync(long musicId,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<string>> GetSearchSuggestionsAsync(string keyword, CancellationToken cancellationToken = default) => throw new NotSupportedException();

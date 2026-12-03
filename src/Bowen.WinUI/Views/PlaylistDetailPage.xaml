@@ -178,6 +178,12 @@
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
 
+                        <MenuFlyoutItem Click="OnReorderTracksClick" Text="调整歌曲顺序">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8CB;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+
                         <MenuFlyoutItem Click="OnDeletePlaylistClick" Text="删除">
                             <MenuFlyoutItem.Icon>
                                 <PathIcon Data="{StaticResource IconDelete}" />
@@ -212,7 +218,51 @@
             ShowAddAll="True"
             ShowLoadedCount="True"
             SummaryText="{x:Bind ViewModel.CountText, Mode=OneWay}"
-            Target="{x:Bind PlaylistTracksList}" />
+            Target="{x:Bind PlaylistTracksList}"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowNormalToolbar), Mode=OneWay}" />
+
+        <Grid
+            Grid.Row="2"
+            Margin="0,16,0,8"
+            ColumnSpacing="12"
+            Visibility="{x:Bind local:Formats.Visible(ViewModel.IsReordering), Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock
+                Grid.Column="0"
+                Margin="{StaticResource SpaceRowPadding}"
+                VerticalAlignment="Center"
+                Style="{StaticResource BowenPageStatusStrong}"
+                Text="{x:Bind ViewModel.ReorderStatusText, Mode=OneWay}" />
+
+            <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button Content="一键排序" IsEnabled="{x:Bind ViewModel.IsReordering, Mode=OneWay}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Command="{x:Bind ViewModel.SortTracksByTitleCommand}" Text="按歌名排序" />
+                            <MenuFlyoutItem Command="{x:Bind ViewModel.SortTracksByArtistCommand}" Text="按歌手排序" />
+                            <MenuFlyoutItem Command="{x:Bind ViewModel.ReverseTracksCommand}" Text="倒序当前列表" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+
+                <Button
+                    Command="{x:Bind ViewModel.SaveReorderCommand}"
+                    Content="保存"
+                    IsEnabled="{x:Bind ViewModel.CanSaveReorder, Mode=OneWay}"
+                    Style="{StaticResource AccentButtonStyle}" />
+
+                <Button
+                    Command="{x:Bind ViewModel.CancelReorderCommand}"
+                    Content="取消" />
+            </StackPanel>
+        </Grid>
 
         <controls:TrackListView
             x:Name="PlaylistTracksList"
@@ -220,7 +270,10 @@
             HasMore="{x:Bind ViewModel.HasMore, Mode=OneWay}"
             ItemsSource="{x:Bind ViewModel.Tracks}"
             LoadMoreCommand="{x:Bind ViewModel.LoadMoreCommand}"
-            TrackInvoked="OnTrackInvoked">
+            IsReordering="{x:Bind ViewModel.IsReordering, Mode=OneWay}"
+            TrackInvoked="OnTrackInvoked"
+            TrackMoved="OnTrackMoved"
+            TrackQuickMoveRequested="OnTrackQuickMoveRequested">
             <controls:TrackListView.Footer>
                 <controls:PagingEndNote
                     RetryCommand="{x:Bind ViewModel.LoadMoreCommand}"

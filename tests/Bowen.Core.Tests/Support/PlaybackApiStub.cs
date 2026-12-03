@@ -111,6 +111,12 @@ internal sealed class PlaybackApiStub : IBodianApi
             CancellationToken cancellationToken = default)
             => RemovePlaylistMusic(playlistId, musicIds, cancellationToken);
 
+        public Func<long, IReadOnlyList<long>, CancellationToken, Task> SortPlaylistMusic { get; set; } =
+            (_, _, _) => throw new NotSupportedException();
+        public Task SortPlaylistMusicAsync(long playlistId, IReadOnlyList<long> musicIds,
+            CancellationToken cancellationToken = default)
+            => SortPlaylistMusic(playlistId, musicIds, cancellationToken);
+
         public Func<long, CancellationToken, Task<ShareOutcome>> ReportShare { get; set; } =
             (_, _) => throw new NotSupportedException();
         public Task<ShareOutcome> ReportTrackShareAsync(long musicId, CancellationToken cancellationToken = default)

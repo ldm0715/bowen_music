@@ -16,6 +16,15 @@ using Microsoft.UI.Xaml.Media.Animation;
 
 namespace Bowen.WinUI.Controls;
 
+/// <summary>排序模式下行尾快捷菜单的移动方向。</summary>
+public enum TrackMoveDirection
+{
+    Top,
+    Up,
+    Down,
+    Bottom,
+}
+
 /// <summary>
 /// 曲目列表。搜索页、我喜欢的页、歌单详情页等共用。
 /// </summary>
@@ -122,6 +131,13 @@ public sealed partial class TrackListView : UserControl
     /// <c>DependencyPropertyKey</c> 这个 WinUI 版本里取不到（仓库里也没有先例）。
     /// <c>x:Bind</c> 的 OneWay 只读不写，这样够用。
     /// </remarks>
+    public static readonly DependencyProperty IsReorderingProperty =
+        DependencyProperty.Register(
+            nameof(IsReordering),
+            typeof(bool),
+            typeof(TrackListView),
+            new PropertyMetadata(false, OnIsReorderingChanged));
+
     public static readonly DependencyProperty SelectionCountProperty =
         DependencyProperty.Register(
             nameof(SelectionCount), typeof(int), typeof(TrackListView), new PropertyMetadata(0));
@@ -181,6 +197,10 @@ public sealed partial class TrackListView : UserControl
     /// 代价是列表重建后引用失效 —— 那正是「刷新要退出多选」这条约定的由来，见 <see cref="Rebuild"/>。
     /// </remarks>
     private readonly HashSet<TrackRow> _selected = [];
+    private bool _syncingRows;
+    private bool _syncingFromDrag;
+    private int _pendingDragOldIndex = -1;
+    private TrackRow? _pendingDragRow;
 
     public TrackListView()
     {
@@ -192,6 +212,7 @@ public sealed partial class TrackListView : UserControl
         LocateCurrentHost.Translation = new Vector3(0, 0, QuickActionsLift);
         ApplyListPadding();
 
+        Rows.CollectionChanged += OnRowsCollectionChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         List.LayoutUpdated += OnListLayoutUpdated;
@@ -202,6 +223,10 @@ public sealed partial class TrackListView : UserControl
 
     /// <summary>选中项或选择模式变了。</summary>
     public event EventHandler? SelectionChanged;
+
+    public event EventHandler<(int OldIndex, int NewIndex)>? TrackMoved;
+
+    public event EventHandler<(Track Track, TrackMoveDirection Direction)>? TrackQuickMoveRequested;
 
     /// <summary>投影出来的行。绑到内部 <c>ListView.ItemsSource</c>。</summary>
     public ObservableCollection<TrackRow> Rows { get; } = [];
@@ -246,6 +271,12 @@ public sealed partial class TrackListView : UserControl
     {
         get => (bool)GetValue(IsSelectionModeProperty);
         set => SetValue(IsSelectionModeProperty, value);
+    }
+
+    public bool IsReordering
+    {
+        get => (bool)GetValue(IsReorderingProperty);
+        set => SetValue(IsReorderingProperty, value);
     }
 
     public int SelectionCount
@@ -387,6 +418,28 @@ public sealed partial class TrackListView : UserControl
 
     private void OnSourceCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (e.Action == NotifyCollectionChangedAction.Move
+            && e.OldStartingIndex >= 0 && e.OldStartingIndex < Rows.Count
+            && e.NewStartingIndex >= 0 && e.NewStartingIndex < Rows.Count)
+        {
+            if (_syncingFromDrag)
+            {
+                return;
+            }
+
+            _syncingRows = true;
+            try
+            {
+                Rows.Move(e.OldStartingIndex, e.NewStartingIndex);
+                RefreshOrdinals();
+            }
+            finally
+            {
+                _syncingRows = false;
+            }
+
+            return;
+        }
         // 只有「追加」能安全地增量处理：序号不变、滚动位置不丢。
         //
         // 其余动作（删除 / 移动 / 重置）都会让后面所有行的序号变掉，而序号是 init 属性，
@@ -402,7 +455,8 @@ public sealed partial class TrackListView : UserControl
                     // 全部曲目会让分页开销随总结果数平方增长。
                     row.IsCurrent = row.Source.Id == _nowPlaying?.CurrentTrackId;
                     row.IsSelectionMode = IsSelectionMode;
-                    Rows.Add(row);
+                    row.IsReordering = IsReordering;
+                    _syncingRows = true; try { Rows.Add(row); } finally { _syncingRows = false; }
                 }
             }
 
@@ -422,7 +476,7 @@ public sealed partial class TrackListView : UserControl
         // 这也是「刷新前必须先退出多选」那条约定的由来：留着计数就是错的。
         CancelPendingFlash();
         _selected.Clear();
-        Rows.Clear();
+        _pendingDragOldIndex = -1; _pendingDragRow = null; _syncingRows = true; try { Rows.Clear(); } finally { _syncingRows = false; }
 
         if (ItemsSource is IEnumerable items)
         {
@@ -434,7 +488,8 @@ public sealed partial class TrackListView : UserControl
                 {
                     // 重建时列表可能正处在多选态（换了 ItemsSource 但没退出），新行要跟上。
                     row.IsSelectionMode = IsSelectionMode;
-                    Rows.Add(row);
+                    row.IsReordering = IsReordering;
+                    _syncingRows = true; try { Rows.Add(row); } finally { _syncingRows = false; }
                     ordinal++;
                 }
             }
@@ -1090,6 +1145,91 @@ public sealed partial class TrackListView : UserControl
     }
 
     /// <summary>把计数、「是不是全选」刷出去，并通知订阅方。</summary>
+    private static void OnIsReorderingChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        => ((TrackListView)d).ApplyReorderingMode();
+
+    private void ApplyReorderingMode()
+    {
+        var on = IsReordering;
+        if (on && IsSelectionMode)
+        {
+            IsSelectionMode = false;
+        }
+
+        List.CanReorderItems = on;
+        List.AllowDrop = on;
+        List.IsItemClickEnabled = !on;
+        _pendingDragOldIndex = -1;
+        _pendingDragRow = null;
+
+        foreach (var row in Rows)
+        {
+            row.IsReordering = on;
+        }
+    }
+
+    private void OnRowsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_syncingRows || !IsReordering)
+        {
+            return;
+        }
+
+        if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems is { Count: 1 } && e.OldItems[0] is TrackRow removed)
+        {
+            _pendingDragOldIndex = e.OldStartingIndex;
+            _pendingDragRow = removed;
+            return;
+        }
+
+        if (e.Action == NotifyCollectionChangedAction.Add
+            && _pendingDragRow is not null
+            && e.NewItems is { Count: 1 }
+            && ReferenceEquals(e.NewItems[0], _pendingDragRow))
+        {
+            var oldIndex = _pendingDragOldIndex;
+            var newIndex = e.NewStartingIndex;
+            _pendingDragOldIndex = -1;
+            _pendingDragRow = null;
+
+            RefreshOrdinals();
+
+            if (oldIndex >= 0 && newIndex >= 0 && oldIndex != newIndex)
+            {
+                _syncingFromDrag = true;
+                try
+                {
+                    TrackMoved?.Invoke(this, (oldIndex, newIndex));
+                }
+                finally
+                {
+                    _syncingFromDrag = false;
+                }
+            }
+        }
+    }
+
+    private void RefreshOrdinals()
+    {
+        for (var i = 0; i < Rows.Count; i++)
+        {
+            Rows[i].Ordinal = i + 1;
+        }
+    }
+
+    private void OnQuickMoveTopClick(object sender, RoutedEventArgs e) => RaiseQuickMove(sender, TrackMoveDirection.Top);
+    private void OnQuickMoveUpClick(object sender, RoutedEventArgs e) => RaiseQuickMove(sender, TrackMoveDirection.Up);
+    private void OnQuickMoveDownClick(object sender, RoutedEventArgs e) => RaiseQuickMove(sender, TrackMoveDirection.Down);
+    private void OnQuickMoveBottomClick(object sender, RoutedEventArgs e) => RaiseQuickMove(sender, TrackMoveDirection.Bottom);
+
+    private void RaiseQuickMove(object sender, TrackMoveDirection direction)
+    {
+        if (sender is FrameworkElement { Tag: TrackRow row })
+        {
+            TrackQuickMoveRequested?.Invoke(this, (row.Source, direction));
+        }
+    }
+
     private void SyncSelectionState()
     {
         SelectionCount = _selected.Count;

@@ -909,6 +909,36 @@ public sealed class BodianApi : IBodianApi
         CancellationToken cancellationToken = default) =>
         WritePlaylistMusicAsync(Endpoints.PlaylistMusicDelete, playlistId, musicIds, "删歌", cancellationToken);
 
+    public async Task SortPlaylistMusicAsync(long playlistId, IReadOnlyList<long> musicIds,
+        CancellationToken cancellationToken = default)
+    {
+        EnsurePlaylistId(playlistId);
+        ArgumentNullException.ThrowIfNull(musicIds);
+        if (musicIds.Count < 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(musicIds), musicIds.Count, "排序至少需要 2 首曲目。");
+        }
+
+        foreach (var musicId in musicIds)
+        {
+            if (musicId <= 0) throw new ArgumentOutOfRangeException(nameof(musicIds), musicId, "曲目 id 必须是正数");
+        }
+
+        RequireAuthenticated();
+        var revision = _session.Revision;
+        var body = new PlaylistMusicBody { PlayListId = playlistId, MusicIdList = [.. musicIds] };
+        var envelope = await _transport.SendAsync(new BodianRequest
+        {
+            Path = Endpoints.PlaylistMusicSort,
+            Verb = BodianHttpVerb.Post,
+            Signed = true,
+            JsonBody = JsonSerializer.Serialize(body, BodianJsonContext.Default.PlaylistMusicBody),
+        }, BodianJsonContext.Default.JsonElement, cancellationToken).ConfigureAwait(false);
+        _logger.LogInformation("歌单排序请求已受理：歌单 {PlaylistId}，共 {Count} 首，接口 {Path}，业务码 {Code}，reqId {RequestId}",
+            playlistId, musicIds.Count, Endpoints.PlaylistMusicSort, envelope.Code, envelope.RequestId);
+        if (revision != _session.Revision) throw new InvalidOperationException("登录状态已改变，请重新检查歌单。");
+    }
+
     /// <summary>单次条数的上下限来自文档 2.4。</summary>
     private const int MaxPlaylistMusicBatch = 100;
 

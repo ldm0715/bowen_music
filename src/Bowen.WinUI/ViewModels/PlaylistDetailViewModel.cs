@@ -54,6 +54,9 @@ public sealed partial class PlaylistDetailViewModel : PlaylistTracksViewModel
     /// <summary>详情响应。收藏/取消后靠它就地重算副标题，**不为一个计数再打一次请求**。</summary>
     private Playlist? _info;
 
+    /// <summary>进入排序模式时的曲目顺序快照，用于取消或保存失败时比对与还原。</summary>
+    private Track[]? _reorderSnapshot;
+
     public PlaylistDetailViewModel(
         IBodianApi api,
         PlaybackCoordinator coordinator,
@@ -193,6 +196,274 @@ public sealed partial class PlaylistDetailViewModel : PlaylistTracksViewModel
     /// 按钮晚一点出现，好过先出现再消失。
     /// </remarks>
     public long RemovablePlaylistId => IsOwnPlaylist ? PlaylistId : 0;
+
+    // ── 排序模式 ────────────────────────────────────────────────────────
+
+    /// <summary>当前是否处于「调整歌曲顺序」模式。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSaveReorder))]
+    [NotifyPropertyChangedFor(nameof(ReorderStatusText))]
+    [NotifyPropertyChangedFor(nameof(ShowNormalToolbar))]
+    public partial bool IsReordering { get; set; }
+
+    /// <summary>非排序态时显示常规工具栏。</summary>
+    public bool ShowNormalToolbar => !IsReordering;
+
+    /// <summary>正在拉取全量分页或正在提交排序请求。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSaveReorder))]
+    [NotifyPropertyChangedFor(nameof(ReorderStatusText))]
+    public partial bool IsReorderBusy { get; set; }
+
+    /// <summary>当前曲目顺序与进入排序模式前是否发生了变化。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSaveReorder))]
+    [NotifyPropertyChangedFor(nameof(ReorderStatusText))]
+    public partial bool HasReorderChanges { get; set; }
+
+    /// <summary>保存排序按钮是否可用。</summary>
+    public bool CanSaveReorder => IsReordering && HasReorderChanges && !IsReorderBusy;
+
+    /// <summary>排序操作条左侧的状态提示文案。</summary>
+    public string ReorderStatusText => IsReorderBusy
+        ? (IsReordering ? "正在保存顺序…" : "正在加载全部曲目…")
+        : HasReorderChanges
+            ? "已调整顺序，点击保存生效"
+            : "拖动曲目或使用右侧按钮调整顺序";
+
+    /// <summary>
+    /// 进入排序模式。由于服务端排序接口要求传入全量有序 <c>musicIdList</c>，
+    /// 若当前仍有未加载分页，会先静默拉完剩余页，避免提交时丢失未加载的曲目。
+    /// </summary>
+    public async Task<bool> BeginReorderAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsOwnPlaylist || PlaylistId <= 0 || IsReordering || IsReorderBusy)
+        {
+            return false;
+        }
+
+        if (HasMore)
+        {
+            IsReorderBusy = true;
+            try
+            {
+                await LoadAllAsync(int.MaxValue, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+            finally
+            {
+                IsReorderBusy = false;
+            }
+
+            if (HasMore)
+            {
+                _notice.Show("未能加载全部曲目，暂无法调整顺序。", NoticeSeverity.Error);
+                return false;
+            }
+        }
+
+        if (Tracks.Count < 2)
+        {
+            _notice.Show("歌单曲目不足 2 首，无需调整顺序。", NoticeSeverity.Informational);
+            return false;
+        }
+
+        _reorderSnapshot = [.. Tracks];
+        HasReorderChanges = false;
+        IsReordering = true;
+        return true;
+    }
+
+    /// <summary>将指定下标的曲目移动到新下标。</summary>
+    public void MoveTrack(int oldIndex, int newIndex)
+    {
+        if (!IsReordering || IsReorderBusy)
+        {
+            return;
+        }
+
+        if (oldIndex < 0 || oldIndex >= Tracks.Count || newIndex < 0 || newIndex >= Tracks.Count || oldIndex == newIndex)
+        {
+            return;
+        }
+
+        Tracks.Move(oldIndex, newIndex);
+        UpdateHasReorderChanges();
+    }
+
+    /// <summary>将曲目移到最前。</summary>
+    public void MoveTrackToTop(Track track)
+    {
+        var index = Tracks.IndexOf(track);
+        if (index > 0)
+        {
+            MoveTrack(index, 0);
+        }
+    }
+
+    /// <summary>将曲目移到最后。</summary>
+    public void MoveTrackToBottom(Track track)
+    {
+        var index = Tracks.IndexOf(track);
+        if (index >= 0 && index < Tracks.Count - 1)
+        {
+            MoveTrack(index, Tracks.Count - 1);
+        }
+    }
+
+    /// <summary>将曲目上移一位。</summary>
+    public void MoveTrackUp(Track track)
+    {
+        var index = Tracks.IndexOf(track);
+        if (index > 0)
+        {
+            MoveTrack(index, index - 1);
+        }
+    }
+
+    /// <summary>将曲目下移一位。</summary>
+    public void MoveTrackDown(Track track)
+    {
+        var index = Tracks.IndexOf(track);
+        if (index >= 0 && index < Tracks.Count - 1)
+        {
+            MoveTrack(index, index + 1);
+        }
+    }
+
+    /// <summary>按歌名排序（当前文化区忽略大小写）。</summary>
+    [RelayCommand]
+    private void SortTracksByTitle()
+    {
+        if (!IsReordering || IsReorderBusy || Tracks.Count < 2)
+        {
+            return;
+        }
+
+        ApplySortedOrder(Tracks.OrderBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase).ToList());
+    }
+
+    /// <summary>按歌手名排序，同歌手按歌名。</summary>
+    [RelayCommand]
+    private void SortTracksByArtist()
+    {
+        if (!IsReordering || IsReorderBusy || Tracks.Count < 2)
+        {
+            return;
+        }
+
+        ApplySortedOrder(Tracks
+            .OrderBy(t => t.ArtistText, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToList());
+    }
+
+    /// <summary>倒序当前列表。</summary>
+    [RelayCommand]
+    private void ReverseTracks()
+    {
+        if (!IsReordering || IsReorderBusy || Tracks.Count < 2)
+        {
+            return;
+        }
+
+        var reversed = Tracks.Reverse().ToList();
+        ApplySortedOrder(reversed);
+    }
+
+    /// <summary>提交当前曲目顺序到服务端。</summary>
+    [RelayCommand]
+    public async Task SaveReorderAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsReordering || IsReorderBusy)
+        {
+            return;
+        }
+
+        if (!HasReorderChanges)
+        {
+            _reorderSnapshot = null;
+            IsReordering = false;
+            return;
+        }
+
+        IsReorderBusy = true;
+        try
+        {
+            var ids = Tracks.Select(t => t.Id).ToArray();
+            await _api.SortPlaylistMusicAsync(PlaylistId, ids, cancellationToken);
+            _reorderSnapshot = null;
+            HasReorderChanges = false;
+            IsReordering = false;
+            _notice.Show("歌单顺序已保存", NoticeSeverity.Success);
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消不提示。
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "保存歌单排序失败：歌单 {PlaylistId}", PlaylistId);
+            _notice.Show("保存顺序失败，请稍后再试。", NoticeSeverity.Error);
+        }
+        finally
+        {
+            IsReorderBusy = false;
+        }
+    }
+
+    /// <summary>取消排序并还原进入前的顺序。</summary>
+    [RelayCommand]
+    public void CancelReorder()
+    {
+        if (!IsReordering)
+        {
+            return;
+        }
+
+        if (_reorderSnapshot is not null && HasReorderChanges)
+        {
+            ApplySortedOrder(_reorderSnapshot);
+        }
+
+        _reorderSnapshot = null;
+        HasReorderChanges = false;
+        IsReordering = false;
+    }
+
+    private void ApplySortedOrder(IReadOnlyList<Track> ordered)
+    {
+        Tracks.Clear();
+        foreach (var track in ordered)
+        {
+            Tracks.Add(track);
+        }
+
+        UpdateHasReorderChanges();
+    }
+
+    private void UpdateHasReorderChanges()
+    {
+        if (_reorderSnapshot is null || _reorderSnapshot.Length != Tracks.Count)
+        {
+            HasReorderChanges = true;
+            return;
+        }
+
+        for (var i = 0; i < Tracks.Count; i++)
+        {
+            if (Tracks[i].Id != _reorderSnapshot[i].Id)
+            {
+                HasReorderChanges = true;
+                return;
+            }
+        }
+
+        HasReorderChanges = false;
+    }
 
     // ── 收藏 ────────────────────────────────────────────────────────────
 

@@ -105,7 +105,7 @@
                                     VerticalAlignment="Center"
                                     FontSize="{StaticResource FontSizeBody}"
                                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                    Text="{x:Bind OrdinalText}"
+                                    Text="{x:Bind OrdinalText, Mode=OneWay}"
                                     Visibility="{x:Bind IndexVisibility, Mode=OneWay}" />
 
                                 <controls:Icon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" Visibility="{x:Bind PlayGlyphVisibility, Mode=OneWay}" Size="14" Data="{StaticResource IconPlay}" />
@@ -123,6 +123,15 @@
                                     IsHitTestVisible="False"
                                     IsTabStop="False"
                                     Visibility="{x:Bind SelectionCheckVisibility, Mode=OneWay}" />
+
+                                <FontIcon
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE700;"
+                                    ToolTipService.ToolTip="拖动调整顺序"
+                                    Visibility="{x:Bind ReorderHandleVisibility, Mode=OneWay}" />
                             </Grid>
 
                             <!-- 封面。没有封面时留一块底色，行高不跳。 -->
@@ -202,11 +211,53 @@
                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                 Text="{x:Bind RightColumnText}" />
 
-                            <!-- 悬停才出现的「更多」。显隐由控件自己按 MoreVisibility 绑，这里只给数据。 -->
-                            <controls:TrackMoreButton
-                                Grid.Column="5"
-                                VerticalAlignment="Center"
-                                Row="{x:Bind}" />
+                            <!-- 悬停才出现的「更多」与排序态下的「移动」快捷菜单互斥显示。 -->
+                            <Grid Grid.Column="5" VerticalAlignment="Center">
+                                <controls:TrackMoreButton
+                                    VerticalAlignment="Center"
+                                    Row="{x:Bind}" />
+
+                                <Button
+                                    Width="28"
+                                    Height="28"
+                                    MinWidth="0"
+                                    MinHeight="0"
+                                    Padding="0"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="调整位置"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    CornerRadius="{StaticResource RadiusSm}"
+                                    ToolTipService.ToolTip="调整位置"
+                                    Visibility="{x:Bind ReorderActionsVisibility, Mode=OneWay}">
+                                    <controls:Icon Size="14" Data="{StaticResource IconMore}" />
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuFlyoutItem Click="OnQuickMoveTopClick" Tag="{x:Bind}" Text="置顶">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE898;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Click="OnQuickMoveUpClick" Tag="{x:Bind}" Text="上移">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE74A;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Click="OnQuickMoveDownClick" Tag="{x:Bind}" Text="下移">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE74B;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                            <MenuFlyoutItem Click="OnQuickMoveBottomClick" Tag="{x:Bind}" Text="置底">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE896;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
                         </Grid>
                     </Grid>
                 </DataTemplate>

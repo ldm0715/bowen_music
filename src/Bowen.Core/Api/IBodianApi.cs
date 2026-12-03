@@ -272,6 +272,13 @@ public interface IBodianApi
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 调整歌单曲目顺序。需要传入该歌单完整的有序曲目 ID 列表（至少 2 首）。
+    /// </summary>
+    /// <exception cref="InvalidOperationException">未登录。</exception>
+    Task SortPlaylistMusicAsync(long playlistId, IReadOnlyList<long> musicIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 分享上报：取分享文案，并<b>把该曲目的分享数 +1</b>。
     /// </summary>
     /// <remarks>

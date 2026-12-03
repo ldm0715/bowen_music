@@ -40,7 +40,9 @@ public sealed partial class TrackRow : ObservableObject
     internal Track Source { get; set; } = null!;
 
     /// <summary>从 1 开始的序号（榜单里是名次）。超过 99 时自然变成三位，不截断。</summary>
-    public int Ordinal { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OrdinalText))]
+    public partial int Ordinal { get; set; }
 
     /// <summary>
     /// 序号是否补零成两位数。
@@ -152,24 +154,38 @@ public sealed partial class TrackRow : ObservableObject
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
+    /// <summary>列表是不是处在排序态。排在多选态之前，显示拖拽手柄与快捷移动入口。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IndexVisibility), nameof(PlayGlyphVisibility),
+        nameof(MoreVisibility), nameof(SelectionCheckVisibility), nameof(ShowPlayingBars),
+        nameof(ReorderHandleVisibility), nameof(ReorderActionsVisibility),
+        nameof(CanOpenArtist), nameof(CanOpenAlbum))]
+    public partial bool IsReordering { get; set; }
+
     // 起伏条的显隐不在这里：它是 Controls/PlayingBars，自己按传来的布尔值管显隐，
     // 行模板绑 ShowPlayingBars。多算一个 Visibility 反而多一处要同步的状态。
 
-    /// <summary>起伏条要不要出现。多选态下让位给复选框。</summary>
-    public bool ShowPlayingBars => IsCurrent && !IsSelectionMode;
+    /// <summary>起伏条要不要出现。排序态与多选态下让位。</summary>
+    public bool ShowPlayingBars => IsCurrent && !IsSelectionMode && !IsReordering;
 
-    public Visibility PlayGlyphVisibility => Vis(!IsSelectionMode && !IsCurrent && IsPointerOver);
+    public Visibility PlayGlyphVisibility => Vis(!IsReordering && !IsSelectionMode && !IsCurrent && IsPointerOver);
 
-    public Visibility IndexVisibility => Vis(!IsSelectionMode && !IsCurrent && !IsPointerOver);
+    public Visibility IndexVisibility => Vis(!IsReordering && !IsSelectionMode && !IsCurrent && !IsPointerOver);
 
-    /// <summary>行尾「更多」按钮：悬停或菜单开着时可见，<b>多选态一律收起</b>（点它没有意义，还会误触）。</summary>
+    /// <summary>行尾「更多」按钮：悬停或菜单开着时可见，<b>排序态与多选态一律收起</b>。</summary>
     /// <remarks>
     /// <b>无音源行也收起</b>：菜单里的播放入口点了只会失败，留着等于给用户挖坑。
     /// </remarks>
-    public Visibility MoreVisibility => Vis(!IsSelectionMode && !IsUnavailable && (IsPointerOver || IsMenuOpen));
+    public Visibility MoreVisibility => Vis(!IsReordering && !IsSelectionMode && !IsUnavailable && (IsPointerOver || IsMenuOpen));
 
     /// <summary>多选态下的勾选框。</summary>
-    public Visibility SelectionCheckVisibility => Vis(IsSelectionMode);
+    public Visibility SelectionCheckVisibility => Vis(!IsReordering && IsSelectionMode);
+
+    /// <summary>排序态下左侧的拖拽手柄。</summary>
+    public Visibility ReorderHandleVisibility => Vis(IsReordering);
+
+    /// <summary>排序态下行尾的快捷移动按钮（置顶 / 上移 / 下移 / 置底）。</summary>
+    public Visibility ReorderActionsVisibility => Vis(IsReordering);
 
     // ── 行内跳转：名字能不能点开 ────────────────────────────────────────────
 
@@ -188,7 +204,7 @@ public sealed partial class TrackRow : ObservableObject
     /// 于是最坏也只是弹出几格点不动的卡片，绝不会跳错人。
     /// </para>
     /// </remarks>
-    public bool CanOpenArtist => !IsSelectionMode && ArtistText.Length > 0;
+    public bool CanOpenArtist => !IsReordering && !IsSelectionMode && ArtistText.Length > 0;
 
     /// <summary>
     /// 行里的专辑名能不能点开。
@@ -198,7 +214,7 @@ public sealed partial class TrackRow : ObservableObject
     /// 与播放条第二行、曲目菜单里「查看专辑」灰掉用的是同一个判据。
     /// 名称为空时同样不给点：那会变成一段点得到的空白。
     /// </remarks>
-    public bool CanOpenAlbum => !IsSelectionMode && Source.AlbumId > 0 && AlbumName.Length > 0;
+    public bool CanOpenAlbum => !IsReordering && !IsSelectionMode && Source.AlbumId > 0 && AlbumName.Length > 0;
 
     private static Visibility Vis(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
 }

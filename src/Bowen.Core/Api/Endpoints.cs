@@ -450,6 +450,15 @@ internal static class Endpoints
     public const string PlaylistMusicDelete = "service/playlist/music/delete";
 
     /// <summary>
+    /// 调整歌单曲目顺序。POST + JSON body <c>{"playListId": &lt;number&gt;, "musicIdList": [&lt;number&gt;, ...]}</c>，
+    /// 传入该歌单全量有序曲目 ID（至少 2 首）。
+    /// </summary>
+    /// <remarks>
+    /// 证据：安卓 5.9.8 <c>my_playlist_util_data.dart::sortUserCreateSongsConfirm</c>（<c>0x157e5e4</c>）。
+    /// </remarks>
+    public const string PlaylistMusicSort = "service/playlist/music/sort";
+
+    /// <summary>
     /// 分享上报：取分享文案，并<b>把该内容的分享数 +1</b>。
     /// </summary>
     /// <remarks>
