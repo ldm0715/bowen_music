@@ -16,7 +16,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/images/main.png" alt="波纹音乐主界面" width="860" />
+  <img src="website/src/assets/screenshots/main.png" alt="波纹音乐主界面" width="860" />
 </p>
 
 官方 PC 端缺少评论、收藏歌单、听歌识曲，也不向系统暴露播放状态。波纹音乐基于 **WinUI 3** 与自建精简 **libmpv** 重写了桌面端，在补齐核心体验的同时，把原生质感、沉浸歌词与系统联动做到位。
@@ -67,7 +67,7 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/lyrics.png" alt="全屏沉浸歌词" />
+      <img src="website/src/assets/screenshots/lyrics-cover.png" alt="全屏沉浸歌词" />
       <br /><sub>💿 全屏歌词 · 标准封面</sub>
     </td>
     <td width="50%" align="center">
@@ -110,15 +110,19 @@
 
 <table>
   <tr>
-    <td width="33%" align="center" valign="top">
-      <img src="website/src/assets/screenshots/weekly.png" alt="本周最爱" />
-      <br /><sub>🔥 本周最爱</sub>
+    <td width="25%" align="center" valign="top">
+      <img src="website/src/assets/screenshots/month-report-card-dark.png" alt="月报海报" />
+      <br /><sub>📅 月报总览海报</sub>
     </td>
-    <td width="33%" align="center" valign="top">
-      <img src="website/src/assets/screenshots/month-card.png" alt="听歌月报" />
-      <br /><sub>📅 听歌月报</sub>
+    <td width="25%" align="center" valign="top">
+      <img src="website/src/assets/screenshots/month-songs-card-dark.png" alt="听歌月报" />
+      <br /><sub>🎵 听歌月报</sub>
     </td>
-    <td width="33%" align="center" valign="top">
+    <td width="25%" align="center" valign="top">
+      <img src="website/src/assets/screenshots/Lyrics_poster.png" alt="歌词海报" />
+      <br /><sub>✨ 精选歌词海报</sub>
+    </td>
+    <td width="25%" align="center" valign="top">
       <img src="website/src/assets/screenshots/comment2.png" alt="评论分享卡片" />
       <br /><sub>💬 评论分享卡片</sub>
     </td>
