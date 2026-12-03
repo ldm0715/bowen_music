@@ -23,6 +23,9 @@ public static class AudioEffectGraphBuilder
     /// <summary><c>af-command</c> 用来定位环境音混音器的标签。</summary>
     public const string FilterLabel = "bowenFx";
 
+    /// <summary>环境音/纹理混音器的实例名，避免与预设内部 <c>amix</c>（如分频处理）冲突。</summary>
+    public const string AmbientMixerTarget = "amix@ambmix";
+
     /// <summary>预设纹理（黑胶底噪）的固定混音权重。</summary>
     public const double TextureWeight = 0.5;
 
@@ -83,7 +86,7 @@ public static class AudioEffectGraphBuilder
         var graph =
             $"{main};" +
             string.Join(';', sources) + ";" +
-            $"{string.Concat(inputs)}amix=inputs={inputs.Count}" +
+            $"{string.Concat(inputs)}{AmbientMixerTarget}=inputs={inputs.Count}" +
             $":weights={MixWeights(settings, hasTexture, hasAmbient)}:normalize=0:duration=shortest";
 
         return $"@{FilterLabel}:lavfi=[{graph}]";

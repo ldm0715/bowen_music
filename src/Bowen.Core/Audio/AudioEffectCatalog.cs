@@ -88,12 +88,12 @@ public static class AudioEffectCatalog
     /// <summary>增强页签的预设。</summary>
     public static IReadOnlyList<AudioEffectPreset> ViperPresets { get; } =
     [
-        new("viper.3d", AudioEffectCategory.Viper, "3D环绕", "相位展宽加长反射，声像推到耳机外",
-            "stereotools=slev=2.1:mlev=0.82,haas=side_gain=0.8,aecho=1:1:71|127|191:0.12|0.09|0.06,volume=0.5dB,alimiter=limit=0.9:level=0"),
+        new("viper.3d", AudioEffectCategory.Viper, "3D环绕", "干声清澈，暖色带限早反射营造包裹感",
+            "asplit=2[dry][wet];[wet]highpass=f=220,lowpass=f=4200,stereotools=slev=1.6:mlev=0.6,aecho=0.8:0.8:16|31|47:0.22|0.15|0.09,volume=-8dB[wet_out];[dry][wet_out]amix=inputs=2:normalize=0:duration=shortest,stereotools=slev=1.16:mlev=1,alimiter=limit=0.92:level=0"),
         new("viper.bass", AudioEffectCategory.Viper, "超重低音", "下潜与谐波低音叠加，节奏更重",
             "virtualbass=cutoff=180:strength=2.4,bass=g=7:f=70:w=0.5,equalizer=f=110:t=q:w=1:g=2,alimiter=limit=0.9:level=0"),
         new("viper.vocal", AudioEffectCategory.Viper, "纯净人声", "抬高中频并轻压动态，人声靠前",
-            "highpass=f=70,equalizer=f=280:t=q:w=1.2:g=-3,equalizer=f=2600:t=q:w=1.1:g=4,equalizer=f=6000:t=q:w=1:g=2,acompressor=threshold=0.35:ratio=2.5:attack=10:release=200:makeup=1.1"),
+            "highpass=f=70,equalizer=f=280:t=q:w=1.2:g=-3,equalizer=f=2600:t=q:w=1.1:g=4,equalizer=f=6000:t=q:w=1:g=2,acompressor=threshold=0.35:ratio=2.5:attack=10:release=200:makeup=1.1,alimiter=limit=0.95:level=0"),
         new("viper.live", AudioEffectCategory.Viper, "虚拟现场", "多抽头短反射加声场展宽，像在小型现场",
             "aecho=1:1:25|45|70:0.32|0.22|0.14,stereotools=slev=1.35:mlev=1,volume=1.5dB,alimiter=limit=0.92:level=0"),
         new("viper.eq", AudioEffectCategory.Viper, "均衡器音效", "温和的 V 形曲线，低频和高频略抬",
@@ -101,7 +101,7 @@ public static class AudioEffectCatalog
         new("viper.ai", AudioEffectCategory.Viper, "响度均衡", "动态响度归一，拉平不同歌曲的音量",
             "dynaudnorm=framelen=500:maxgain=3:targetrms=0.35:compress=2:threshold=0.05,equalizer=f=2500:t=q:w=1:g=1.5,alimiter=limit=0.92:level=0"),
         new("viper.hifi", AudioEffectCategory.Viper, "一键HiFi", "两端轻抬并加限幅，整体更饱满",
-            "equalizer=f=60:t=q:w=1:g=2,equalizer=f=12000:t=q:w=1:g=2,alimiter=limit=0.95"),
+            "equalizer=f=60:t=q:w=1:g=2,equalizer=f=12000:t=q:w=1:g=2,alimiter=limit=0.95:level=0"),
     ];
 
     /// <summary>经典页签的预设。</summary>
@@ -111,8 +111,8 @@ public static class AudioEffectCatalog
             "equalizer=f=300:t=q:w=1.2:g=-2,equalizer=f=3000:t=q:w=1.1:g=3,equalizer=f=9000:t=q:w=1:g=2.5,alimiter=limit=0.95:level=0"),
         new("galaxy.bass", AudioEffectCategory.Galaxy, "重低音", "低频托底并补谐波低音，响度不掉",
             "bass=g=6:f=80:w=0.6,equalizer=f=160:t=q:w=1:g=2,virtualbass=cutoff=140:strength=2.2,alimiter=limit=0.9:level=0"),
-        new("galaxy.3d", AudioEffectCategory.Galaxy, "3D环绕", "相位展宽加长反射，声场开阔",
-            "stereotools=slev=1.9:mlev=0.88,haas=side_gain=0.55,aecho=1:1:83|141|219:0.16|0.11|0.07,alimiter=limit=0.9:level=0"),
+        new("galaxy.3d", AudioEffectCategory.Galaxy, "3D环绕", "自然双耳串扰与轻早反射，声场前置耐听",
+            "crossfeed=strength=0.3:range=0.5:slope=0.5,stereotools=slev=1.15:mlev=1,aecho=1:1:14|27:0.08|0.04,alimiter=limit=0.92:level=0"),
         new("galaxy.vinyl", AudioEffectCategory.Galaxy, "黑胶", "温暖偏暗的模拟味，叠一层炒豆底噪",
             "highpass=f=50,equalizer=f=120:t=q:w=0.7:g=3,equalizer=f=700:t=q:w=1.2:g=-1.5,lowpass=f=8500,acompressor=threshold=0.4:ratio=1.8:attack=25:release=180:makeup=1.2,stereotools=slev=0.9",
             TextureId: VinylTextureId),
