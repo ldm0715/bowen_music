@@ -89,7 +89,7 @@ const commentCards =
 const isGapsShowcase = featureId === 'gaps' && (smtcTargets.length > 0 || commentCards.length > 0);
 const defaultCommentIdx = commentCards.length >= 2 ? 1 : 0;
 
-// 06「音波回忆与分享」包含亮/暗双主题月报海报与本周最爱竖版列表。
+// 06「音波回忆与分享」包含月报总览海报、月度歌曲海报（均支持暗/亮双主题对比）、歌词海报与本周最爱。
 const memoryPosterDark =
   featureId === 'memory'
     ? resolvedShots.find((item) => item.slot === 'month-report-card-dark')
@@ -98,13 +98,25 @@ const memoryPosterLight =
   featureId === 'memory'
     ? resolvedShots.find((item) => item.slot === 'month-report-card-light')
     : undefined;
-const memoryMonthlyShot =
-  featureId === 'memory' ? resolvedShots.find((item) => item.slot === 'month-card') : undefined;
+const memorySongsDark =
+  featureId === 'memory'
+    ? resolvedShots.find((item) => item.slot === 'month-songs-card-dark')
+    : undefined;
+const memorySongsLight =
+  featureId === 'memory'
+    ? resolvedShots.find((item) => item.slot === 'month-songs-card-light')
+    : undefined;
+const memoryLyricsPoster =
+  featureId === 'memory' ? resolvedShots.find((item) => item.slot === 'lyrics-poster') : undefined;
 const memoryWeeklyShot =
   featureId === 'memory' ? resolvedShots.find((item) => item.slot === 'weekly') : undefined;
 const hasMemoryPosters = Boolean(memoryPosterDark || memoryPosterLight);
+const hasMemorySongs = Boolean(memorySongsDark || memorySongsLight);
 const memoryTabCount =
-  (hasMemoryPosters ? 1 : 0) + (memoryMonthlyShot ? 1 : 0) + (memoryWeeklyShot ? 1 : 0);
+  (hasMemoryPosters ? 1 : 0) +
+  (hasMemorySongs ? 1 : 0) +
+  (memoryLyricsPoster ? 1 : 0) +
+  (memoryWeeklyShot ? 1 : 0);
 const isMemoryShowcase = featureId === 'memory' && memoryTabCount > 0;
 
 const recognizeIcons = isGapsShowcase
@@ -557,7 +569,7 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
                 海报分享
               </button>
             )}
-            {memoryMonthlyShot && (
+            {hasMemorySongs && (
               <button
                 type="button"
                 role="tab"
@@ -568,12 +580,28 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
                 听歌月报
               </button>
             )}
+            {memoryLyricsPoster && (
+              <button
+                type="button"
+                role="tab"
+                class:list={['shot-tab', { 'is-active': !hasMemoryPosters && !hasMemorySongs }]}
+                aria-selected={!hasMemoryPosters && !hasMemorySongs ? 'true' : 'false'}
+                data-memory-mode="lyrics-poster"
+              >
+                歌词海报
+              </button>
+            )}
             {memoryWeeklyShot && (
               <button
                 type="button"
                 role="tab"
-                class:list={['shot-tab', { 'is-active': !hasMemoryPosters && !memoryMonthlyShot }]}
-                aria-selected={!hasMemoryPosters && !memoryMonthlyShot ? 'true' : 'false'}
+                class:list={[
+                  'shot-tab',
+                  { 'is-active': !hasMemoryPosters && !hasMemorySongs && !memoryLyricsPoster },
+                ]}
+                aria-selected={
+                  !hasMemoryPosters && !hasMemorySongs && !memoryLyricsPoster ? 'true' : 'false'
+                }
                 data-memory-mode="weekly"
               >
                 本周最爱
@@ -671,7 +699,7 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
           </div>
         )}
 
-        {memoryMonthlyShot && (
+        {hasMemorySongs && (
           <div
             class:list={['memory-panel', { 'is-active': !hasMemoryPosters }]}
             data-memory-panel="monthly"
@@ -679,23 +707,112 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
           >
             <div class="memory-panel-head">
               <span class="mini-tag">听歌月报</span>
-              <span class="mini-sub">可在预览窗内上下滚动浏览完整月报</span>
+              <span class="mini-sub">左右滑动切换暗 / 亮主题 · 上下滚动看全图</span>
+            </div>
+
+            <div
+              class="memory-scroll-shell memory-compare-shell"
+              data-memory-scroll-shell
+              data-memory-compare
+              style="--split: 50%;"
+            >
+              <div
+                class="memory-scroll-viewport"
+                data-memory-scroll-viewport
+                tabindex="0"
+                aria-label="听歌月报暗亮双主题对比预览"
+              >
+                <div class="memory-compare-canvas">
+                  {memorySongsDark && (
+                    <Image
+                      src={memorySongsDark.image!}
+                      alt={memorySongsDark.alt}
+                      width={memorySongsDark.image!.width}
+                      height={memorySongsDark.image!.height}
+                      quality="max"
+                      loading="eager"
+                      class="memory-scroll-img memory-compare-dark"
+                      draggable="false"
+                    />
+                  )}
+                  {memorySongsLight && (
+                    <Image
+                      src={memorySongsLight.image!}
+                      alt={memorySongsLight.alt}
+                      width={memorySongsLight.image!.width}
+                      height={memorySongsLight.image!.height}
+                      quality="max"
+                      loading="eager"
+                      class="memory-scroll-img memory-compare-light"
+                      draggable="false"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {memorySongsDark && memorySongsLight && (
+                <>
+                  <span class="memory-compare-tag is-dark" data-compare-tag-dark aria-hidden="true">
+                    暗色主题
+                  </span>
+                  <span class="memory-compare-tag is-light" data-compare-tag-light aria-hidden="true">
+                    亮色主题
+                  </span>
+
+                  <div class="memory-compare-line" aria-hidden="true">
+                    <span class="memory-compare-knob">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 6 3.5 10 7 14" />
+                        <path d="M13 6 16.5 10 13 14" />
+                      </svg>
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="memory-compare-handle"
+                    role="slider"
+                    aria-label="拖动切换听歌月报暗色与亮色主题"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="50"
+                    data-compare-handle
+                  ></button>
+                </>
+              )}
+
+              <div class="memory-scroll-fade" aria-hidden="true">
+                <span>向下滚动查看完整月报</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {memoryLyricsPoster && (
+          <div
+            class:list={['memory-panel', { 'is-active': !hasMemoryPosters && !hasMemorySongs }]}
+            data-memory-panel="lyrics-poster"
+            hidden={hasMemoryPosters || hasMemorySongs}
+          >
+            <div class="memory-panel-head">
+              <span class="mini-tag">歌词海报</span>
+              <span class="mini-sub">精选歌词一键生成高清海报 · 上下滚动看全图</span>
             </div>
 
             <div class="memory-scroll-shell" data-memory-scroll-shell>
-              <div class="memory-scroll-viewport" data-memory-scroll-viewport tabindex="0" aria-label="听歌月报可滚动预览">
+              <div class="memory-scroll-viewport" data-memory-scroll-viewport tabindex="0" aria-label="歌词海报可滚动预览">
                 <Image
-                  src={memoryMonthlyShot.image!}
-                  alt={memoryMonthlyShot.alt}
-                  width={memoryMonthlyShot.image!.width}
-                  height={memoryMonthlyShot.image!.height}
+                  src={memoryLyricsPoster.image!}
+                  alt={memoryLyricsPoster.alt}
+                  width={memoryLyricsPoster.image!.width}
+                  height={memoryLyricsPoster.image!.height}
                   quality="max"
                   loading="eager"
                   class="memory-scroll-img"
                 />
               </div>
               <div class="memory-scroll-fade" aria-hidden="true">
-                <span>向下滚动查看完整内容</span>
+                <span>向下滚动查看完整海报</span>
               </div>
             </div>
           </div>
@@ -703,9 +820,12 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
 
         {memoryWeeklyShot && (
           <div
-            class:list={['memory-panel', { 'is-active': !hasMemoryPosters && !memoryMonthlyShot }]}
+            class:list={[
+              'memory-panel',
+              { 'is-active': !hasMemoryPosters && !hasMemorySongs && !memoryLyricsPoster },
+            ]}
             data-memory-panel="weekly"
-            hidden={hasMemoryPosters || Boolean(memoryMonthlyShot)}
+            hidden={hasMemoryPosters || hasMemorySongs || Boolean(memoryLyricsPoster)}
           >
             <div class="memory-panel-head">
               <span class="mini-tag">本周最爱</span>
@@ -1537,14 +1657,14 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
           syncScrollFade();
         });
 
-        // 海报暗 / 亮主题左右滑动刷子对比
-        const compareShell = root.querySelector('[data-memory-compare]');
-        const compareHandle = root.querySelector('[data-compare-handle]');
-        const compareViewport = compareShell?.querySelector('[data-memory-scroll-viewport]');
-        const darkTag = root.querySelector('[data-compare-tag-dark]');
-        const lightTag = root.querySelector('[data-compare-tag-light]');
+        // 海报暗 / 亮主题左右滑动刷子对比（支持多个对比面板）
+        root.querySelectorAll('[data-memory-compare]').forEach((compareShell) => {
+          const compareHandle = compareShell.querySelector('[data-compare-handle]');
+          const compareViewport = compareShell.querySelector('[data-memory-scroll-viewport]');
+          const darkTag = compareShell.querySelector('[data-compare-tag-dark]');
+          const lightTag = compareShell.querySelector('[data-compare-tag-light]');
 
-        if (compareShell && compareHandle && compareViewport) {
+          if (!compareHandle || !compareViewport) return;
           let splitPct = 50;
 
           const setSplit = (pct) => {
@@ -1629,7 +1749,7 @@ const buildWidths = (naturalWidth: number, targets: number[]) => {
               setSplit(100);
             }
           });
-        }
+        });
       });
 
       // 桌面歌词与迷你小窗微交互

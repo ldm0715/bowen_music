@@ -269,9 +269,19 @@ export const FEATURES: FeatureHighlight[] = [
         alt: '波纹音乐月度听歌报告海报分享（亮色主题）：本月最爱、常听封面墙与听歌统计',
       },
       {
-        slot: 'month-card',
-        label: '听歌月报',
-        alt: '波纹音乐音波回忆听歌月报页面：时长统计、本月最爱歌手与 Top 曲目排行',
+        slot: 'month-songs-card-dark',
+        label: '听歌月报（暗色）',
+        alt: '波纹音乐月度歌曲总览海报（暗色主题）：本月最爱单曲焦点与 Top 10 播放榜单',
+      },
+      {
+        slot: 'month-songs-card-light',
+        label: '听歌月报（亮色）',
+        alt: '波纹音乐月度歌曲总览海报（亮色主题）：本月最爱单曲焦点与 Top 10 播放榜单',
+      },
+      {
+        slot: 'lyrics-poster',
+        label: '歌词海报',
+        alt: '波纹音乐精选歌词海报：高清专辑封面、原文译文层次排版与扫码分享页脚',
       },
       {
         slot: 'weekly',

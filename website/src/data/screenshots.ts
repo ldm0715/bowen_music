@@ -30,10 +30,13 @@ export type ScreenshotSlot =
   | 'effects'
   | 'memory'
   | 'poster'
+  | 'lyrics-poster'
   | 'weekly'
   | 'month-card'
   | 'month-report-card-dark'
-  | 'month-report-card-light';
+  | 'month-report-card-light'
+  | 'month-songs-card-dark'
+  | 'month-songs-card-light';
 
 // 自动扫描 src/assets/screenshots 下的图片；放入同名文件后无需改代码即可自动生效。
 const modules = import.meta.glob<{ default: ImageMetadata }>(
@@ -52,6 +55,7 @@ for (const [filePath, mod] of Object.entries(modules)) {
 const ALIASES: Partial<Record<ScreenshotSlot, string[]>> = {
   'lyrics-cover': ['lyrics-cover', 'lyrics'],
   'lyrics-tapes': ['lyrics-tapes', 'lycris-tapes', 'lyrics-cassette'],
+  'lyrics-poster': ['lyrics-poster', 'lyrics_poster'],
 };
 
 export function getScreenshot(slot: ScreenshotSlot): ImageMetadata | undefined {
