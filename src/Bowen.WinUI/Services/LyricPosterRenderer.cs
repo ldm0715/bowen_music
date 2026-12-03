@@ -328,16 +328,8 @@ internal static class LyricPosterRenderer
             return null;
         }
 
-        try
-        {
-            var uri = CoverArtUrl.Jpeg(cover, 640);
-            return uri is null ? null : await CanvasBitmap.LoadAsync(device, uri);
-        }
-        catch (Exception)
-        {
-            // 封面失败不阻塞导出：占位块照样排，歌词与底部照常画。
-            return null;
-        }
+        var uri = CoverArtUrl.Jpeg(cover, 640);
+        return await PosterImageLoader.TryLoadAsync(device, uri);
     }
 
     private static async Task<byte[]> ReadBytesAsync(InMemoryRandomAccessStream stream)

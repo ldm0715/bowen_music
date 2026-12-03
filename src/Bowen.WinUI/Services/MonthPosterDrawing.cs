@@ -390,23 +390,8 @@ internal static class MonthPosterDrawing
         session.DrawRoundedRectangle(rect, radius, radius, stroke, 1);
     }
 
-    public static async Task<CanvasBitmap?> TryLoadAsync(CanvasDevice device, Uri? uri)
-    {
-        if (uri is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return await CanvasBitmap.LoadAsync(device, uri);
-        }
-        catch (Exception)
-        {
-            // 某张图失败只少画一块，不中断整张海报。
-            return null;
-        }
-    }
+    public static Task<CanvasBitmap?> TryLoadAsync(CanvasDevice device, Uri? uri)
+        => PosterImageLoader.TryLoadAsync(device, uri);
 }
 
 /// <summary>海报的明暗两套配色。</summary>

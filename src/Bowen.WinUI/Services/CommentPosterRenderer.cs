@@ -456,20 +456,8 @@ internal static class CommentPosterRenderer
         VerticalAlignment = CanvasVerticalAlignment.Top,
     };
 
-    private static async Task<CanvasBitmap?> TryLoadAsync(CanvasDevice device, Uri? uri)
-    {
-        if (uri is null) return null;
-
-        try
-        {
-            return await CanvasBitmap.LoadAsync(device, uri);
-        }
-        catch (Exception)
-        {
-            // 头像或配图失败只少画一块，不中断导出。
-            return null;
-        }
-    }
+    private static Task<CanvasBitmap?> TryLoadAsync(CanvasDevice device, Uri? uri)
+        => PosterImageLoader.TryLoadAsync(device, uri);
 
     private static Color Blend(Color a, Color b, float t) => Color.FromArgb(
         0xFF,
