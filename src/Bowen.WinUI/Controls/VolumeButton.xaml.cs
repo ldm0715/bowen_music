@@ -27,8 +27,8 @@ namespace Bowen.WinUI.Controls;
 /// </remarks>
 public sealed partial class VolumeButton : UserControl
 {
-    /// <summary>滚轮每格调整的音量步进，与快捷键保持一致。</summary>
-    private const double WheelVolumeStep = 5;
+    /// <summary>滚轮与悬停键盘 ↑ / ↓ 每次调整的音量步进，与快捷键保持一致。</summary>
+    private const double VolumeStep = 5;
 
     /// <summary>鼠标移开之后多久收起滑条。</summary>
     private static readonly TimeSpan PointerLeaveDelay = TimeSpan.FromMilliseconds(250);
@@ -41,6 +41,7 @@ public sealed partial class VolumeButton : UserControl
 
     private readonly DispatcherQueueTimer _closeTimer;
     private IVolumeSource? _subscribed;
+    private UIElement? _hoverKeyHost;
     private bool _pointerOver;
     private bool _dragging;
 
@@ -56,6 +57,7 @@ public sealed partial class VolumeButton : UserControl
         IconButton.AddHandler(PointerEnteredEvent, new PointerEventHandler(OnVolumePointerEntered), true);
         IconButton.AddHandler(PointerExitedEvent, new PointerEventHandler(OnVolumePointerExited), true);
         IconButton.AddHandler(PointerMovedEvent, new PointerEventHandler(OnVolumePointerMoved), true);
+        IconButton.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(OnVolumePointerWheelChanged), true);
         VolumePopupHost.AddHandler(PointerEnteredEvent, new PointerEventHandler(OnVolumePointerEntered), true);
         VolumePopupHost.AddHandler(PointerExitedEvent, new PointerEventHandler(OnVolumePointerExited), true);
         VolumePopupHost.AddHandler(PointerMovedEvent, new PointerEventHandler(OnVolumePointerMoved), true);
@@ -216,26 +218,58 @@ public sealed partial class VolumeButton : UserControl
 
     private void OnVolumePointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        if (ViewModel is not { } source)
-        {
-            return;
-        }
-
-        var wheelDelta = e.GetCurrentPoint(VolumePopupHost).Properties.MouseWheelDelta;
+        var wheelDelta = e.GetCurrentPoint((UIElement)sender).Properties.MouseWheelDelta;
         if (wheelDelta == 0)
         {
             return;
         }
 
-        // 静音且音量已在 100 时向上滚，单靠赋值不会触发 OnVolumeChanged，先解除静音。
-        if (source.IsMuted && wheelDelta > 0)
+        if (AdjustVolumeByStep(wheelDelta > 0 ? VolumeStep : -VolumeStep))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnHoverHostPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        // 仅在鼠标悬停且滑条本身未持焦点时接管 ↑ / ↓，避免与滑条原生键盘操作重复。
+        if (!_pointerOver || VolumeSlider.FocusState != FocusState.Unfocused)
+        {
+            return;
+        }
+
+        var delta = e.Key switch
+        {
+            VirtualKey.Up => VolumeStep,
+            VirtualKey.Down => -VolumeStep,
+            _ => 0,
+        };
+        if (delta == 0)
+        {
+            return;
+        }
+
+        if (AdjustVolumeByStep(delta))
+        {
+            e.Handled = true;
+        }
+    }
+
+    private bool AdjustVolumeByStep(double delta)
+    {
+        if (ViewModel is not { } source)
+        {
+            return false;
+        }
+
+        // 静音且音量已在 100 时调大，单靠赋值不会触发 OnVolumeChanged，先解除静音。
+        if (source.IsMuted && delta > 0)
         {
             source.ToggleMute();
         }
 
-        var step = wheelDelta > 0 ? WheelVolumeStep : -WheelVolumeStep;
-        source.Volume = Math.Clamp(source.Volume + step, VolumeSlider.Minimum, VolumeSlider.Maximum);
-        e.Handled = true;
+        source.Volume = Math.Clamp(source.Volume + delta, VolumeSlider.Minimum, VolumeSlider.Maximum);
+        return true;
     }
 
     /// <summary>点击图标 = 静音开关。滑条不在这里开 —— 悬停与上/下键各有一条路。</summary>
@@ -330,6 +364,22 @@ public sealed partial class VolumeButton : UserControl
         }
 
         VolumePopup.IsOpen = open;
+        UpdateHoverKeyHost(open);
         PopupStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateHoverKeyHost(bool attach)
+    {
+        if (_hoverKeyHost is not null)
+        {
+            _hoverKeyHost.PreviewKeyDown -= OnHoverHostPreviewKeyDown;
+            _hoverKeyHost = null;
+        }
+
+        if (attach && XamlRoot?.Content is { } host)
+        {
+            host.PreviewKeyDown += OnHoverHostPreviewKeyDown;
+            _hoverKeyHost = host;
+        }
     }
 }
