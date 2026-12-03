@@ -81,7 +81,7 @@ public sealed class AudioEffectGraphBuilderTests
         Assert.Contains("anull[main]", value);
         Assert.Contains("amovie=C\\\\:/Users/a b/ambient.wav:loop=0", value);
         Assert.Contains("asetpts=N/SR/TB[amb]", value);
-        Assert.Contains("[main][amb]amix=inputs=2:weights=1 0.3:normalize=0:duration=shortest", value);
+        Assert.Contains("[main][amb]amix@ambmix=inputs=2:weights=1 0.3:normalize=0:duration=shortest", value);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class AudioEffectGraphBuilderTests
         Assert.NotNull(value);
         Assert.Contains("anull[main];[main]virtualbass=", value);
         Assert.Contains("[fx];amovie=", value);
-        Assert.Contains("[fx][amb]amix=inputs=2:weights=1 0.5:normalize=0:duration=shortest", value);
+        Assert.Contains("[fx][amb]amix@ambmix=inputs=2:weights=1 0.5:normalize=0:duration=shortest", value);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class AudioEffectGraphBuilderTests
 
         Assert.NotNull(value);
         Assert.Contains(@"amovie=C\\:/texture.vinyl.ogg:loop=0,asetpts=N/SR/TB[tx]", value);
-        Assert.Contains("[fx][tx]amix=inputs=2:weights=1 0.5:normalize=0:duration=shortest", value);
+        Assert.Contains("[fx][tx]amix@ambmix=inputs=2:weights=1 0.5:normalize=0:duration=shortest", value);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class AudioEffectGraphBuilderTests
             @"C:\texture.vinyl.ogg");
 
         Assert.NotNull(value);
-        Assert.Contains("[fx][tx][amb]amix=inputs=3:weights=1 0.5 0.4:normalize=0:duration=shortest", value);
+        Assert.Contains("[fx][tx][amb]amix@ambmix=inputs=3:weights=1 0.5 0.4:normalize=0:duration=shortest", value);
     }
 
     [Fact]

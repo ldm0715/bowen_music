@@ -634,7 +634,7 @@ public sealed partial class AudioEffectsViewModel : ObservableObject
                 AudioEffectGraphBuilder.FilterLabel,
                 "weights",
                 AudioEffectGraphBuilder.MixWeights(_settings, _graphHasTexture, hasAmbient: true),
-                "amix");
+                AudioEffectGraphBuilder.AmbientMixerTarget);
         }
 
         ScheduleSave();
