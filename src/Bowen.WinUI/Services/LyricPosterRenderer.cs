@@ -120,10 +120,12 @@ internal static class LyricPosterRenderer
         try
         {
             var height = CalculateHeight(Measure(layouts), footer.Qr is not null, lyricsTop);
-            using var target = new CanvasRenderTarget(device, width, height, 96);
+            var dpi = height <= MaxHeight / 2 ? 192f : 96f;
+            using var target = new CanvasRenderTarget(device, width, height, dpi);
 
             using (var session = target.CreateDrawingSession())
             {
+                session.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
                 session.Clear(style.Background);
 
                 using var textBrush = new CanvasSolidColorBrush(device, style.TextColor);

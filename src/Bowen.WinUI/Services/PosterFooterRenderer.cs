@@ -220,13 +220,13 @@ internal static class PosterFooterRenderer
 
         try
         {
-            // 2 px/模块：版本 4–5 的曲目链接约 82–90 px，正好放进 96 px 的二维码区，
-            // 且保持整数像素，不靠缩放糊边。
-            var png = QrFactory.CreatePngBytes(shareLink, pixelsPerModule: 2);
+            // 4 px/模块配合 192 DPI：版本 4–5 的曲目链接约 164–180 物理像素（82–90 DIP），
+            // 正好放进 96 DIP（192 物理像素）的二维码区，保持整数像素不糊边。
+            var png = QrFactory.CreatePngBytes(shareLink, pixelsPerModule: 4);
             using var stream = new InMemoryRandomAccessStream();
             await stream.WriteAsync(png.AsBuffer());
             stream.Seek(0);
-            return await CanvasBitmap.LoadAsync(device, stream);
+            return await CanvasBitmap.LoadAsync(device, stream, 192f);
         }
         catch (Exception)
         {

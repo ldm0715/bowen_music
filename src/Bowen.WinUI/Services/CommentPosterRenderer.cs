@@ -140,9 +140,11 @@ internal static class CommentPosterRenderer
             throw new CommentPosterOverflowException("评论内容过长，暂时无法生成卡片。");
         }
 
-        using var target = new CanvasRenderTarget(device, Width, height, 96);
+        var dpi = height <= MaxHeight / 2 ? 192f : 96f;
+        using var target = new CanvasRenderTarget(device, Width, height, dpi);
         using (var session = target.CreateDrawingSession())
         {
+            session.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
             DrawBackground(session, device, height, style.Background, isDark, accent, accentSecondary);
             DrawQuoteMark(session, device, accent, isDark);
 

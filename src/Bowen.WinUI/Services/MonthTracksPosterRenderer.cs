@@ -52,9 +52,10 @@ internal static class MonthTracksPosterRenderer
             cover = coverTask.Result;
             footerIcon = iconTask.Result;
 
-            using var target = new CanvasRenderTarget(device, Width, height, 96);
+            using var target = new CanvasRenderTarget(device, Width, height, 192f);
             using (var session = target.CreateDrawingSession())
             {
+                session.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
                 DrawBackground(session, device, height, content.Month, palette);
                 DrawHeader(session, device, content, tracks.Length, palette);
                 DrawHero(session, device, content, cover, palette);

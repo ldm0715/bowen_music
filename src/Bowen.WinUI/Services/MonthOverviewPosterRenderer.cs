@@ -59,9 +59,10 @@ internal static class MonthOverviewPosterRenderer
             bitmaps.Add(hero);
             bitmaps.AddRange(covers);
 
-            using var target = new CanvasRenderTarget(device, Width, Height, 96);
+            using var target = new CanvasRenderTarget(device, Width, Height, 192f);
             using (var session = target.CreateDrawingSession())
             {
+                session.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
                 DrawBackground(session, device, content.Month, palette);
                 DrawHeader(session, device, content, avatar, palette);
                 DrawHero(session, device, content, hero, palette);

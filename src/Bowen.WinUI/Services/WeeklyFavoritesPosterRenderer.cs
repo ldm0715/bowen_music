@@ -107,9 +107,10 @@ internal static class WeeklyFavoritesPosterRenderer
             var rangeLabel = $"{weekStart:MM.dd} — {today:MM.dd}";
             var footerDateLabel = $"{today:yyyy.MM.dd}";
 
-            using var target = new CanvasRenderTarget(device, Width, height, 96);
+            using var target = new CanvasRenderTarget(device, Width, height, 192f);
             using (var session = target.CreateDrawingSession())
             {
+                session.TextAntialiasing = CanvasTextAntialiasing.Grayscale;
                 DrawBackground(session, device, height, palette);
                 DrawHeader(session, device, content, tracks, rangeLabel, palette);
 
