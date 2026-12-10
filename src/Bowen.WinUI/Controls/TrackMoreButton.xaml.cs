@@ -69,14 +69,20 @@ public sealed partial class TrackMoreButton : UserControl
         UnsubscribeContextTarget();
         _subscribedContextTarget = target;
         target.ContextRequested += OnContextRequested;
+        target.ContextCanceled += OnContextCanceled;
     }
 
     private void UnsubscribeContextTarget()
     {
         if (_subscribedContextTarget is not { } target) return;
         target.ContextRequested -= OnContextRequested;
+        target.ContextCanceled -= OnContextCanceled;
         _subscribedContextTarget = null;
     }
+
+    // 手势升级为操作（如按住后滑动）时会触发 ContextCanceled；
+    // 手动 ShowAt 的宿主按文档约定收到它就得收起菜单，否则菜单会残留在行上。
+    private void OnContextCanceled(UIElement sender, RoutedEventArgs args) => MoreFlyout.Hide();
 
     private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
