@@ -53,6 +53,7 @@
             <controls:VirtualizedListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:TrackRow">
                     <Grid
+                        x:Name="TrackContextRoot"
                         MinHeight="{StaticResource SizeRowHeight}"
                         Background="Transparent"
                         PointerEntered="OnRowPointerEntered"
@@ -214,6 +215,7 @@
                             <!-- 悬停才出现的「更多」与排序态下的「移动」快捷菜单互斥显示。 -->
                             <Grid Grid.Column="5" VerticalAlignment="Center">
                                 <controls:TrackMoreButton
+                                    ContextTarget="{Binding ElementName=TrackContextRoot, Mode=OneWay}"
                                     VerticalAlignment="Center"
                                     Row="{x:Bind}" />
 

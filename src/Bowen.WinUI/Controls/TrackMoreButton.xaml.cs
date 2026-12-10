@@ -2,6 +2,8 @@ using Bowen.WinUI.Services;
 using Bowen.WinUI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 
 namespace Bowen.WinUI.Controls;
 
@@ -31,12 +33,64 @@ public sealed partial class TrackMoreButton : UserControl
 {
     private TrackActionsService? _service;
     private TrackActionsMenu? _menu;
+    private FrameworkElement? _subscribedContextTarget;
 
     public TrackMoreButton()
     {
         InitializeComponent();
-        Loaded += (_, _) => EnsureService();
-        Unloaded += (_, _) => { MoreFlyout.Hide(); ReleaseMenu(); };
+        Loaded += (_, _) => { EnsureService(); SubscribeContextTarget(); };
+        Unloaded += (_, _) => { UnsubscribeContextTarget(); MoreFlyout.Hide(); ReleaseMenu(); };
+    }
+
+    public static readonly DependencyProperty ContextTargetProperty = DependencyProperty.Register(
+        nameof(ContextTarget),
+        typeof(FrameworkElement),
+        typeof(TrackMoreButton),
+        new PropertyMetadata(null, OnContextTargetChanged));
+
+    public FrameworkElement? ContextTarget
+    {
+        get => (FrameworkElement?)GetValue(ContextTargetProperty);
+        set => SetValue(ContextTargetProperty, value);
+    }
+
+    private static void OnContextTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var button = (TrackMoreButton)d;
+        button.UnsubscribeContextTarget();
+        button.MoreFlyout.Hide();
+        button.ReleaseMenu();
+        if (button.IsLoaded) button.SubscribeContextTarget();
+    }
+
+    private void SubscribeContextTarget()
+    {
+        if (ContextTarget is not { } target || _subscribedContextTarget == target) return;
+        UnsubscribeContextTarget();
+        _subscribedContextTarget = target;
+        target.ContextRequested += OnContextRequested;
+    }
+
+    private void UnsubscribeContextTarget()
+    {
+        if (_subscribedContextTarget is not { } target) return;
+        target.ContextRequested -= OnContextRequested;
+        _subscribedContextTarget = null;
+    }
+
+    private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if (args.Handled || sender is not FrameworkElement target || target != _subscribedContextTarget
+            || Row is not { } row || row.IsReordering || row.IsSelectionMode || row.IsUnavailable
+            || EnsureService() is null) return;
+
+        if (!row.IsMenuOpen)
+        {
+            var options = new FlyoutShowOptions();
+            if (args.TryGetPosition(target, out var position)) options.Position = position;
+            MoreFlyout.ShowAt(target, options);
+        }
+        args.Handled = true;
     }
 
     /// <summary>这一行对应的数据。</summary>

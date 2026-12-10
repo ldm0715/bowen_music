@@ -205,7 +205,7 @@
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="OverviewTrackTemplate" x:DataType="vm:TrackRow">
-            <Grid
+            <Grid x:Name="TrackContextRoot"
                 MinHeight="{StaticResource SizeRowHeight}"
                 Padding="{StaticResource SpaceRowPadding}"
                 Background="Transparent"
@@ -319,6 +319,7 @@
                     Text="{x:Bind DurationText}" />
 
                 <controls:TrackMoreButton
+                    ContextTarget="{Binding ElementName=TrackContextRoot, Mode=OneWay}"
                     Grid.Column="5"
                     VerticalAlignment="Center"
                     Row="{x:Bind}" />
