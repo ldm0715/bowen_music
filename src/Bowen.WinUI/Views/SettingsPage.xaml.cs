@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Bowen.Core.Media;
 using Bowen.Core.Models;
 using Bowen.Core.Services;
@@ -49,6 +50,11 @@ public sealed partial class SettingsPage : Page, INavigationAware
     private bool _railCompact;
     private bool _subscribed;
 
+    /// <summary>与 NavigationService 共用同一个诊断开关，只用来量设置页的构造与首次布局。</summary>
+    private static readonly bool _diagnostics = Environment.GetEnvironmentVariable("BODIAN_LYRICS_DIAGNOSTICS") == "1";
+
+    private readonly Stopwatch _construction = Stopwatch.StartNew();
+
     private readonly NotificationViewModel _notifications;
     private readonly BackgroundImageStore _backgroundImages;
     private readonly IWindowHandleProvider _window;
@@ -80,14 +86,21 @@ public sealed partial class SettingsPage : Page, INavigationAware
 
         InitializeComponent();
 
-        ShellMicaItem.IsEnabled = MainWindow.IsMicaSupported;
-
-        if (!MainWindow.IsMicaSupported)
+        if (_diagnostics)
         {
-            ShellMicaItem.Content = "Mica（需要 Windows 11）";
+            _logger.LogInformation("设置页构造：{Elapsed:F2} ms", _construction.Elapsed.TotalMilliseconds);
         }
 
-        Loaded += (_, _) => AttachComboBoxAcrylic();
+        Loaded += (_, _) =>
+        {
+            if (_diagnostics)
+            {
+                _logger.LogInformation("设置页 Loaded：{Elapsed:F2} ms（自构造起）", _construction.Elapsed.TotalMilliseconds);
+            }
+
+            UpdateMicaItem();
+            RefreshComboBoxAcrylic();
+        };
         Unloaded += (_, _) => DetachComboBoxAcrylic();
     }
 
@@ -101,7 +114,9 @@ public sealed partial class SettingsPage : Page, INavigationAware
         Subscribe();
         SyncShellBackgroundTheme();
         SyncShellImageControls();
-        _shellModeReady = true;
+
+        // 「外观」分类是 x:Load 的，可能要到分类内容加载后才存在；
+        // 那之前不能把初始 SelectedIndex 当成用户操作，所以这里不置 _shellModeReady。
         _ = ViewModel.RefreshAsync();
     }
 
@@ -153,6 +168,50 @@ public sealed partial class SettingsPage : Page, INavigationAware
             }
 
             combo.DropDownOpened += OnComboBoxDropDownOpened;
+        }
+    }
+
+    /// <summary>分类内容随 <c>x:Load</c> 加载后重新收集下拉框。</summary>
+    /// <remarks>
+    /// 分类是首次选中才构造的（见 <c>SettingsViewModel.IsXxxLoaded</c>），
+    /// 页面 Loaded 那一刻还看不到后面几组的下拉；已收集的那批也可能随分类切换失效。
+    /// 所以每加载一组内容就重收一次：先解绑旧引用，再按当前可视树重新挂。
+    /// </remarks>
+    private void RefreshComboBoxAcrylic()
+    {
+        DetachComboBoxAcrylic();
+        AttachComboBoxAcrylic();
+    }
+
+    private void OnCategoryContentLoaded(object sender, RoutedEventArgs args)
+    {
+        UpdateMicaItem();
+        SyncShellImageControls();
+        RefreshComboBoxAcrylic();
+
+        // 外观分类构造完成、初始绑定都落定之后，才允许「自定义图片」触发选图；
+        // 否则 x:Bind 写入的初始 SelectedIndex 会被当成用户切换。
+        if (ReferenceEquals(sender, AppearanceSection))
+        {
+            DispatcherQueue.TryEnqueue(() => _shellModeReady = true);
+        }
+    }
+
+    /// <summary>
+    /// Mica 那一项在按需加载的分类里，构造时还不存在，等内容加载后再改。
+    /// </summary>
+    private void UpdateMicaItem()
+    {
+        if (ShellMicaItem is null)
+        {
+            return;
+        }
+
+        ShellMicaItem.IsEnabled = MainWindow.IsMicaSupported;
+
+        if (!MainWindow.IsMicaSupported)
+        {
+            ShellMicaItem.Content = "Mica（需要 Windows 11）";
         }
     }
 

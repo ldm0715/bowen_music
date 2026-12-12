@@ -205,7 +205,13 @@
                 VerticalScrollMode="Auto">
                 <StackPanel Padding="0,0,16,16" Spacing="20">
 
-                    <StackPanel controls:Motion.TabContent="True" Spacing="8" Visibility="{x:Bind local:Formats.Visible(ViewModel.IsAppearanceSelected), Mode=OneWay}">
+                    <StackPanel
+                        x:Name="AppearanceSection"
+                        x:Load="{x:Bind ViewModel.IsAppearanceLoaded, Mode=OneWay}"
+                        controls:Motion.TabContent="True"
+                        Loaded="OnCategoryContentLoaded"
+                        Spacing="8"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.IsAppearanceSelected), Mode=OneWay}">
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="界面外观" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <StackPanel>
@@ -384,7 +390,13 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel controls:Motion.TabContent="True" Spacing="8" Visibility="{x:Bind local:Formats.Visible(ViewModel.IsAppearanceSelected), Mode=OneWay}">
+                    <StackPanel
+                        x:Name="InputSection"
+                        x:Load="{x:Bind ViewModel.IsAppearanceLoaded, Mode=OneWay}"
+                        controls:Motion.TabContent="True"
+                        Loaded="OnCategoryContentLoaded"
+                        Spacing="8"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.IsAppearanceSelected), Mode=OneWay}">
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="页面与输入" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <StackPanel>
@@ -425,7 +437,13 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel controls:Motion.TabContent="True" Spacing="8" Visibility="{x:Bind local:Formats.Visible(ViewModel.IsPlaybackSelected), Mode=OneWay}">
+                    <StackPanel
+                        x:Name="PlaybackSection"
+                        x:Load="{x:Bind ViewModel.IsPlaybackLoaded, Mode=OneWay}"
+                        controls:Motion.TabContent="True"
+                        Loaded="OnCategoryContentLoaded"
+                        Spacing="8"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.IsPlaybackSelected), Mode=OneWay}">
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="播放" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <StackPanel>
@@ -457,7 +475,13 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel controls:Motion.TabContent="True" Spacing="8" Visibility="{x:Bind local:Formats.Visible(ViewModel.IsLyricsSelected), Mode=OneWay}">
+                    <StackPanel
+                        x:Name="LyricsSection"
+                        x:Load="{x:Bind ViewModel.IsLyricsLoaded, Mode=OneWay}"
+                        controls:Motion.TabContent="True"
+                        Loaded="OnCategoryContentLoaded"
+                        Spacing="8"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.IsLyricsSelected), Mode=OneWay}">
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="歌词" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <StackPanel>
@@ -590,7 +614,13 @@
                         网络分区。**只管更新检查那一条路** —— 常规请求固定直连，没有开关，
                         见 docs/proxy.md §3。所以第一行是只读的，用来说明「这页为什么不给业务也配代理」。
                     -->
-                    <StackPanel controls:Motion.TabContent="True" Spacing="8" Visibility="{x:Bind local:Formats.Visible(ViewModel.IsNetworkSelected), Mode=OneWay}">
+                    <StackPanel
+                        x:Name="NetworkSection"
+                        x:Load="{x:Bind ViewModel.IsNetworkLoaded, Mode=OneWay}"
+                        controls:Motion.TabContent="True"
+                        Loaded="OnCategoryContentLoaded"
+                        Spacing="8"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.IsNetworkSelected), Mode=OneWay}">
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="网络" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <StackPanel>
@@ -640,7 +670,13 @@
                             Visibility="{x:Bind local:Formats.Visible(ViewModel.Network.HasError), Mode=OneWay}" />
                     </StackPanel>
 
-                    <StackPanel controls:Motion.TabContent="True" Spacing="8" Visibility="{x:Bind local:Formats.Visible(ViewModel.IsShortcutsSelected), Mode=OneWay}">
+                    <StackPanel
+                        x:Name="ShortcutsSection"
+                        x:Load="{x:Bind ViewModel.IsShortcutsLoaded, Mode=OneWay}"
+                        controls:Motion.TabContent="True"
+                        Loaded="OnCategoryContentLoaded"
+                        Spacing="8"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.IsShortcutsSelected), Mode=OneWay}">
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="快捷键" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <ItemsControl
@@ -656,7 +692,13 @@
                         <Button Command="{x:Bind ViewModel.Shortcuts.ResetAllCommand}" Content="恢复默认键位" />
                     </StackPanel>
 
-                    <StackPanel controls:Motion.TabContent="True" Spacing="8" Visibility="{x:Bind local:Formats.Visible(ViewModel.IsStorageSelected), Mode=OneWay}">
+                    <StackPanel
+                        x:Name="StorageSection"
+                        x:Load="{x:Bind ViewModel.IsStorageLoaded, Mode=OneWay}"
+                        controls:Motion.TabContent="True"
+                        Loaded="OnCategoryContentLoaded"
+                        Spacing="8"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.IsStorageSelected), Mode=OneWay}">
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="存储" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <ItemsControl
@@ -680,7 +722,12 @@
                         关于这一块**不写分组标题**：整块是居中的一列，顶上再挂一个「关于」
                         只是把已经很明显的事再说一遍，还会把居中列压得偏下。
                     -->
-                    <StackPanel controls:Motion.TabContent="True" Visibility="{x:Bind local:Formats.Visible(ViewModel.IsAboutSelected), Mode=OneWay}">
+                    <StackPanel
+                        x:Name="AboutSection"
+                        x:Load="{x:Bind ViewModel.IsAboutLoaded, Mode=OneWay}"
+                        controls:Motion.TabContent="True"
+                        Loaded="OnCategoryContentLoaded"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.IsAboutSelected), Mode=OneWay}">
                         <StackPanel
                             Margin="0,24,0,16"
                             HorizontalAlignment="Center"

@@ -335,6 +335,52 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool IsAboutSelected => SelectedCategoryIndex == 6;
 
     /// <summary>
+    /// 分类内容是否已经构造过。没选过的分类连元素都不建（页面上用 <c>x:Load</c>），
+    /// 避免每次进设置页都把七个分类的几十行控件全量构造一遍。
+    /// </summary>
+    /// <remarks>
+    /// <b>只在第一次选中时置位，之后不再回退</b>：来回切分类不该重建内容，
+    /// 否则每次切换都要重新构造那一组控件。首项「外观」在页面构造时就要显示，初始为已加载。
+    /// </remarks>
+    private readonly bool[] _loadedCategories = [true, false, false, false, false, false, false];
+
+    public bool IsAppearanceLoaded => _loadedCategories[0];
+
+    public bool IsPlaybackLoaded => _loadedCategories[1];
+
+    public bool IsLyricsLoaded => _loadedCategories[2];
+
+    public bool IsNetworkLoaded => _loadedCategories[3];
+
+    public bool IsShortcutsLoaded => _loadedCategories[4];
+
+    public bool IsStorageLoaded => _loadedCategories[5];
+
+    public bool IsAboutLoaded => _loadedCategories[6];
+
+    private static readonly string[] LoadedCategoryProperties =
+    [
+        nameof(IsAppearanceLoaded),
+        nameof(IsPlaybackLoaded),
+        nameof(IsLyricsLoaded),
+        nameof(IsNetworkLoaded),
+        nameof(IsShortcutsLoaded),
+        nameof(IsStorageLoaded),
+        nameof(IsAboutLoaded),
+    ];
+
+    partial void OnSelectedCategoryIndexChanged(int value)
+    {
+        if (value < 0 || value >= _loadedCategories.Length || _loadedCategories[value])
+        {
+            return;
+        }
+
+        _loadedCategories[value] = true;
+        OnPropertyChanged(LoadedCategoryProperties[value]);
+    }
+
+    /// <summary>
     /// 把各个单例的当前值同步进下标属性。页面进入时调一次，各单例在外面被改动时也调
     /// （见 <c>SettingsPage</c> 里那组订阅）。
     /// </summary>
