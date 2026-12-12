@@ -63,10 +63,11 @@
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                     <Setter Property="MinWidth" Value="0" />
-                    <Setter Property="MinHeight" Value="{StaticResource SizeSidebarRow}" />
-                    <Setter Property="Padding" Value="4,0" />
-                    <!-- 与 NavigationViewItemButtonMargin 同值，行的高亮范围才和导航项对齐。 -->
-                    <Setter Property="Margin" Value="4,2" />
+                    <!-- 32 封面 + 上下留白，避免选中背景板贴死封面边缘 -->
+                    <Setter Property="MinHeight" Value="46" />
+                    <Setter Property="Padding" Value="8,4" />
+                    <!-- 模板自身已有上下 2px ContentMargin，这里只保留左右 4px 与导航项对齐 -->
+                    <Setter Property="Margin" Value="4,0" />
                     <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 </Style>
