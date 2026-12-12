@@ -60,12 +60,15 @@ public sealed class GitHubReleaseUpdateService : IAppUpdateService, IDisposable
 
     public AppUpdateOptions Options { get; }
 
+    /// <summary>跨多版本升级时最多展示的未更新版本数（含最新版），超出部分仅提示数量。</summary>
+    private const int MaxPendingReleases = 5;
+
     public async Task<AppUpdateCheckResult> CheckAsync(
         Version currentVersion, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(currentVersion);
 
-        if (Options.ReleaseApiUri is not { } api)
+        if (Options.ReleasesListApiUri is not { } api)
         {
             return AppUpdateCheckResult.NotConfigured(
                 "尚未配置更新源。这是本地私有构建，不检查更新。");
@@ -259,46 +262,139 @@ public sealed class GitHubReleaseUpdateService : IAppUpdateService, IDisposable
         {
             var root = document.RootElement;
 
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("tag_name", out var tagElement)
-                || tagElement.GetString() is not { Length: > 0 } tag)
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                return ParseReleaseList(root, current, fallbackReleasePageUrl);
+            }
+
+            if (root.ValueKind != JsonValueKind.Object)
             {
                 return AppUpdateCheckResult.Failed("检查失败：更新源返回的内容看不懂");
             }
 
-            // tag 常见写 `v0.2.0`，也可能不带前缀。
-            if (!Version.TryParse(tag.TrimStart('v', 'V').Trim(), out var latest))
-            {
-                return AppUpdateCheckResult.Failed($"检查失败：更新源的版本号无法解析（{tag}）");
-            }
-
-            if (latest <= current)
-            {
-                return AppUpdateCheckResult.UpToDate(current);
-            }
-
-            var url = root.TryGetProperty("html_url", out var urlElement)
-                && urlElement.GetString() is { Length: > 0 } html
-                    ? html
-                    : fallbackReleasePageUrl;
-
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var releasePage))
-            {
-                return AppUpdateCheckResult.Failed("发现新版本，但更新源没有给出可用的发布页地址");
-            }
-
-            var body = root.TryGetProperty("body", out var bodyElement)
-                ? bodyElement.GetString() ?? ""
-                : "";
-
-            return AppUpdateCheckResult.Available(
-                latest,
-                releasePage,
-                $"发现新版本 {AppUpdateCheckResult.Format(latest)}",
-                body,
-                ParseAssets(root, body));
+            return ParseSingleRelease(root, current, fallbackReleasePageUrl);
         }
     }
+
+    private static AppUpdateCheckResult ParseReleaseList(
+        JsonElement array, Version current, string fallbackReleasePageUrl)
+    {
+        var candidates = new List<(Version Version, JsonElement Element)>();
+
+        foreach (var item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (IsFlagTrue(item, "draft") || IsFlagTrue(item, "prerelease"))
+            {
+                continue;
+            }
+
+            if (!item.TryGetProperty("tag_name", out var tagElement)
+                || tagElement.GetString() is not { Length: > 0 } tag
+                || !Version.TryParse(tag.TrimStart('v', 'V').Trim(), out var version))
+            {
+                continue;
+            }
+
+            candidates.Add((version, item));
+        }
+
+        if (candidates.Count == 0)
+        {
+            return AppUpdateCheckResult.UpToDate(current);
+        }
+
+        candidates.Sort((a, b) => b.Version.CompareTo(a.Version));
+
+        var newer = candidates.Where(entry => entry.Version > current).ToList();
+        if (newer.Count == 0)
+        {
+            return AppUpdateCheckResult.UpToDate(current);
+        }
+
+        var top = newer[0];
+        var primary = ParseSingleRelease(top.Element, current, fallbackReleasePageUrl);
+        if (primary.Status != AppUpdateStatus.UpdateAvailable)
+        {
+            return primary;
+        }
+
+        var shownCount = Math.Min(newer.Count, MaxPendingReleases);
+        var pending = new List<AppUpdateRelease>(shownCount);
+        for (var i = 0; i < shownCount; i++)
+        {
+            var entry = newer[i];
+            var body = entry.Element.TryGetProperty("body", out var bodyElement)
+                ? bodyElement.GetString() ?? ""
+                : "";
+            Uri? pageUri = null;
+            if (entry.Element.TryGetProperty("html_url", out var urlElement)
+                && urlElement.GetString() is { Length: > 0 } html
+                && Uri.TryCreate(html, UriKind.Absolute, out var parsedUri))
+            {
+                pageUri = parsedUri;
+            }
+
+            pending.Add(new AppUpdateRelease(entry.Version, body, pageUri));
+        }
+
+        var omitted = Math.Max(0, newer.Count - shownCount);
+        return primary with
+        {
+            PendingReleases = pending,
+            OmittedReleaseCount = omitted,
+        };
+    }
+
+    private static AppUpdateCheckResult ParseSingleRelease(
+        JsonElement root, Version current, string fallbackReleasePageUrl)
+    {
+        if (!root.TryGetProperty("tag_name", out var tagElement)
+            || tagElement.GetString() is not { Length: > 0 } tag)
+        {
+            return AppUpdateCheckResult.Failed("检查失败：更新源返回的内容看不懂");
+        }
+
+        // tag 常见写 `v0.2.0`，也可能不带前缀。
+        if (!Version.TryParse(tag.TrimStart('v', 'V').Trim(), out var latest))
+        {
+            return AppUpdateCheckResult.Failed($"检查失败：更新源的版本号无法解析（{tag}）");
+        }
+
+        if (latest <= current)
+        {
+            return AppUpdateCheckResult.UpToDate(current);
+        }
+
+        var url = root.TryGetProperty("html_url", out var urlElement)
+            && urlElement.GetString() is { Length: > 0 } html
+                ? html
+                : fallbackReleasePageUrl;
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var releasePage))
+        {
+            return AppUpdateCheckResult.Failed("发现新版本，但更新源没有给出可用的发布页地址");
+        }
+
+        var body = root.TryGetProperty("body", out var bodyElement)
+            ? bodyElement.GetString() ?? ""
+            : "";
+
+        return AppUpdateCheckResult.Available(
+            latest,
+            releasePage,
+            $"发现新版本 {AppUpdateCheckResult.Format(latest)}",
+            body,
+            ParseAssets(root, body),
+            pendingReleases: [new AppUpdateRelease(latest, body, releasePage)]);
+    }
+
+    private static bool IsFlagTrue(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.True;
 
     /// <summary>把响应里的 <c>assets[]</c> 摘出来。</summary>
     /// <remarks>

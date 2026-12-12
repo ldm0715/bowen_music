@@ -7,6 +7,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bowen.WinUI.ViewModels;
 
+/// <summary>待展示的单个版本说明（版本号 + 结构化文档）。</summary>
+public sealed record UpdateReleaseEntry(string VersionLabel, ReleaseNoteDocument Document);
+
 /// <summary>「检查更新」这件事当前处在哪一步。对话框的按钮与内容全部由它推出来。</summary>
 public enum UpdateState
 {
@@ -136,6 +139,8 @@ public sealed partial class UpdateViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsChecking))]
     [NotifyPropertyChangedFor(nameof(CanStartCheck))]
+    [NotifyPropertyChangedFor(nameof(HeaderHeading))]
+    [NotifyPropertyChangedFor(nameof(HasVersionBadge))]
     public partial UpdateState State { get; set; }
 
     /// <summary>
@@ -155,7 +160,16 @@ public sealed partial class UpdateViewModel : ObservableObject
     /// 字号与上边距由框架统一，自己画一行 20px 粗体只会让它与其它对话框对不上。
     /// </remarks>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeaderHeading))]
     public partial string Title { get; set; } = "检查更新";
+
+    /// <summary>
+    /// 头部主标题：有独立版本胶囊时只显示「发现新版本」，避免版本号重复出现两次。
+    /// </summary>
+    public string HeaderHeading => HasVersionBadge ? "发现新版本" : Title;
+
+    /// <summary>头部是否展示强调色版本号胶囊。</summary>
+    public bool HasVersionBadge => State == UpdateState.Available && LatestVersion is not null;
 
     /// <summary>标题下面那一行小字：当前版本、安装包大小、或失败原因。</summary>
     [ObservableProperty]
@@ -164,6 +178,30 @@ public sealed partial class UpdateViewModel : ObservableObject
     /// <summary>这一版的发布说明，已切好。</summary>
     [ObservableProperty]
     public partial IReadOnlyList<ReleaseNoteLine> Notes { get; set; } = [];
+
+    /// <summary>这一版的结构化发布说明（日期、概要、按分类分组的小节）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotes))]
+    [NotifyPropertyChangedFor(nameof(ReleaseDateText))]
+    public partial ReleaseNoteDocument NotesDocument { get; set; } = ReleaseNoteDocument.Empty;
+
+    /// <summary>
+    /// 跨版本升级时中间跳过的旧版本说明（不含最新版，按从新到旧排列）。
+    /// 只差 1 个版本时为空。
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotes))]
+    public partial IReadOnlyList<UpdateReleaseEntry> PreviousReleases { get; set; } = [];
+
+    /// <summary>因超出展示上限而省略的更早未更新版本数。</summary>
+    [ObservableProperty]
+    public partial int OmittedReleaseCount { get; set; }
+
+    /// <summary>当前是否有可展示的发布说明内容。</summary>
+    public bool HasNotes => !NotesDocument.IsEmpty || PreviousReleases.Count > 0;
+
+    /// <summary>从发布说明标题提取的发布日期，没有则为空串。</summary>
+    public string ReleaseDateText => NotesDocument.Date ?? "";
 
     /// <summary>下载进度、取消、失败这些临时状态。</summary>
     [ObservableProperty]
@@ -187,6 +225,8 @@ public sealed partial class UpdateViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpdate))]
     [NotifyPropertyChangedFor(nameof(LatestVersionLabel))]
+    [NotifyPropertyChangedFor(nameof(HeaderHeading))]
+    [NotifyPropertyChangedFor(nameof(HasVersionBadge))]
     public partial Version? LatestVersion { get; set; }
 
     /// <summary>新版本的显示形式，如 <c>v0.2.0</c>。没查到就是空串。</summary>
@@ -256,6 +296,9 @@ public sealed partial class UpdateViewModel : ObservableObject
         DetailText = $"当前 {CurrentVersionLabel}";
         StatusText = "";
         Notes = [];
+        NotesDocument = ReleaseNoteDocument.Empty;
+        PreviousReleases = [];
+        OmittedReleaseCount = 0;
 
         // 检查与下载共用进度槽，检查期间是不确定态（见 UpdatePanel.xaml 的说明）。
         IsProgressVisible = true;
@@ -272,12 +315,21 @@ public sealed partial class UpdateViewModel : ObservableObject
                 LatestVersion = result.LatestVersion;
                 ReleasePageUri = result.ReleasePageUri;
                 Notes = ReleaseNotes.Parse(result.ReleaseNotes);
+                NotesDocument = ReleaseNotes.ParseDocument(result.ReleaseNotes);
+                PreviousReleases = result.PendingReleases
+                    .Skip(1)
+                    .Select(release => new UpdateReleaseEntry(
+                        $"v{AppUpdateCheckResult.Format(release.Version)}",
+                        ReleaseNotes.ParseDocument(release.ReleaseNotes)))
+                    .Where(entry => !entry.Document.IsEmpty)
+                    .ToList();
+                OmittedReleaseCount = result.OmittedReleaseCount;
 
                 // 便携版拿不到安装包：它的更新是「解压覆盖掉自己所在的目录」，应用做不到。
                 Installer = AppUpdateAssetPicker.Select(DetectInstallKind(), result.Assets);
 
                 Title = $"发现新版本 v{AppUpdateCheckResult.Format(result.LatestVersion!)}";
-                DetailText = DetailFor(Installer, ReleasePageUri, CurrentVersionLabel);
+                DetailText = DetailFor(Installer, ReleasePageUri, CurrentVersionLabel, NotesDocument.Date, PreviousReleases.Count + OmittedReleaseCount);
                 State = UpdateState.Available;
 
                 // 跳过判据只挡自动检查 —— 用户主动点的那一次，就该给结果。
@@ -462,17 +514,25 @@ public sealed partial class UpdateViewModel : ObservableObject
     private static AppInstallKind DetectInstallKind() =>
         AppInstallKindDetector.Detect(name => File.Exists(Path.Combine(AppContext.BaseDirectory, name)));
 
-    private static string DetailFor(AppUpdateAsset? installer, Uri? releasePage, string currentVersion)
+    private static string DetailFor(
+        AppUpdateAsset? installer,
+        Uri? releasePage,
+        string currentVersion,
+        string? date = null,
+        int skippedCount = 0)
     {
+        var dateSuffix = string.IsNullOrEmpty(date) ? "" : $" · {date}";
+        var skippedSuffix = skippedCount > 0 ? $" · 跨越 {skippedCount + 1} 个版本" : "";
+
         if (installer is not null)
         {
             var size = installer.SizeBytes > 0 ? $" · 安装包 {ByteSizeLabel.Format(installer.SizeBytes)}" : "";
-            return $"当前 {currentVersion}{size}";
+            return $"当前 {currentVersion}{size}{dateSuffix}{skippedSuffix}";
         }
 
         return releasePage is not null
-            ? $"当前 {currentVersion} · 便携版需自行下载解压，将打开发布页面"
-            : $"当前 {currentVersion} · 更新源没有给出下载地址，将打开发布页面";
+            ? $"当前 {currentVersion}{dateSuffix}{skippedSuffix} · 便携版需自行下载解压，将打开发布页面"
+            : $"当前 {currentVersion}{dateSuffix}{skippedSuffix} · 更新源没有给出下载地址，将打开发布页面";
     }
 
     /// <remarks>

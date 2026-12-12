@@ -363,6 +363,67 @@ public sealed class AppUpdateTests
         Assert.Equal("1.2.3", AppUpdateCheckResult.Format(new Version(1, 2, 3)));
     }
 
+    [Fact]
+    public void Parse_ReleaseList_CollectsAllNewerReleasesAndSkipsDraftsAndPrereleases()
+    {
+        var json = """
+            [
+              { "tag_name": "v1.2.0", "draft": true, "html_url": "https://example.invalid/1.2.0", "body": "draft" },
+              { "tag_name": "v1.1.1-beta", "prerelease": true, "html_url": "https://example.invalid/beta", "body": "beta" },
+              { "tag_name": "v1.1.0", "html_url": "https://example.invalid/1.1.0", "body": "## 1.1.0 — 2026-12-03\n\n最新概要。" },
+              { "tag_name": "v1.0.0", "html_url": "https://example.invalid/1.0.0", "body": "## 1.0.0 — 2026-11-29\n\n中间版本概要。" },
+              { "tag_name": "v0.10.0", "html_url": "https://example.invalid/0.10.0", "body": "## 0.10.0 — 2026-11-19\n\n当前版本。" }
+            ]
+            """;
+
+        var result = GitHubReleaseUpdateService.ParseLatestRelease(json, new Version(0, 10, 0), "");
+
+        Assert.Equal(AppUpdateStatus.UpdateAvailable, result.Status);
+        Assert.Equal(new Version(1, 1, 0), result.LatestVersion);
+        Assert.Equal(2, result.PendingReleases.Count);
+        Assert.Equal(new Version(1, 1, 0), result.PendingReleases[0].Version);
+        Assert.Equal(new Version(1, 0, 0), result.PendingReleases[1].Version);
+        Assert.Equal(0, result.OmittedReleaseCount);
+    }
+
+    [Fact]
+    public void Parse_ReleaseList_CapsDisplayedPendingReleasesAndReportsOmittedCount()
+    {
+        var json = """
+            [
+              { "tag_name": "v1.6.0", "html_url": "https://example.invalid/1.6.0", "body": "6" },
+              { "tag_name": "v1.5.0", "html_url": "https://example.invalid/1.5.0", "body": "5" },
+              { "tag_name": "v1.4.0", "html_url": "https://example.invalid/1.4.0", "body": "4" },
+              { "tag_name": "v1.3.0", "html_url": "https://example.invalid/1.3.0", "body": "3" },
+              { "tag_name": "v1.2.0", "html_url": "https://example.invalid/1.2.0", "body": "2" },
+              { "tag_name": "v1.1.0", "html_url": "https://example.invalid/1.1.0", "body": "1" },
+              { "tag_name": "v1.0.0", "html_url": "https://example.invalid/1.0.0", "body": "0" }
+            ]
+            """;
+
+        var result = GitHubReleaseUpdateService.ParseLatestRelease(json, new Version(0, 9, 0), "");
+
+        Assert.Equal(AppUpdateStatus.UpdateAvailable, result.Status);
+        Assert.Equal(new Version(1, 6, 0), result.LatestVersion);
+        Assert.Equal(5, result.PendingReleases.Count);
+        Assert.Equal(2, result.OmittedReleaseCount);
+    }
+
+    [Fact]
+    public void Parse_ReleaseList_AllOlderOrEqual_ReportsUpToDate()
+    {
+        var json = """
+            [
+              { "tag_name": "v1.1.0", "html_url": "https://example.invalid/1.1.0", "body": "x" },
+              { "tag_name": "v1.0.0", "html_url": "https://example.invalid/1.0.0", "body": "y" }
+            ]
+            """;
+
+        var result = GitHubReleaseUpdateService.ParseLatestRelease(json, new Version(1, 1, 0), "");
+
+        Assert.Equal(AppUpdateStatus.UpToDate, result.Status);
+    }
+
     private static HttpResponseMessage OK(string body) =>
         new(HttpStatusCode.OK) { Content = new StringContent(body) };
 

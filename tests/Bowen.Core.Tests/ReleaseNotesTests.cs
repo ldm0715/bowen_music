@@ -170,4 +170,58 @@ public sealed class ReleaseNotesTests
         Assert.DoesNotContain(line.Spans, span => span.IsCode);
         Assert.Contains("`x", line.Text, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ParseDocument_ExtractsDateSummarySectionsAndItemTitles()
+    {
+        var doc = ReleaseNotes.ParseDocument(Body);
+
+        Assert.Equal("2026-10-08", doc.Date);
+        Assert.Single(doc.Summary);
+        Assert.Equal("首个公开版本。", doc.Summary[0].Text);
+
+        Assert.Equal(2, doc.Sections.Count);
+
+        var added = doc.Sections[0];
+        Assert.Equal("新增", added.Title);
+        Assert.Equal(ReleaseNoteCategory.Added, added.Category);
+        Assert.Equal(2, added.Items.Count);
+        Assert.Equal("系统媒体控制（SMTC）", added.Items[0].Title);
+        Assert.Equal("播放状态交给系统面板。", added.Items[0].BodyText);
+        Assert.Null(added.Items[1].Title);
+        Assert.Equal("普通的一条，没有粗体。", added.Items[1].BodyText);
+
+        var fixedSection = doc.Sections[1];
+        Assert.Equal("已修复", fixedSection.Title);
+        Assert.Equal(ReleaseNoteCategory.Fixed, fixedSection.Category);
+        Assert.Single(fixedSection.Items);
+    }
+
+    [Theory]
+    [InlineData("新增", ReleaseNoteCategory.Added)]
+    [InlineData("变更", ReleaseNoteCategory.Changed)]
+    [InlineData("修复", ReleaseNoteCategory.Fixed)]
+    [InlineData("性能优化", ReleaseNoteCategory.Performance)]
+    [InlineData("破坏性变更", ReleaseNoteCategory.Breaking)]
+    [InlineData("移除", ReleaseNoteCategory.Breaking)]
+    [InlineData("已知问题", ReleaseNoteCategory.KnownIssues)]
+    [InlineData("致谢", ReleaseNoteCategory.Other)]
+    public void ParseDocument_ClassifiesSectionCategories(string heading, ReleaseNoteCategory expected)
+    {
+        var doc = ReleaseNotes.ParseDocument($"## 1.2.0 — 2026-12-12\n\n### {heading}\n\n- 一条说明。\n");
+
+        var section = Assert.Single(doc.Sections);
+        Assert.Equal(expected, section.Category);
+    }
+
+    [Fact]
+    public void ParseDocument_EmptyBodyReturnsEmptyDocument()
+    {
+        var doc = ReleaseNotes.ParseDocument("   ");
+
+        Assert.True(doc.IsEmpty);
+        Assert.Null(doc.Date);
+        Assert.Empty(doc.Summary);
+        Assert.Empty(doc.Sections);
+    }
 }

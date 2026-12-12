@@ -41,6 +41,13 @@ public sealed record AppUpdateOptions
         : null;
 
     /// <summary>
+    /// 查最近一批 releases 的接口地址，用于跨多版本升级时一次拿到中间跳过的版本说明。
+    /// </summary>
+    public Uri? ReleasesListApiUri => IsConfigured
+        ? new Uri($"https://api.github.com/repos/{Owner}/{Repository}/releases?per_page=10")
+        : null;
+
+    /// <summary>
     /// Releases 页面。
     /// </summary>
     /// <remarks>

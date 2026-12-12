@@ -26,8 +26,11 @@ namespace Bowen.WinUI.Controls;
 /// </remarks>
 internal static class UpdateDialog
 {
-    /// <summary>宽度上限。与登录框同宽（都是「一段正文 + 一排控件」的形态）。</summary>
-    private const double MaxWidth = 420;
+    /// <summary>有发布说明时的舒适阅读宽度（中文约 34 字/行，不扁不散）。</summary>
+    private const double WideMaxWidth = 540;
+
+    /// <summary>无发布说明时保持紧凑，与常规提示框一致。</summary>
+    private const double CompactMaxWidth = 420;
 
     /// <param name="checkFirst">
     /// 先查一次再显示结果（用户主动点「检查更新」）；
@@ -41,13 +44,18 @@ internal static class UpdateDialog
 
         var panel = new UpdatePanel(viewModel);
 
-        // 标题随状态走，由 Sync 写（每一态换一句，见 ApplyButtons）。
-        // 用它而不是在内容体里自己画一行粗体：项目里每个对话框都走这个位置，
-        // 字号与上边距由框架统一，自己画就对不上那一套了。
-        var dialog = AppDialogs.Create(title: "检查更新", xamlRoot, theme, maxWidth: MaxWidth);
+        // 标题由 UpdatePanel 的品牌头部（应用图标 + 标题 + 版本副行）承担，
+        // ContentDialog.Title 留空，避免上下出现两份标题。
+        // 始终给够最大宽度上限，让面板按有无发布说明自然撑开或收窄；
+        // ContentDialog 模板在打开后再改 ContentDialogMaxWidth 资源不一定重新触发测量。
+        var dialog = AppDialogs.Create(title: null, xamlRoot, theme, maxWidth: WideMaxWidth);
         dialog.Content = panel;
 
-        void Sync() => ApplyButtons(dialog, viewModel);
+        void Sync()
+        {
+            panel.Width = viewModel.HasNotes ? WideMaxWidth - 48 : CompactMaxWidth - 48;
+            ApplyButtons(dialog, viewModel);
+        }
 
         void OnViewModelChanged(object? sender, PropertyChangedEventArgs args) => Sync();
 
@@ -133,11 +141,9 @@ internal static class UpdateDialog
         }
     }
 
-    /// <summary>把当前状态翻译成标题与三颗按钮的文案。</summary>
+    /// <summary>把当前状态翻译成三颗按钮的文案（标题由 UpdatePanel 头部渲染）。</summary>
     private static void ApplyButtons(ContentDialog dialog, UpdateViewModel viewModel)
     {
-        dialog.Title = viewModel.Title;
-
         switch (viewModel.State)
         {
             case UpdateState.Checking:

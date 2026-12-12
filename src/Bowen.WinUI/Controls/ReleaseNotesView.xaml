@@ -5,28 +5,113 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        发布说明的展示区。切分在 Core（Models/ReleaseNotes.cs，纯函数、可离线单测），
-        这里只负责把切好的行铺出来。
-
-        ★ **行内容在代码里拼，不走 DataTemplate。** 一行要渲染成若干个 Run
-          （粗体与普通文本混排），而 `Run` 是 `Inline` 不是 `UIElement` ——
-          塞进 ItemsControl 的模板容器（ContentPresenter）会直接抛。
-          用 RichTextBlock 的段落模板也绕不开同一个问题，还得多一层解析。
-
-        右侧留出 12 的内边距：滚动条压在正文上会盖住最后几个字。
+        发布说明的展示区。采用与设置页一致的 Fluent 分组卡片语言：
+        开篇导语块 + 极简分区头（标题 + 右侧计数）+ 统一圆角卡片内 1px 细分割线。
+        「新增」用两行主次排版，其余分类用紧凑行内排版，避免双列卡片高低不一留白洞。
     -->
     <UserControl.Resources>
-        <!--
-            引用块的两件套。颜色必须走主题资源：对话框是代码构造的，
-            RequestedTheme 由宿主传进来，代码里取画刷拿不到当前主题。
-        -->
+        <!-- 导语块：柔和底色 + 左侧强调色细条 -->
+        <Style x:Key="SummarySurfaceStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
         <Style x:Key="QuoteBarStyle" TargetType="Border">
             <Setter Property="Width" Value="3" />
             <Setter Property="CornerRadius" Value="2" />
             <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
         </Style>
+        <Style x:Key="SummaryTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="21" />
+        </Style>
         <Style x:Key="QuoteTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+
+        <!-- 分区头：极简小标 + 右侧淡色计数 -->
+        <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SectionCountStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- 分类指示点：克制的 5px 小圆点，贴合系统语义画刷 -->
+        <Style x:Key="DotAddedStyle" TargetType="Border">
+            <Setter Property="Width" Value="5" />
+            <Setter Property="Height" Value="5" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="DotFixedStyle" TargetType="Border">
+            <Setter Property="Width" Value="5" />
+            <Setter Property="Height" Value="5" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="DotWarningStyle" TargetType="Border">
+            <Setter Property="Width" Value="5" />
+            <Setter Property="Height" Value="5" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="DotNeutralStyle" TargetType="Border">
+            <Setter Property="Width" Value="5" />
+            <Setter Property="Height" Value="5" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Background" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- 统一分组卡片与内部细分割线 -->
+        <Style x:Key="SectionCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+        </Style>
+        <Style x:Key="WarningCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+        </Style>
+        <Style x:Key="RowDividerStyle" TargetType="Border">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            <Setter Property="Margin" Value="14,0" />
+        </Style>
+
+        <!-- 条目文字层级 -->
+        <Style x:Key="ItemTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+        <Style x:Key="ItemBodyStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+        <Style x:Key="InlineBodyStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
@@ -35,7 +120,8 @@
     </UserControl.Resources>
 
     <ScrollViewer
-        MaxHeight="360"
+        x:Name="Scroller"
+        MaxHeight="420"
         HorizontalScrollBarVisibility="Disabled"
         HorizontalScrollMode="Disabled"
         VerticalScrollBarVisibility="Auto"
@@ -44,6 +130,6 @@
         <StackPanel
             x:Name="Host"
             Padding="0,0,12,0"
-            Spacing="10" />
+            Spacing="16" />
     </ScrollViewer>
 </UserControl>

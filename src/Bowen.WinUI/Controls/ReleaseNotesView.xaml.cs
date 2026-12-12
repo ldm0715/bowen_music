@@ -1,4 +1,5 @@
 using Bowen.Core.Models;
+using Bowen.WinUI.ViewModels;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -8,146 +9,385 @@ using Microsoft.UI.Xaml.Media;
 namespace Bowen.WinUI.Controls;
 
 /// <summary>
-/// 把 <see cref="ReleaseNoteLine"/> 铺成可视元素。见 XAML 里那段「为什么不用 DataTemplate」。
+/// 把结构化的 <see cref="ReleaseNoteDocument"/> 铺成 Fluent 分组卡片视图：
+/// 开篇导语块 + 极简分区头 + 统一单列分组卡片（「新增」两行主次排版，其余紧凑行内排版）；
+/// 跨多版本升级时，在最新版下方以默认折叠的 Expander 列出中间跳过的版本。
 /// </summary>
 public sealed partial class ReleaseNotesView : UserControl
 {
-    /// <summary>项目符号与正文之间的间距。</summary>
-    private const double MarkerSpacing = 8;
-
-    /// <summary>
-    /// 小节标题字号。介于 <c>FontSizeBodyLarge</c>（14）与 <c>FontSizeTitle</c>（18）之间：
-    /// 14 与正文 13 只差一号、看不出来，18 又逼近弹窗标题。
-    /// </summary>
-    private const double HeadingFontSize = 16;
-
     public ReleaseNotesView() => InitializeComponent();
 
-    /// <summary>
-    /// 铺一遍内容。没有内容时整块收起来，不占一行空白。
-    /// </summary>
-    public void SetLines(IReadOnlyList<ReleaseNoteLine> lines)
+    /// <summary>按结构化文档渲染内容。文档为空时整块收起，不占空白。</summary>
+    public void SetDocument(
+        ReleaseNoteDocument document,
+        IReadOnlyList<UpdateReleaseEntry>? previousReleases = null,
+        int omittedCount = 0)
     {
-        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(document);
 
         Host.Children.Clear();
+        var hasPrevious = previousReleases is { Count: > 0 };
+        var hasAny = !document.IsEmpty || hasPrevious;
+        Scroller.Visibility = hasAny ? Visibility.Visible : Visibility.Collapsed;
 
-        // 控件自己的 Visibility 在 ScrollViewer 上，这里要拿到它。
-        var scroller = (ScrollViewer)Content;
-        scroller.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        if (lines.Count == 0)
+        if (!hasAny)
         {
             return;
         }
 
-        for (var index = 0; index < lines.Count; index++)
+        AppendDocumentBody(Host, document);
+
+        if (hasPrevious)
         {
-            Host.Children.Add(BuildLine(lines[index], index));
+            Host.Children.Add(BuildPreviousReleasesBlock(previousReleases!, omittedCount));
         }
     }
 
-    private FrameworkElement BuildLine(ReleaseNoteLine line, int index) => line.Kind switch
+    private void AppendDocumentBody(StackPanel target, ReleaseNoteDocument document)
     {
-        ReleaseNoteLineKind.Heading => BuildHeading(line),
-        ReleaseNoteLineKind.Bullet => BuildBullet(line),
-        ReleaseNoteLineKind.Quote => BuildQuote(line),
-        _ => BuildParagraph(line),
-    };
-
-    private static TextBlock BuildHeading(ReleaseNoteLine line)
-    {
-        var block = new TextBlock
+        if (document.Summary.Count > 0)
         {
-            // 正文 13，标题 16 粗体。半粗在中文上会落到常规字重，看起来像没加粗。
-            FontSize = HeadingFontSize,
-            FontWeight = FontWeights.Bold,
-            TextWrapping = TextWrapping.Wrap,
-            LineHeight = 20,
-            Margin = new Thickness(0, 6, 0, 0),
-        };
+            target.Children.Add(BuildSummaryBlock(document.Summary));
+        }
 
-        AddSpans(block, line.Spans);
-        return block;
+        foreach (var section in document.Sections)
+        {
+            target.Children.Add(BuildSection(section));
+        }
     }
 
-    private static TextBlock BuildParagraph(ReleaseNoteLine line)
+    /// <summary>跨版本升级时，在最新版下方展示中间跳过的版本（默认折叠，点击展开明细）。</summary>
+    private FrameworkElement BuildPreviousReleasesBlock(
+        IReadOnlyList<UpdateReleaseEntry> entries,
+        int omittedCount)
     {
-        var block = new TextBlock
+        var container = new StackPanel
         {
-            FontSize = Token("FontSizeBody"),
-            TextWrapping = TextWrapping.Wrap,
-            LineHeight = 20,
+            Spacing = 8,
+            Margin = new Thickness(0, 4, 0, 0),
         };
 
-        AddSpans(block, line.Spans);
-        return block;
+        var headerGrid = new Grid { Margin = new Thickness(2, 0, 2, 0) };
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var heading = new TextBlock
+        {
+            Style = (Style)Resources["SectionTitleStyle"],
+            Text = "同时包含以下版本",
+        };
+        var countText = new TextBlock
+        {
+            Style = (Style)Resources["SectionCountStyle"],
+            Text = $"{entries.Count + omittedCount} 个版本",
+        };
+
+        Grid.SetColumn(heading, 0);
+        Grid.SetColumn(countText, 1);
+        headerGrid.Children.Add(heading);
+        headerGrid.Children.Add(countText);
+        container.Children.Add(headerGrid);
+
+        foreach (var entry in entries)
+        {
+            container.Children.Add(BuildPreviousReleaseExpander(entry));
+        }
+
+        if (omittedCount > 0)
+        {
+            container.Children.Add(new TextBlock
+            {
+                Style = (Style)Resources["SectionCountStyle"],
+                Margin = new Thickness(2, 2, 0, 0),
+                Text = $"另有 {omittedCount} 个更早版本未展开，可在发布页面查看完整记录。",
+            });
+        }
+
+        return container;
     }
 
-    /// <summary>从 <c>Tokens.xaml</c> 取字号标量。</summary>
-    private static double Token(string key) => (double)Application.Current.Resources[key];
-
-    /// <summary>
-    /// 引用块：左侧一条强调色竖条，正文用次级色，与正常段落拉开层次。
-    /// </summary>
-    private FrameworkElement BuildQuote(ReleaseNoteLine line)
+    private Expander BuildPreviousReleaseExpander(UpdateReleaseEntry entry)
     {
-        var row = new Grid { ColumnSpacing = 10 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var header = new StackPanel { Spacing = 2, Padding = new Thickness(0, 2, 0, 2) };
 
-        var bar = new Border { Style = (Style)Resources["QuoteBarStyle"], Margin = new Thickness(0, 1, 0, 1) };
-        var text = new TextBlock { Style = (Style)Resources["QuoteTextStyle"] };
-        AddSpans(text, line.Spans);
+        var titleRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+        };
+        titleRow.Children.Add(new TextBlock
+        {
+            Style = (Style)Resources["ItemTitleStyle"],
+            Text = entry.VersionLabel,
+        });
+
+        if (!string.IsNullOrEmpty(entry.Document.Date))
+        {
+            titleRow.Children.Add(new TextBlock
+            {
+                Style = (Style)Resources["SectionCountStyle"],
+                Text = entry.Document.Date,
+            });
+        }
+
+        header.Children.Add(titleRow);
+
+        var preview = entry.Document.Summary.FirstOrDefault()?.Text;
+        if (!string.IsNullOrEmpty(preview))
+        {
+            header.Children.Add(new TextBlock
+            {
+                Style = (Style)Resources["ItemBodyStyle"],
+                Text = preview,
+                MaxLines = 1,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+        }
+
+        var body = new StackPanel { Spacing = 12 };
+        AppendDocumentBody(body, entry.Document);
+
+        return new Expander
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            IsExpanded = false,
+            Header = header,
+            Content = body,
+        };
+    }
+
+    /// <summary>兼容旧接口：把平铺行转成结构化文档展示。</summary>
+    public void SetLines(IReadOnlyList<ReleaseNoteLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+
+        if (lines.Count == 0)
+        {
+            SetDocument(ReleaseNoteDocument.Empty);
+            return;
+        }
+
+        var summary = new List<ReleaseNoteLine>();
+        var sections = new List<ReleaseNoteSection>();
+        string? title = null;
+        List<ReleaseNoteItem>? items = null;
+        List<ReleaseNoteLine>? extras = null;
+
+        void Flush()
+        {
+            if (title is null) return;
+            sections.Add(new ReleaseNoteSection(title, ReleaseNoteCategory.Other, items ?? [], extras ?? []));
+        }
+
+        foreach (var line in lines)
+        {
+            if (line.Kind == ReleaseNoteLineKind.Heading)
+            {
+                Flush();
+                title = line.Text.Trim();
+                items = [];
+                extras = [];
+                continue;
+            }
+
+            if (title is null)
+            {
+                summary.Add(line);
+                continue;
+            }
+
+            if (line.Kind == ReleaseNoteLineKind.Bullet)
+            {
+                items!.Add(new ReleaseNoteItem(null, line.Spans));
+            }
+            else
+            {
+                extras!.Add(line);
+            }
+        }
+
+        Flush();
+        SetDocument(new ReleaseNoteDocument(null, summary, sections));
+    }
+
+    /// <summary>开篇导语块：浅表面底 + 左侧强调色竖条。</summary>
+    private Border BuildSummaryBlock(IReadOnlyList<ReleaseNoteLine> lines)
+    {
+        var grid = new Grid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var bar = new Border { Style = (Style)Resources["QuoteBarStyle"], Margin = new Thickness(0, 2, 0, 2) };
+        var content = new StackPanel { Spacing = 6 };
+
+        foreach (var line in lines)
+        {
+            var block = new TextBlock
+            {
+                Style = (Style)Resources[line.Kind == ReleaseNoteLineKind.Quote ? "QuoteTextStyle" : "SummaryTextStyle"],
+            };
+            AddSpans(block, line.Spans);
+            content.Children.Add(block);
+        }
 
         Grid.SetColumn(bar, 0);
-        Grid.SetColumn(text, 1);
+        Grid.SetColumn(content, 1);
+        grid.Children.Add(bar);
+        grid.Children.Add(content);
 
-        row.Children.Add(bar);
-        row.Children.Add(text);
-        return row;
+        return new Border
+        {
+            Style = (Style)Resources["SummarySurfaceStyle"],
+            Child = grid,
+        };
     }
 
-    /// <summary>
-    /// 项目符号那一行。
-    /// </summary>
-    /// <remarks>
-    /// <b>用两列 Grid 而不是给文本加左缩进</b>：折行时第二行要跟第一行的正文对齐，
-    /// 而段落级的缩进做不到「只缩正文、不缩符号」，也不想为此去算一个像素级的悬挂缩进值。
-    /// </remarks>
-    private static FrameworkElement BuildBullet(ReleaseNoteLine line)
+    private FrameworkElement BuildSection(ReleaseNoteSection section)
     {
-        var row = new Grid { ColumnSpacing = MarkerSpacing };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var container = new StackPanel { Spacing = 6 };
+        container.Children.Add(BuildSectionHeader(section));
 
-        var marker = new TextBlock
+        if (section.Items.Count > 0)
         {
-            Text = "•",
-            FontSize = Token("FontSizeBody"),
-            VerticalAlignment = VerticalAlignment.Top,
-            LineHeight = 20,
+            var twoLine = section.Category == ReleaseNoteCategory.Added
+                          && section.Items.Any(item => !string.IsNullOrEmpty(item.Title));
 
-            // 稍微压暗一点，符号不该和正文抢注意力。用 Opacity 而不是指定画刷：
-            // 画刷要从资源字典里取，而取出来的那个不跟着主题走。
-            Opacity = 0.7,
+            container.Children.Add(BuildSectionCard(section, twoLine));
+        }
+
+        foreach (var extra in section.ExtraLines)
+        {
+            var block = new TextBlock
+            {
+                Style = (Style)Resources[extra.Kind == ReleaseNoteLineKind.Quote ? "QuoteTextStyle" : "ItemBodyStyle"],
+                Margin = new Thickness(2, 2, 0, 0),
+            };
+            AddSpans(block, extra.Spans);
+            container.Children.Add(block);
+        }
+
+        return container;
+    }
+
+    private FrameworkElement BuildSectionHeader(ReleaseNoteSection section)
+    {
+        var grid = new Grid { Margin = new Thickness(2, 0, 2, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var left = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 7,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        left.Children.Add(new Border { Style = (Style)Resources[DotStyleFor(section.Category)] });
+        left.Children.Add(new TextBlock
+        {
+            Style = (Style)Resources["SectionTitleStyle"],
+            Text = section.Title,
+        });
+
+        Grid.SetColumn(left, 0);
+        grid.Children.Add(left);
+
+        if (section.Items.Count > 0)
+        {
+            var count = new TextBlock
+            {
+                Style = (Style)Resources["SectionCountStyle"],
+                Text = $"{section.Items.Count} 项",
+            };
+            Grid.SetColumn(count, 1);
+            grid.Children.Add(count);
+        }
+
+        return grid;
+    }
+
+    private Border BuildSectionCard(ReleaseNoteSection section, bool twoLine)
+    {
+        var stack = new StackPanel();
+        var cardStyleKey = section.Category is ReleaseNoteCategory.Breaking or ReleaseNoteCategory.KnownIssues
+            ? "WarningCardStyle"
+            : "SectionCardStyle";
+
+        for (var i = 0; i < section.Items.Count; i++)
+        {
+            if (i > 0)
+            {
+                stack.Children.Add(new Border { Style = (Style)Resources["RowDividerStyle"] });
+            }
+
+            stack.Children.Add(twoLine
+                ? BuildTwoLineRow(section.Items[i])
+                : BuildInlineRow(section.Items[i]));
+        }
+
+        return new Border
+        {
+            Style = (Style)Resources[cardStyleKey],
+            Child = stack,
+        };
+    }
+
+    /// <summary>「新增」条目：粗体标题在上、次级说明在下，层次清晰且无空白浪费。</summary>
+    private FrameworkElement BuildTwoLineRow(ReleaseNoteItem item)
+    {
+        var stack = new StackPanel
+        {
+            Padding = new Thickness(14, 10, 14, 10),
+            Spacing = 2,
         };
 
+        if (!string.IsNullOrEmpty(item.Title))
+        {
+            stack.Children.Add(new TextBlock
+            {
+                Style = (Style)Resources["ItemTitleStyle"],
+                Text = item.Title,
+            });
+        }
+
+        var body = new TextBlock { Style = (Style)Resources["ItemBodyStyle"] };
+        AddSpans(body, item.BodySpans);
+        stack.Children.Add(body);
+        return stack;
+    }
+
+    /// <summary>「变更 / 修复 / 已知问题」条目：粗体前置词与正文同行，紧凑利落。</summary>
+    private FrameworkElement BuildInlineRow(ReleaseNoteItem item)
+    {
         var text = new TextBlock
         {
-            FontSize = Token("FontSizeBody"),
-            TextWrapping = TextWrapping.Wrap,
-            LineHeight = 20,
+            Style = (Style)Resources["ItemTitleStyle"],
+            FontWeight = FontWeights.Normal,
+            Margin = new Thickness(14, 9, 14, 9),
         };
-        AddSpans(text, line.Spans);
 
-        Grid.SetColumn(marker, 0);
-        Grid.SetColumn(text, 1);
+        if (!string.IsNullOrEmpty(item.Title))
+        {
+            text.Inlines.Add(new Run
+            {
+                Text = item.Title + "  ",
+                FontWeight = FontWeights.Bold,
+            });
+        }
 
-        row.Children.Add(marker);
-        row.Children.Add(text);
-        return row;
+        AddSpans(text, item.BodySpans);
+        return text;
     }
+
+    private static string DotStyleFor(ReleaseNoteCategory category) => category switch
+    {
+        ReleaseNoteCategory.Added => "DotAddedStyle",
+        ReleaseNoteCategory.Performance => "DotAddedStyle",
+        ReleaseNoteCategory.Fixed => "DotFixedStyle",
+        ReleaseNoteCategory.Breaking => "DotWarningStyle",
+        ReleaseNoteCategory.KnownIssues => "DotWarningStyle",
+        _ => "DotNeutralStyle",
+    };
 
     private static void AddSpans(TextBlock block, IReadOnlyList<ReleaseNoteSpan> spans)
     {
@@ -156,17 +396,13 @@ public sealed partial class ReleaseNotesView : UserControl
             var run = new Run
             {
                 Text = span.Text,
-
-                // 中文内容里 SemiBold 会落到常规字重，粗体标记必须用 Bold 才看得出来。
                 FontWeight = span.IsBold ? FontWeights.Bold : FontWeights.Normal,
             };
 
             if (span.IsCode)
             {
-                // Run 没有 Background，代码靠等宽字体与略小的字号区分。
-                // Cascadia Mono 不在 Win10 上，回退到 Consolas。
                 run.FontFamily = new FontFamily("Cascadia Mono, Consolas");
-                run.FontSize = 13;
+                run.FontSize = 12.5;
             }
 
             block.Inlines.Add(run);

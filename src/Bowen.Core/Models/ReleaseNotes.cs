@@ -26,6 +26,60 @@ public sealed record ReleaseNoteLine(ReleaseNoteLineKind Kind, IReadOnlyList<Rel
     public string Text => string.Concat(Spans.Select(span => span.Text));
 }
 
+/// <summary>发布说明小节的语义类别，决定胶囊配色与排版形态。</summary>
+public enum ReleaseNoteCategory
+{
+    /// <summary>新增功能。</summary>
+    Added,
+
+    /// <summary>体验或行为变更。</summary>
+    Changed,
+
+    /// <summary>问题修复。</summary>
+    Fixed,
+
+    /// <summary>性能优化。</summary>
+    Performance,
+
+    /// <summary>破坏性变更或移除项。</summary>
+    Breaking,
+
+    /// <summary>已知问题或注意事项。</summary>
+    KnownIssues,
+
+    /// <summary>其它未归类小节。</summary>
+    Other,
+}
+
+/// <summary>
+/// 小节里的一条变更。命中「**标题** —— 正文」形态时拆成标题与正文片段，
+/// 否则 <see cref="Title"/> 为空、整行留在 <see cref="BodySpans"/> 里。
+/// </summary>
+public sealed record ReleaseNoteItem(string? Title, IReadOnlyList<ReleaseNoteSpan> BodySpans)
+{
+    public string BodyText => string.Concat(BodySpans.Select(span => span.Text));
+}
+
+/// <summary>发布说明里的一个分类小节（对应一个 <c>### 标题</c>）。</summary>
+public sealed record ReleaseNoteSection(
+    string Title,
+    ReleaseNoteCategory Category,
+    IReadOnlyList<ReleaseNoteItem> Items,
+    IReadOnlyList<ReleaseNoteLine> ExtraLines);
+
+/// <summary>
+/// 结构化的发布说明，供更新对话框做卡片与分类胶囊排版。
+/// </summary>
+public sealed record ReleaseNoteDocument(
+    string? Date,
+    IReadOnlyList<ReleaseNoteLine> Summary,
+    IReadOnlyList<ReleaseNoteSection> Sections)
+{
+    public static readonly ReleaseNoteDocument Empty = new(null, [], []);
+
+    public bool IsEmpty => Summary.Count == 0 && Sections.Count == 0;
+}
+
 /// <summary>
 /// 把 Release 正文切成可渲染的行。
 /// </summary>
@@ -118,6 +172,210 @@ public static class ReleaseNotes
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// 把 Release 正文解析为结构化文档（日期、开篇概要、按分类分组的小节）。
+    /// </summary>
+    public static ReleaseNoteDocument ParseDocument(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return ReleaseNoteDocument.Empty;
+        }
+
+        var date = ExtractDate(body);
+        var lines = Parse(body);
+        if (lines.Count == 0)
+        {
+            return date is null ? ReleaseNoteDocument.Empty : new ReleaseNoteDocument(date, [], []);
+        }
+
+        var summary = new List<ReleaseNoteLine>();
+        var sections = new List<ReleaseNoteSection>();
+
+        string? currentTitle = null;
+        List<ReleaseNoteItem>? currentItems = null;
+        List<ReleaseNoteLine>? currentExtras = null;
+
+        void FlushSection()
+        {
+            if (currentTitle is null)
+            {
+                return;
+            }
+
+            sections.Add(new ReleaseNoteSection(
+                currentTitle,
+                ClassifySection(currentTitle),
+                currentItems ?? [],
+                currentExtras ?? []));
+        }
+
+        foreach (var line in lines)
+        {
+            if (line.Kind == ReleaseNoteLineKind.Heading)
+            {
+                FlushSection();
+                currentTitle = line.Text.Trim();
+                currentItems = [];
+                currentExtras = [];
+                continue;
+            }
+
+            if (currentTitle is null)
+            {
+                summary.Add(line);
+                continue;
+            }
+
+            if (line.Kind == ReleaseNoteLineKind.Bullet)
+            {
+                currentItems!.Add(SplitBullet(line.Spans));
+            }
+            else
+            {
+                currentExtras!.Add(line);
+            }
+        }
+
+        FlushSection();
+        return new ReleaseNoteDocument(date, summary, sections);
+    }
+
+    /// <summary>
+    /// 从首条 <c>## 版本号 — YYYY-MM-DD</c> 提取发布日期；找不到返回 <c>null</c>。
+    /// </summary>
+    private static string? ExtractDate(string body)
+    {
+        var lines = body.Replace("\r\n", "\n").Split('\n');
+        foreach (var raw in lines)
+        {
+            var trimmed = raw.Trim();
+            if (!trimmed.StartsWith("## ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var heading = trimmed[3..].Trim();
+            foreach (var separator in new[] { "——", "—", "--", " - " })
+            {
+                var idx = heading.IndexOf(separator, StringComparison.Ordinal);
+                if (idx >= 0)
+                {
+                    var candidate = heading[(idx + separator.Length)..].Trim();
+                    return candidate.Length > 0 ? candidate : null;
+                }
+            }
+
+            return null;
+        }
+
+        return null;
+    }
+
+    /// <summary>按小节标题归类，兼容中英文与常见别名。</summary>
+    private static ReleaseNoteCategory ClassifySection(string title)
+    {
+        if (title.Contains("破坏", StringComparison.Ordinal)
+            || title.Contains("移除", StringComparison.Ordinal)
+            || title.Contains("Breaking", StringComparison.OrdinalIgnoreCase)
+            || title.Contains("Removed", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReleaseNoteCategory.Breaking;
+        }
+
+        if (title.Contains("已知", StringComparison.Ordinal)
+            || title.Contains("注意", StringComparison.Ordinal)
+            || title.Contains("Known", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReleaseNoteCategory.KnownIssues;
+        }
+
+        if (title.Contains("性能", StringComparison.Ordinal)
+            || title.Contains("优化", StringComparison.Ordinal)
+            || title.Contains("Performance", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReleaseNoteCategory.Performance;
+        }
+
+        if (title.Contains("新增", StringComparison.Ordinal)
+            || title.Contains("新功能", StringComparison.Ordinal)
+            || title.Contains("Added", StringComparison.OrdinalIgnoreCase)
+            || title.Contains("Feature", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReleaseNoteCategory.Added;
+        }
+
+        if (title.Contains("修复", StringComparison.Ordinal)
+            || title.Contains("Fix", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReleaseNoteCategory.Fixed;
+        }
+
+        if (title.Contains("变更", StringComparison.Ordinal)
+            || title.Contains("改进", StringComparison.Ordinal)
+            || title.Contains("调整", StringComparison.Ordinal)
+            || title.Contains("Changed", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReleaseNoteCategory.Changed;
+        }
+
+        return ReleaseNoteCategory.Other;
+    }
+
+    /// <summary>
+    /// 若项目符号以粗体短语开头并紧跟分隔符（—— / — / ： / : / -），拆出独立标题与正文。
+    /// </summary>
+    private static ReleaseNoteItem SplitBullet(IReadOnlyList<ReleaseNoteSpan> spans)
+    {
+        if (spans.Count < 2 || !spans[0].IsBold || spans[0].IsCode)
+        {
+            return new ReleaseNoteItem(null, spans);
+        }
+
+        var title = spans[0].Text.Trim();
+        if (title.Length == 0)
+        {
+            return new ReleaseNoteItem(null, spans);
+        }
+
+        var second = spans[1];
+        if (second.IsBold || second.IsCode)
+        {
+            return new ReleaseNoteItem(null, spans);
+        }
+
+        var trimmedSecond = second.Text.TrimStart();
+        string? remainder = null;
+        foreach (var sep in new[] { "——", "—", "：", ":", "--", "- " })
+        {
+            if (trimmedSecond.StartsWith(sep, StringComparison.Ordinal))
+            {
+                remainder = trimmedSecond[sep.Length..].TrimStart();
+                break;
+            }
+        }
+
+        if (remainder is null)
+        {
+            return new ReleaseNoteItem(null, spans);
+        }
+
+        var body = new List<ReleaseNoteSpan>(spans.Count - 1);
+        if (remainder.Length > 0)
+        {
+            body.Add(new ReleaseNoteSpan(remainder, IsBold: false));
+        }
+
+        for (var i = 2; i < spans.Count; i++)
+        {
+            body.Add(spans[i]);
+        }
+
+        return body.Count == 0
+            ? new ReleaseNoteItem(null, spans)
+            : new ReleaseNoteItem(title, body);
     }
 
     /// <summary>把 <c>**x**</c> 与 <c>`x`</c> 切成片段，其余按普通文本处理。</summary>

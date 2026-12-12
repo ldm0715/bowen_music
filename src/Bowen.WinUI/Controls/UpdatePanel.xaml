@@ -8,36 +8,66 @@
 
     <!--
         更新对话框的内容体（宿主见 Controls/UpdateDialog.cs）。
-
-        ★ **标题不在这里。** 走到「发现新版本 0.2.0」这一行的是 ContentDialog 自己的
-          dialog.Title —— 项目里每个对话框都是这么写的（添加到歌单 / 编辑歌单 / 清空播放列表…），
-          自己再画一行 20px 的粗体只是把它重复一遍，字号还会跟框架那套对不上。
-
-        内容体的尺寸跟其它对话框对齐：MinWidth 320、Spacing 12、正文用 FontSizeBody。
+        自带简洁的头部（应用图标 + 标题 + 版本胶囊 + 元信息），ContentDialog.Title 留空。
     -->
-    <StackPanel MinWidth="320" Spacing="12">
+    <StackPanel MinWidth="360" Spacing="14">
 
-        <!-- 当前版本 / 安装包大小 / 下载进度 / 失败原因，都用这一行。 -->
-        <TextBlock
-            FontSize="{StaticResource FontSizeBody}"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Text="{x:Bind ViewModel.DetailText, Mode=OneWay}"
-            TextWrapping="Wrap" />
+        <!-- 头部：无框波纹图标 + 标题与强调色版本胶囊 + 干净副行 -->
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-        <!--
-            进度槽。**检查中与下载中共用这一条**，只是前者是不确定态 ——
-            分两处画会让对话框在「查完 → 开始下载」这一步跳一下高度。
-        -->
+            <Image
+                Width="44"
+                Height="44"
+                VerticalAlignment="Center"
+                Source="{ThemeResource AppIconSource}"
+                Stretch="Uniform" />
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="18"
+                        FontWeight="Bold"
+                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                        Text="{x:Bind ViewModel.HeaderHeading, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <Border
+                        Padding="7,2"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                        CornerRadius="10"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.HasVersionBadge), Mode=OneWay}">
+                        <TextBlock
+                            FontSize="{StaticResource FontSizeCaption}"
+                            FontWeight="Bold"
+                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                            Text="{x:Bind ViewModel.LatestVersionLabel, Mode=OneWay}" />
+                    </Border>
+                </StackPanel>
+
+                <TextBlock
+                    FontSize="{StaticResource FontSizeBody}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.DetailText, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 进度槽。检查中与下载中共用这一条，避免切换状态时高度跳动。 -->
         <ProgressBar
             IsIndeterminate="{x:Bind ViewModel.IsProgressIndeterminate, Mode=OneWay}"
             Maximum="100"
             Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.IsProgressVisible), Mode=OneWay}" />
 
-        <!-- 发布说明。切分在 Core，铺行在这个控件里。没有内容时整块收起来。 -->
+        <!-- 发布说明 -->
         <controls:ReleaseNotesView x:Name="Notes" />
 
-        <!-- 已取消、校验失败这类需要说一句的状态。平时空着，不占高度。 -->
+        <!-- 已取消、校验失败或下载路径等补充状态 -->
         <TextBlock
             FontSize="{StaticResource FontSizeBody}"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"

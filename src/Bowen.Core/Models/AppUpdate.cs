@@ -16,6 +16,9 @@ public enum AppUpdateStatus
     Failed,
 }
 
+/// <summary>一次未更新版本的发布说明摘要，用于跨多版本升级时展示跳过的版本。</summary>
+public sealed record AppUpdateRelease(Version Version, string ReleaseNotes = "", Uri? ReleasePageUri = null);
+
 /// <summary>检查更新的结果。</summary>
 /// <param name="Status">状态。</param>
 /// <param name="LatestVersion">查到的最新版本。没查到就是 <c>null</c>。</param>
@@ -32,6 +35,15 @@ public sealed record AppUpdateCheckResult(
     /// 渲染走 <see cref="ReleaseNotes.Parse"/>。
     /// </summary>
     public string ReleaseNotes { get; init; } = "";
+
+    /// <summary>
+    /// 跨版本升级时所有高于当前版本的正式发布（按版本号从新到旧排序，首项即最新版）。
+    /// 只差一个版本时通常只有 1 项或为空。
+    /// </summary>
+    public IReadOnlyList<AppUpdateRelease> PendingReleases { get; init; } = [];
+
+    /// <summary>超出展示上限而未展开的更早未更新版本数。</summary>
+    public int OmittedReleaseCount { get; init; }
 
     /// <summary>
     /// Release 上挂的全部产物。
@@ -53,11 +65,15 @@ public sealed record AppUpdateCheckResult(
         Uri releasePage,
         string message,
         string releaseNotes = "",
-        IReadOnlyList<AppUpdateAsset>? assets = null) =>
+        IReadOnlyList<AppUpdateAsset>? assets = null,
+        IReadOnlyList<AppUpdateRelease>? pendingReleases = null,
+        int omittedReleaseCount = 0) =>
         new(AppUpdateStatus.UpdateAvailable, latest, releasePage, message)
         {
             ReleaseNotes = releaseNotes,
             Assets = assets ?? [],
+            PendingReleases = pendingReleases ?? [],
+            OmittedReleaseCount = omittedReleaseCount,
         };
 
     public static AppUpdateCheckResult Failed(string message) =>
