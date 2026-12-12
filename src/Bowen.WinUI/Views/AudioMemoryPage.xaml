@@ -22,7 +22,7 @@
         </Style>
 
         <DataTemplate x:Key="WeeklyHeroTemplate" x:DataType="vm:PlayRankingRow">
-            <Border
+            <Border x:Name="TrackContextRoot"
                 Margin="0,0,0,8"
                 Padding="16"
                 Background="{ThemeResource BowenAcrylicBrush}"
@@ -96,6 +96,7 @@
                             <controls:Icon Data="{StaticResource IconPlay}" Size="16" />
                         </Button>
                         <controls:TrackMoreButton
+                            ContextTarget="{Binding ElementName=TrackContextRoot, Mode=OneWay}"
                             VerticalAlignment="Center"
                             Row="{x:Bind TrackRow}" />
                     </StackPanel>
