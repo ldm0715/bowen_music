@@ -116,7 +116,8 @@ public sealed partial class TrackRow : ObservableObject
 
     /// <summary>鼠标是否在这一行上。由行的 <c>PointerEntered</c> / <c>PointerExited</c> 驱动。</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IndexVisibility), nameof(PlayGlyphVisibility), nameof(MoreVisibility))]
+    [NotifyPropertyChangedFor(nameof(IndexVisibility), nameof(PlayGlyphVisibility),
+        nameof(MoreVisibility), nameof(RowHighlightVisibility))]
     public partial bool IsPointerOver { get; set; }
 
     /// <summary>
@@ -128,7 +129,7 @@ public sealed partial class TrackRow : ObservableObject
     /// 而按钮折叠会把它的 Flyout 一起带走。症状是「点了没反应」，光看代码很难发现。
     /// </remarks>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MoreVisibility))]
+    [NotifyPropertyChangedFor(nameof(MoreVisibility), nameof(RowHighlightVisibility))]
     public partial bool IsMenuOpen { get; set; }
 
     /// <summary>这一行是不是当前正在播放的那首。</summary>
@@ -177,6 +178,16 @@ public sealed partial class TrackRow : ObservableObject
     /// <b>无音源行也收起</b>：菜单里的播放入口点了只会失败，留着等于给用户挖坑。
     /// </remarks>
     public Visibility MoreVisibility => Vis(!IsReordering && !IsSelectionMode && !IsUnavailable && (IsPointerOver || IsMenuOpen));
+
+    /// <summary>
+    /// 行高亮底：菜单打开且指针已离开本行时显示，替代 <c>ListViewItem</c> 的悬停底。
+    /// </summary>
+    /// <remarks>
+    /// 菜单在 <c>Popup</c> 里，指针一移进去本行就收到 <c>PointerExited</c>，原生的悬停底随之消失；
+    /// 没有这一层，用户会忘记菜单属于哪一行。指针仍在行上时交给原生悬停底，
+    /// 否则两层同色叠加会明显发深。
+    /// </remarks>
+    public Visibility RowHighlightVisibility => Vis(IsMenuOpen && !IsPointerOver);
 
     /// <summary>多选态下的勾选框。</summary>
     public Visibility SelectionCheckVisibility => Vis(!IsReordering && IsSelectionMode);

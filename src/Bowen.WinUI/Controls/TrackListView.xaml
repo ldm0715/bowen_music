@@ -58,6 +58,17 @@
                         Background="Transparent"
                         PointerEntered="OnRowPointerEntered"
                         PointerExited="OnRowPointerExited">
+                        <!--
+                            菜单打开期间接住悬停底：Flyout 在 Popup 里，指针一移进去
+                            ListViewItem 的 PointerOver 背景就没了，用户会忘记菜单属于哪一行。
+                            指针还在行上时不显示这一层，交给原生悬停底，避免同色叠加发深。
+                        -->
+                        <Border
+                            Background="{ThemeResource ListViewItemBackgroundPointerOver}"
+                            CornerRadius="{ThemeResource ControlCornerRadius}"
+                            IsHitTestVisible="False"
+                            Visibility="{x:Bind RowHighlightVisibility, Mode=OneWay}" />
+
                         <!-- 定位当前播放歌曲时的短暂高亮提示层，默认透明不拦截指针。 -->
                         <Border
                             x:Name="LocateFlashLayer"

@@ -232,6 +232,19 @@
                 </Grid.ColumnDefinitions>
 
                 <!--
+                    菜单打开期间接住悬停底，理由同 TrackListView 那份。
+                    左右负边距抵消 SpaceRowPadding（4,0,8,0），让高亮底覆盖整行；
+                    改那个 token 时这里要同步。
+                -->
+                <Border
+                    Grid.ColumnSpan="6"
+                    Margin="-4,0,-8,0"
+                    Background="{ThemeResource ListViewItemBackgroundPointerOver}"
+                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                    IsHitTestVisible="False"
+                    Visibility="{x:Bind RowHighlightVisibility, Mode=OneWay}" />
+
+                <!--
                     序号列：三态互斥。正在播放 → 起伏条；悬停 → 播放键；其余 → 序号。
                     后两个 Visibility 由 TrackRow 算好（起伏条自己管显隐，见 PlayingBars）。
 
