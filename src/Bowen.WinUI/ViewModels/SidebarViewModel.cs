@@ -229,4 +229,24 @@ public sealed partial class SidebarViewModel : ObservableObject
             return false;
         }
     }
+
+    /// <summary>
+    /// 将外部流程（例如导入歌单）刚创建好的自建歌单插入列表首位。
+    /// 若列表中已存在同 ID 项则跳过，避免重复展示。
+    /// </summary>
+    public void InsertPlaylist(Playlist playlist)
+    {
+        ArgumentNullException.ThrowIfNull(playlist);
+
+        for (var i = 0; i < Playlists.Count; i++)
+        {
+            if (Playlists[i].Id == playlist.Id)
+            {
+                Playlists[i] = playlist;
+                return;
+            }
+        }
+
+        Playlists.Insert(0, playlist);
+    }
 }

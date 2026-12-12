@@ -167,6 +167,10 @@ public partial class App : Application
         builder.Services.AddSingleton<LoginOptions>();
         builder.Services.AddSingleton<IBodianApi, BodianApi>();
         builder.Services.AddSingleton<IBodianLogin, BodianLogin>();
+        builder.Services.AddSingleton<IPlaylistImportService>(sp => new PlaylistImportService(
+            sp.GetRequiredService<IBodianApi>(),
+            sp.GetRequiredService<HttpMessageHandler>(),
+            sp.GetRequiredService<ILogger<PlaylistImportService>>()));
 
         // 播放。引擎是单例，退出时显式释放（见 OnLaunched 的 Closed 处理）。
         builder.Services.AddSingleton<IPlaybackService>(sp => new LibMpvPlaybackService(

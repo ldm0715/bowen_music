@@ -1220,6 +1220,22 @@
                         </Button>
 
                         <Button
+                            x:Name="ImportPlaylistButton"
+                            Width="28"
+                            Height="28"
+                            MinWidth="0"
+                            MinHeight="0"
+                            Padding="0"
+                            AutomationProperties.Name="导入波点歌单"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnImportPlaylistClick"
+                            CornerRadius="{StaticResource RadiusSm}"
+                            ToolTipService.ToolTip="导入波点歌单">
+                            <controls:Icon Size="12" Data="{StaticResource IconImport}" />
+                        </Button>
+
+                        <Button
                             x:Name="CreatePlaylistButton"
                             Width="28"
                             Height="28"
@@ -1391,6 +1407,22 @@
                                 IsEnabled="{x:Bind _sidebar.CanRefresh, Mode=OneWay}"
                                 ToolTipService.ToolTip="刷新">
                                 <controls:Icon Size="12" Data="{StaticResource IconRefresh}" />
+                            </Button>
+
+                            <Button
+                                Width="28"
+                                Height="28"
+                                MinWidth="0"
+                                MinHeight="0"
+                                Padding="0"
+                                AutomationProperties.AutomationId="PaneImportPlaylistButton"
+                                AutomationProperties.Name="导入波点歌单"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="OnImportPlaylistClick"
+                                CornerRadius="{StaticResource RadiusSm}"
+                                ToolTipService.ToolTip="导入波点歌单">
+                                <controls:Icon Size="12" Data="{StaticResource IconImport}" />
                             </Button>
 
                             <Button

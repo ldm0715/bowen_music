@@ -106,6 +106,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private readonly LoginViewModel _loginViewModel;
 
     private readonly SidebarViewModel _sidebar;
+    private readonly IPlaylistImportService _playlistImport;
     private readonly ShellBackgroundViewModel _shellBackground;
     private readonly IWindowPlacementStore _placement;
     private readonly WindowRenderActivity _renderActivity;
@@ -230,6 +231,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         PlayQueueViewModel queueViewModel,
         AccountViewModel account,
         SidebarViewModel sidebar,
+        IPlaylistImportService playlistImport,
         SearchViewModel search,
         ThemeViewModel theme,
         ShellBackgroundViewModel shellBackground,
@@ -253,6 +255,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         ArgumentNullException.ThrowIfNull(queueViewModel);
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(sidebar);
+        ArgumentNullException.ThrowIfNull(playlistImport);
         ArgumentNullException.ThrowIfNull(search);
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(shellBackground);
@@ -268,6 +271,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         _login = login;
         _loginViewModel = loginViewModel;
         _sidebar = sidebar;
+        _playlistImport = playlistImport;
         _placement = placement;
         _shortcuts = shortcuts;
         _playlistDetailFactory = playlistDetailFactory;
@@ -2238,6 +2242,10 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private async void OnCreatePlaylistClick(object sender, RoutedEventArgs e)
         => await ShowCreatePlaylistDialogAsync();
 
+    /// <summary>展开态标题行与浮层标题行里那颗「导入波点歌单」，两处共用同一个动作。</summary>
+    private async void OnImportPlaylistClick(object sender, RoutedEventArgs e)
+        => await ShowImportPlaylistDialogAsync();
+
     /// <summary>
     /// 两颗「刷新」。与失败重试（<see cref="OnPlaylistsRetryRequested"/>）是同一个动作。
     /// </summary>
@@ -2364,6 +2372,128 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         failed.CloseButtonText = "知道了";
 
         await failed.ShowAsync();
+    }
+
+    /// <summary>
+    /// 导入波点歌单对话框：本地三级校验、预览歌单信息并在对话框内展示导入进度。
+    /// </summary>
+    private async Task ShowImportPlaylistDialogAsync()
+    {
+        var content = new ImportPlaylistDialogContent(_playlistImport);
+        var dialog = AppDialogs.Create("导入波点歌单", ShellRoot.XamlRoot, Theme.RequestedTheme, maxWidth: 440);
+        dialog.Content = content;
+        dialog.PrimaryButtonText = "导入";
+        dialog.CloseButtonText = "取消";
+        dialog.DefaultButton = ContentDialogButton.Primary;
+        dialog.IsPrimaryButtonEnabled = false;
+
+        content.StateChanged += (_, _) => dialog.IsPrimaryButtonEnabled = content.CanImport;
+        dialog.Opened += (_, _) => content.FocusLinkBox();
+
+        CancellationTokenSource? importCts = null;
+        PlaylistImportResult? importOutcome = null;
+        Uri? importedCover = null;
+        var canceledBeforeCreate = false;
+
+        dialog.Closing += (_, closingArgs) =>
+        {
+            if (content.IsImporting && importCts is not null && !importCts.IsCancellationRequested)
+            {
+                // 导入执行中点击取消：先通知后台任务中断，待 PrimaryButtonClick 收尾后再关闭对话框。
+                closingArgs.Cancel = true;
+                importCts.Cancel();
+            }
+        };
+
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            var preview = content.Preview;
+            var targetName = content.TargetPlaylistName;
+            if (preview is null || string.IsNullOrWhiteSpace(targetName))
+            {
+                args.Cancel = true;
+                return;
+            }
+
+            var deferral = args.GetDeferral();
+            importCts = new CancellationTokenSource();
+            var isPrivate = content.IsPrivate;
+            content.BeginImportUi();
+
+            var progress = new Progress<PlaylistImportProgress>(p =>
+                DispatcherQueue.TryEnqueue(() => content.ReportImportProgress(p)));
+
+            try
+            {
+                importedCover = preview.CoverImage;
+                importOutcome = await _playlistImport
+                    .ImportAsync(preview, targetName, isPrivate, progress, importCts.Token)
+                    .ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                canceledBeforeCreate = true;
+            }
+            catch (BodianNotSignedInException)
+            {
+                args.Cancel = true;
+                content.EndImportUiWithError("登录后才可以导入歌单。");
+            }
+            catch (InvalidOperationException ex)
+            {
+                args.Cancel = true;
+                content.EndImportUiWithError(string.IsNullOrWhiteSpace(ex.Message) ? "登录状态已改变，请重新登录后再试。" : ex.Message);
+            }
+            catch (Exception)
+            {
+                args.Cancel = true;
+                content.EndImportUiWithError("导入歌单失败，请稍后再试。");
+            }
+            finally
+            {
+                importCts.Dispose();
+                importCts = null;
+                deferral.Complete();
+            }
+        };
+
+        await dialog.ShowAsync();
+
+        if (importOutcome is not null)
+        {
+            _sidebar.InsertPlaylist(importOutcome.ToCreatedPlaylist(importedCover));
+            AfterSidebarChanged();
+
+            if (importOutcome.Canceled)
+            {
+                Notifications.Show(
+                    $"已取消导入，「{importOutcome.PlaylistName}」已写入 {importOutcome.AddedTracks} / {importOutcome.TotalTracks} 首",
+                    NoticeSeverity.Informational);
+            }
+            else if (importOutcome.TotalTracks == 0)
+            {
+                Notifications.Show($"已导入空歌单「{importOutcome.PlaylistName}」", NoticeSeverity.Success);
+            }
+            else if (importOutcome.FailedTracks > 0)
+            {
+                Notifications.Show(
+                    $"已导入「{importOutcome.PlaylistName}」（成功 {importOutcome.AddedTracks} 首，失败 {importOutcome.FailedTracks} 首）",
+                    NoticeSeverity.Informational);
+            }
+            else
+            {
+                Notifications.Show(
+                    $"已导入「{importOutcome.PlaylistName}」（共 {importOutcome.AddedTracks} 首）",
+                    NoticeSeverity.Success);
+            }
+
+            return;
+        }
+
+        if (canceledBeforeCreate)
+        {
+            Notifications.Show("已取消导入歌单", NoticeSeverity.Informational);
+        }
     }
 
     /// <summary>
