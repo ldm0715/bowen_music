@@ -67,6 +67,7 @@ public sealed partial class PlaylistDetailViewModel : PlaylistTracksViewModel
         int source,
         INoticeSink notice,
         IPlaylistLibrarySink library,
+        ViewModeService viewMode,
         ILogger<PlaylistDetailViewModel>? logger = null)
         : base(api, coordinator, logger ?? NullLogger<PlaylistDetailViewModel>.Instance, session)
     {
@@ -76,6 +77,7 @@ public sealed partial class PlaylistDetailViewModel : PlaylistTracksViewModel
         ArgumentNullException.ThrowIfNull(playlist);
         ArgumentNullException.ThrowIfNull(notice);
         ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(viewMode);
 
         _api = api;
         _session = session;
@@ -83,6 +85,7 @@ public sealed partial class PlaylistDetailViewModel : PlaylistTracksViewModel
         _clipboard = clipboard;
         _notice = notice;
         _library = library;
+        ViewMode = viewMode;
         _logger = logger ?? NullLogger<PlaylistDetailViewModel>.Instance;
         Playlist = playlist;
         _source = source;
@@ -98,6 +101,9 @@ public sealed partial class PlaylistDetailViewModel : PlaylistTracksViewModel
 
     /// <summary>点进来的那个歌单。也用它的 id 作为导航身份的一部分。</summary>
     public Playlist Playlist { get; }
+
+    /// <summary>全局显示偏好（详情页顶部信息栏紧凑/展开态）。</summary>
+    public ViewModeService ViewMode { get; }
 
     /// <summary>
     /// 这个歌单的来源。**同时是取曲目的参数与导航身份的一部分** ——

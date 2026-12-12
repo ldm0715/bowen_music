@@ -36,7 +36,13 @@ public sealed record ViewModeSettings
     /// </remarks>
     public QuickActionsLayout QuickActionsLayout { get; set; } = QuickActionsLayout.Vertical;
 
-    /// <summary>默认设置：行列表、快捷操作栏竖排。</summary>
+    /// <summary>
+    /// 歌单与专辑详情页顶部信息栏是否收起为紧凑态。
+    /// 默认 true（紧凑态），页面内切换时自动持久化记住上次状态。
+    /// </summary>
+    public bool CompactDetailHeader { get; set; } = true;
+
+    /// <summary>默认设置：行列表、快捷操作栏竖排、详情页信息栏紧凑态。</summary>
     public static ViewModeSettings Default { get; } = new();
 
     /// <summary>

@@ -6,7 +6,7 @@
     xmlns:controls="using:Bowen.WinUI.Controls"
     xmlns:local="using:Bowen.WinUI">
 
-    <Grid Style="{StaticResource BowenPageRoot}">
+    <Grid x:Name="PageRoot" Style="{StaticResource BowenPageRoot}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -14,40 +14,60 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- ── 头部：封面 + 名字 + 副标题 + 创建者 + 操作 ──────────────────
-             与专辑详情页同构。两处会一起改，别只改一边。 -->
+        <!-- ── 头部：支持紧凑态与展开态切换，复用同一个封面元素以保留转场动画 ── -->
         <Grid
+            x:Name="HeaderGrid"
             Grid.Row="0"
-            ColumnSpacing="16">
+            ColumnSpacing="14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <!-- 右上角那颗「更多」的位置。Auto：没有它时宽度为 0，不占地方。 -->
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- 封面与右侧信息块都垂直居中，理由同专辑页：只让一边居中的话，
-                 信息块一高封面就被吊在上边，和下面的按钮拉开一大截。 -->
             <Border
+                x:Name="CoverFrame"
                 Grid.Column="0"
-                Width="{StaticResource SizeCoverGrid}"
-                Height="{StaticResource SizeCoverGrid}"
+                Width="{x:Bind local:Formats.DetailCoverSize(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}"
+                Height="{x:Bind local:Formats.DetailCoverSize(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}"
                 VerticalAlignment="Center"
                 Background="{ThemeResource ControlFillColorDefaultBrush}"
                 CornerRadius="{StaticResource RadiusMd}">
                 <Image x:Name="DetailCover" controls:Motion.SharedCoverKey="{x:Bind local:Formats.PlaylistCoverKey(ViewModel.Playlist.Id), Mode=OneWay}" Source="{x:Bind local:Formats.CoverSource(ViewModel.CoverImage), Mode=OneWay}" Stretch="UniformToFill" />
             </Border>
 
+            <!-- 紧凑态信息块：标题 + 创建者/曲目数 -->
             <StackPanel
+                x:Name="CompactInfoBlock"
                 Grid.Column="1"
                 VerticalAlignment="Center"
-                Spacing="8">
+                Spacing="2"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}">
+                <TextBlock
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind local:Formats.CompactHeaderSummary(ViewModel.CreatorName, ViewModel.CountText), Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <!-- 展开态信息块：标题 + 副标题 + 创建者 + 操作按钮 -->
+            <StackPanel
+                x:Name="ExpandedInfoBlock"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Spacing="8"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ViewMode.IsDetailHeaderExpanded), Mode=OneWay}">
                 <TextBlock
                     Style="{StaticResource TitleTextBlockStyle}"
                     Text="{x:Bind ViewModel.Title, Mode=OneWay}"
                     TextTrimming="CharacterEllipsis" />
 
-                <!-- 副标题：565w7+ 播放 · 2.1w 收藏。详情没回来时整个不显示。曲目数在工具栏左侧。 -->
+                <!-- 副标题：播放与收藏统计。详情没回来时整个不显示。曲目数在工具栏左侧。 -->
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
@@ -55,11 +75,7 @@
                     TextTrimming="CharacterEllipsis"
                     Visibility="{x:Bind local:Formats.Visible(ViewModel.HasMeta), Mode=OneWay}" />
 
-                <!--
-                    创建者。**不可点是故意的** —— 本项目没有用户主页，做成可点的按钮会点出个死路。
-                    自己的歌单也显示（详情没给作者时用当前账号兜底），页头才不缺半块。
-                    名字放在星号列里，长名字才会真的出省略号。
-                -->
+                <!-- 创建者（不可点） -->
                 <Grid
                     ColumnSpacing="8"
                     Visibility="{x:Bind local:Formats.Visible(ViewModel.HasCreator), Mode=OneWay}">
@@ -95,12 +111,6 @@
                         </StackPanel>
                     </Button>
 
-                    <!--
-                        收藏按钮**只对别人的歌单出现**：收藏自己创建的歌单没有意义，
-                        挂在那儿只是给人误点的机会。可见性走 CanCollect。
-                        取消收藏要**先弹确认框**，所以用 Click 而不是 Command ——
-                        弹窗是界面决策，XamlRoot 也拿不到 ViewModel 里去（同 RecentPage 的清空记录）。
-                    -->
                     <Button
                         AutomationProperties.Name="收藏"
                         Click="OnCollectClick"
@@ -124,86 +134,178 @@
                 </StackPanel>
             </StackPanel>
 
-            <!--
-                右上角的「更多」。**只在自己创建的歌单上出现** —— 菜单里两项（编辑、删除）
-                只对自己的歌单成立，摆在别人的歌单上是误导；可见性走 IsOwnPlaylist，
-                正好是收藏按钮 CanCollect 的反面。
-
-                ★ 刻意做得不显眼：一颗 ⋯ 图标、透明底、无边框，压在页头右上角。
-                  它跟「播放全部 / 收藏 / 分享」不是一类东西 —— 那三个是这一页的主要动作，
-                  它是低频且带破坏性的管理入口，摆在按钮排里会诱导误点。
-            -->
-            <Button
+            <!-- 紧凑态右侧操作：播放全部 + 收藏（他人歌单） + 展开 + 更多（自建歌单在最右侧） -->
+            <StackPanel
                 Grid.Column="2"
-                Width="32"
-                Height="32"
-                MinWidth="0"
-                MinHeight="0"
-                Padding="0"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="6"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}">
+                <Button
+                    AutomationProperties.Name="播放全部"
+                    Command="{x:Bind ViewModel.PlayAllCommand}"
+                    Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <controls:Icon Size="14" Data="{StaticResource IconPlay}" />
+                        <TextBlock Text="播放全部" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    AutomationProperties.Name="收藏"
+                    Click="OnCollectClick"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.CanCollect), Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <controls:Icon Size="14"
+                            Data="{x:Bind local:Formats.CollectIcon(ViewModel.IsCollected), Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind local:Formats.CollectLabel(ViewModel.IsCollected), Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    Width="32"
+                    Height="32"
+                    MinWidth="0"
+                    MinHeight="0"
+                    Padding="0"
+                    AutomationProperties.Name="展开详情"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnToggleHeaderClick"
+                    CornerRadius="{StaticResource RadiusSm}"
+                    ToolTipService.ToolTip="展开详情">
+                    <controls:Icon Size="14" Data="{StaticResource IconChevronDown}" />
+                </Button>
+
+                <Button
+                    Width="32"
+                    Height="32"
+                    MinWidth="0"
+                    MinHeight="0"
+                    Padding="0"
+                    AutomationProperties.Name="更多"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    CornerRadius="{StaticResource RadiusSm}"
+                    ToolTipService.ToolTip="更多"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.IsOwnPlaylist), Mode=OneWay}">
+                    <controls:Icon Size="14" Data="{StaticResource IconMore}" />
+
+                    <Button.Flyout>
+                        <MenuFlyout
+                            Placement="BottomEdgeAlignedRight"
+                            ShouldConstrainToRootBounds="True">
+                            <MenuFlyout.MenuFlyoutPresenterStyle>
+                                <Style TargetType="MenuFlyoutPresenter">
+                                    <Setter Property="MinWidth" Value="0" />
+                                    <Setter Property="MaxWidth" Value="200" />
+                                    <Setter Property="Background" Value="{ThemeResource BowenAcrylicBrush}" />
+                                    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+                                </Style>
+                            </MenuFlyout.MenuFlyoutPresenterStyle>
+
+                            <MenuFlyoutItem Click="OnEditPlaylistClick" Text="编辑">
+                                <MenuFlyoutItem.Icon>
+                                    <PathIcon Data="{StaticResource IconEdit}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+
+                            <MenuFlyoutItem Click="OnReorderTracksClick" Text="调整歌曲顺序">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8CB;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+
+                            <MenuFlyoutItem Click="OnDeletePlaylistClick" Text="删除">
+                                <MenuFlyoutItem.Icon>
+                                    <PathIcon Data="{StaticResource IconDelete}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+
+            <!-- 展开态右上角操作：收起 + 自建歌单更多（在最右侧） -->
+            <StackPanel
+                Grid.Column="2"
                 VerticalAlignment="Top"
-                AutomationProperties.Name="更多"
-                Background="Transparent"
-                BorderThickness="0"
-                CornerRadius="{StaticResource RadiusSm}"
-                ToolTipService.ToolTip="更多"
-                Visibility="{x:Bind local:Formats.Visible(ViewModel.IsOwnPlaylist), Mode=OneWay}">
-                <controls:Icon Size="14" Data="{StaticResource IconMore}" />
+                Orientation="Horizontal"
+                Spacing="2"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ViewMode.IsDetailHeaderExpanded), Mode=OneWay}">
+                <Button
+                    Width="32"
+                    Height="32"
+                    MinWidth="0"
+                    MinHeight="0"
+                    Padding="0"
+                    AutomationProperties.Name="收起详情"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnToggleHeaderClick"
+                    CornerRadius="{StaticResource RadiusSm}"
+                    ToolTipService.ToolTip="收起详情">
+                    <controls:Icon Size="14" Data="{StaticResource IconChevronUp}" />
+                </Button>
 
-                <Button.Flyout>
-                    <!--
-                        ★ **右对齐展开**，不是默认的 Bottom：这颗按钮贴在右上角，
-                          默认摆放会让菜单从它的左边缘往右铺，直接顶出窗口右边。
-                        ★ 宽度也收一下：presenter 模板里的 MinWidth 是按「最宽的菜单项」
-                          算的（给二级菜单对齐用），这里只有两项短文案，用不上。
-                    -->
-                    <MenuFlyout
-                        Placement="BottomEdgeAlignedRight"
-                        ShouldConstrainToRootBounds="True">
-                        <MenuFlyout.MenuFlyoutPresenterStyle>
-                            <Style TargetType="MenuFlyoutPresenter">
-                                <Setter Property="MinWidth" Value="0" />
-                                <Setter Property="MaxWidth" Value="200" />
+                <Button
+                    Width="32"
+                    Height="32"
+                    MinWidth="0"
+                    MinHeight="0"
+                    Padding="0"
+                    AutomationProperties.Name="更多"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    CornerRadius="{StaticResource RadiusSm}"
+                    ToolTipService.ToolTip="更多"
+                    Visibility="{x:Bind local:Formats.Visible(ViewModel.IsOwnPlaylist), Mode=OneWay}">
+                    <controls:Icon Size="14" Data="{StaticResource IconMore}" />
 
-                                <!--
-                                    背景与其余下拉、菜单统一：应用亚克力刷，与字体选择器同源。
-                                -->
-                                <Setter Property="Background" Value="{ThemeResource BowenAcrylicBrush}" />
-                                <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
-                            </Style>
-                        </MenuFlyout.MenuFlyoutPresenterStyle>
+                    <Button.Flyout>
+                        <MenuFlyout
+                            Placement="BottomEdgeAlignedRight"
+                            ShouldConstrainToRootBounds="True">
+                            <MenuFlyout.MenuFlyoutPresenterStyle>
+                                <Style TargetType="MenuFlyoutPresenter">
+                                    <Setter Property="MinWidth" Value="0" />
+                                    <Setter Property="MaxWidth" Value="200" />
+                                    <Setter Property="Background" Value="{ThemeResource BowenAcrylicBrush}" />
+                                    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+                                </Style>
+                            </MenuFlyout.MenuFlyoutPresenterStyle>
 
-                        <MenuFlyoutItem Click="OnEditPlaylistClick" Text="编辑">
-                            <MenuFlyoutItem.Icon>
-                                <PathIcon Data="{StaticResource IconEdit}" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
+                            <MenuFlyoutItem Click="OnEditPlaylistClick" Text="编辑">
+                                <MenuFlyoutItem.Icon>
+                                    <PathIcon Data="{StaticResource IconEdit}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
 
-                        <MenuFlyoutItem Click="OnReorderTracksClick" Text="调整歌曲顺序">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE8CB;" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
+                            <MenuFlyoutItem Click="OnReorderTracksClick" Text="调整歌曲顺序">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8CB;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
 
-                        <MenuFlyoutItem Click="OnDeletePlaylistClick" Text="删除">
-                            <MenuFlyoutItem.Icon>
-                                <PathIcon Data="{StaticResource IconDelete}" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                    </MenuFlyout>
-                </Button.Flyout>
-            </Button>
+                            <MenuFlyoutItem Click="OnDeletePlaylistClick" Text="删除">
+                                <MenuFlyoutItem.Icon>
+                                    <PathIcon Data="{StaticResource IconDelete}" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
         </Grid>
 
-        <!--
-            ── 简介 ───────────────────────────────────────────────────────
-            折叠起来：实测这份文案可能很长（整篇企划文案），摊开会把曲目列表顶到屏幕外。
-        -->
+        <!-- ── 简介：仅展开态且有简介时显示 ───────────────────────────────── -->
         <Expander
+            x:Name="DescriptionExpander"
             Grid.Row="1"
             Margin="0,16,0,0"
             HorizontalAlignment="Stretch"
             Header="歌单简介"
-            Visibility="{x:Bind local:Formats.Visible(ViewModel.HasDescription), Mode=OneWay}">
+            Visibility="{x:Bind local:Formats.VisibleBoth(ViewModel.HasDescription, ViewModel.ViewMode.IsDetailHeaderExpanded), Mode=OneWay}">
             <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
                 <TextBlock Text="{x:Bind ViewModel.Description, Mode=OneWay}" TextWrapping="Wrap" />
             </ScrollViewer>
@@ -211,8 +313,9 @@
 
         <!-- RemovablePlaylistId 只在自建歌单上非 0（归属是异步算出来的，所以用 OneWay）。 -->
         <controls:TrackListToolbar
+            x:Name="NormalToolbar"
             Grid.Row="2"
-            Margin="0,16,0,8"
+            Margin="{x:Bind local:Formats.DetailToolbarMargin(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}"
             ReloadCommand="{x:Bind ViewModel.ReloadCommand}"
             RemovablePlaylistId="{x:Bind ViewModel.RemovablePlaylistId, Mode=OneWay}"
             ShowAddAll="True"
@@ -222,8 +325,9 @@
             Visibility="{x:Bind local:Formats.Visible(ViewModel.ShowNormalToolbar), Mode=OneWay}" />
 
         <Grid
+            x:Name="ReorderToolbar"
             Grid.Row="2"
-            Margin="0,16,0,8"
+            Margin="{x:Bind local:Formats.DetailToolbarMargin(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}"
             ColumnSpacing="12"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.IsReordering), Mode=OneWay}">
             <Grid.ColumnDefinitions>

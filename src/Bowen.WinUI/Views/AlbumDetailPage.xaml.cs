@@ -53,6 +53,23 @@ public sealed partial class AlbumDetailPage : Page, INavigationAware, IAccountSc
 
     private void OnTrackInvoked(object? sender, Track track) => _ = ViewModel.PlayAsync(track);
 
+    private void OnToggleHeaderClick(object sender, RoutedEventArgs e)
+    {
+        var before = DetailHeaderMotion.Capture(CoverFrame, HeaderGrid, DescriptionExpander);
+        ViewModel.ViewMode.ToggleDetailHeaderCommand.Execute(null);
+        var nowCompact = ViewModel.ViewMode.CompactDetailHeader;
+        DetailHeaderMotion.AnimateAfterToggle(
+            PageRoot,
+            before,
+            nowCompact,
+            CoverFrame,
+            HeaderGrid,
+            DescriptionExpander,
+            nowCompact ? CompactInfoBlock : ExpandedInfoBlock,
+            AlbumToolbar,
+            AlbumTracksList);
+    }
+
     /// <summary>
     /// 收藏 / 取消收藏。
     /// </summary>

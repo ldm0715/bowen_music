@@ -326,6 +326,23 @@ public static class Formats
     public static string CommentReplyHeading(long count) => $"全部回复 · {count:N0}";
     public static Visibility VisibleWhenFalse(bool value) => Visible(!value);
 
+    /// <summary>详情页封面边长：紧凑态 52，展开态 150。</summary>
+    public static double DetailCoverSize(bool compact) => compact ? 52 : 150;
+
+    /// <summary>详情页曲目工具栏上边距：紧凑态收紧，展开态保留原有呼吸间距。</summary>
+    public static Thickness DetailToolbarMargin(bool compact) =>
+        compact ? new Thickness(0, 8, 0, 6) : new Thickness(0, 16, 0, 8);
+
+    /// <summary>紧凑态副标题拼接：创建者（可选）与曲目数用中点分隔。</summary>
+    public static string CompactHeaderSummary(string creatorName, string countText)
+    {
+        var hasCreator = !string.IsNullOrWhiteSpace(creatorName);
+        var hasCount = !string.IsNullOrWhiteSpace(countText);
+        if (hasCreator && hasCount) return $"{creatorName} · {countText}";
+        if (hasCreator) return creatorName;
+        return countText ?? "";
+    }
+
     /// <summary>
     /// 歌手页头部那一行：<c>484w8+ 粉丝 · 1708 首歌曲 · 47 张专辑</c>，缺的部分自动省掉。
     /// </summary>

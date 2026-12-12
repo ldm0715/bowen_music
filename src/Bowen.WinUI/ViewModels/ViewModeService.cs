@@ -30,6 +30,7 @@ public sealed partial class ViewModeService : ObservableObject
     private bool _useGrid;
     private bool _defaultUseGrid;
     private QuickActionsLayout _quickActionsLayout;
+    private bool _compactDetailHeader;
 
     public ViewModeService(IViewModeSettingsStore store)
     {
@@ -42,6 +43,7 @@ public sealed partial class ViewModeService : ObservableObject
         _defaultUseGrid = saved.UseGrid;
         _useGrid = _defaultUseGrid;
         _quickActionsLayout = saved.QuickActionsLayout;
+        _compactDetailHeader = saved.CompactDetailHeader;
     }
 
     /// <summary>
@@ -111,6 +113,33 @@ public sealed partial class ViewModeService : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 歌单与专辑详情页顶部信息栏是否处于紧凑态。
+    /// 修改后立即落盘并同步到所有已打开的详情页与设置页。
+    /// </summary>
+    public bool CompactDetailHeader
+    {
+        get => _compactDetailHeader;
+        set
+        {
+            if (_compactDetailHeader == value)
+            {
+                return;
+            }
+
+            _compactDetailHeader = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsDetailHeaderExpanded));
+            SaveSettings();
+        }
+    }
+
+    /// <summary>详情页头部是否处于展开态。</summary>
+    public bool IsDetailHeaderExpanded => !_compactDetailHeader;
+
+    [RelayCommand]
+    private void ToggleDetailHeader() => CompactDetailHeader = !CompactDetailHeader;
+
     /// <summary>列表态。<see cref="UseGrid"/> 的反面，给 XAML 里叠加「当前是哪一页」用。</summary>
     /// <remarks>
     /// 单独给一个属性，而不是让 XAML 自己写 <c>!UseGrid</c>：<c>x:Bind</c> 的函数绑定不接受取反，
@@ -121,10 +150,11 @@ public sealed partial class ViewModeService : ObservableObject
     [RelayCommand]
     private void Toggle() => UseGrid = !UseGrid;
 
-    /// <summary>把这一份偏好整段写回。两个字段共用一份记录，不能只写自己那一个。</summary>
+    /// <summary>把这一份偏好整段写回。所有字段共用一份记录，不能只写自己那一个。</summary>
     private void SaveSettings() => _store.Save(new ViewModeSettings
     {
         UseGrid = _defaultUseGrid,
         QuickActionsLayout = _quickActionsLayout,
+        CompactDetailHeader = _compactDetailHeader,
     });
 }

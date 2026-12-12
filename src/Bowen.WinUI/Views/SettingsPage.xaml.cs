@@ -534,6 +534,7 @@ public sealed partial class SettingsPage : Page, INavigationAware
         ViewModel.Theme.PropertyChanged += OnThemeChanged;
         ViewModel.Player.PropertyChanged += OnPlayerChanged;
         ViewModel.DesktopLyrics.PropertyChanged += OnDesktopLyricsChanged;
+        ViewModel.ViewMode.PropertyChanged += OnViewModeChanged;
         ActualThemeChanged += OnActualThemeChanged;
     }
 
@@ -548,7 +549,16 @@ public sealed partial class SettingsPage : Page, INavigationAware
         ViewModel.Theme.PropertyChanged -= OnThemeChanged;
         ViewModel.Player.PropertyChanged -= OnPlayerChanged;
         ViewModel.DesktopLyrics.PropertyChanged -= OnDesktopLyricsChanged;
+        ViewModel.ViewMode.PropertyChanged -= OnViewModeChanged;
         ActualThemeChanged -= OnActualThemeChanged;
+    }
+
+    private void OnViewModeChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(ViewModeService.CompactDetailHeader))
+        {
+            ViewModel.SyncFromSources();
+        }
     }
 
     private void OnThemeChanged(object? sender, PropertyChangedEventArgs args)

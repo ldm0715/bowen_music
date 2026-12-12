@@ -105,6 +105,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         // 顺序必须与 QuickActionsLayout 的「竖排 / 横排」判定一一对应。
         QuickActionsLayoutOptions = ["竖排", "横排"];
 
+        // 0 = 紧凑（默认），1 = 展开。
+        DetailHeaderStyleOptions = ["紧凑", "展开"];
+
         // 顺序必须与 StartupSections 一一对应。默认是「我喜欢的」（StartupSection 的默认值），
         // 不是列表首项。
         StartupPageOptions = ["发现", "排行榜", "乐库与歌手", "我喜欢的", "最近播放", "收藏的专辑", "收藏的歌单", "关注的歌手", "音波回忆"];
@@ -154,6 +157,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>曲目列表右下角快捷操作栏的排列选项：0 = 竖排，1 = 横排。</summary>
     public IReadOnlyList<string> QuickActionsLayoutOptions { get; }
+
+    /// <summary>歌单/专辑详情页顶部信息栏的显示选项：0 = 紧凑，1 = 展开。</summary>
+    public IReadOnlyList<string> DetailHeaderStyleOptions { get; }
 
     /// <summary>「默认打开的页面」下拉框的选项，顺序与 <see cref="StartupSections"/> 一致。</summary>
     public IReadOnlyList<string> StartupPageOptions { get; }
@@ -296,6 +302,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>详情页信息栏形态下标：0 = 紧凑，1 = 展开。</summary>
+    public int DetailHeaderStyleIndex
+    {
+        get => ViewMode.CompactDetailHeader ? 0 : 1;
+        set
+        {
+            if (_syncing || value is < 0 or > 1)
+            {
+                return;
+            }
+
+            ViewMode.CompactDetailHeader = value == 0;
+        }
+    }
+
     /// <summary>
     /// 歌词译文默认开关。<b>读写的是默认值</b>（<see cref="LyricsViewModel.DefaultShowTranslation"/>），
     /// 不是歌词页当前这一次显示不显示。
@@ -409,6 +430,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             // 这几个是从别的对象算出来的，不跟着上面那批走，得自己喊一声。
             OnPropertyChanged(nameof(ListDisplayIndex));
             OnPropertyChanged(nameof(QuickActionsLayoutIndex));
+            OnPropertyChanged(nameof(DetailHeaderStyleIndex));
             OnPropertyChanged(nameof(DefaultShowTranslation));
             OnPropertyChanged(nameof(DesktopLyricsRowsEnabled));
             OnPropertyChanged(nameof(DesktopLyricsAlignmentEnabled));

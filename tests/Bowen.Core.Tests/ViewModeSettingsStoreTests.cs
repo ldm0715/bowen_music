@@ -37,6 +37,18 @@ public sealed class ViewModeSettingsStoreTests : IDisposable
         // 默认是**行列表**：卡片是后加的形态，没有记录时停在原来那一套上。
         Assert.False(ViewModeSettings.Default.UseGrid);
         Assert.False(NewStore().Load().UseGrid);
+        Assert.True(ViewModeSettings.Default.CompactDetailHeader);
+        Assert.True(NewStore().Load().CompactDetailHeader);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Save_ThenLoad_RoundTripsCompactDetailHeader(bool compact)
+    {
+        NewStore().Save(new ViewModeSettings { CompactDetailHeader = compact });
+
+        Assert.Equal(compact, NewStore().Load().CompactDetailHeader);
     }
 
     [Theory]

@@ -55,6 +55,24 @@ public sealed partial class PlaylistDetailPage : Page, INavigationAware, INaviga
 
     private void OnTrackInvoked(object? sender, Track track) => ViewModel.PlayCommand.Execute(track);
 
+    private void OnToggleHeaderClick(object sender, RoutedEventArgs e)
+    {
+        var before = DetailHeaderMotion.Capture(CoverFrame, HeaderGrid, DescriptionExpander);
+        ViewModel.ViewMode.ToggleDetailHeaderCommand.Execute(null);
+        var nowCompact = ViewModel.ViewMode.CompactDetailHeader;
+        DetailHeaderMotion.AnimateAfterToggle(
+            PageRoot,
+            before,
+            nowCompact,
+            CoverFrame,
+            HeaderGrid,
+            DescriptionExpander,
+            nowCompact ? CompactInfoBlock : ExpandedInfoBlock,
+            NormalToolbar,
+            ReorderToolbar,
+            PlaylistTracksList);
+    }
+
     private async void OnReorderTracksClick(object sender, RoutedEventArgs e)
     {
         await ViewModel.BeginReorderAsync();

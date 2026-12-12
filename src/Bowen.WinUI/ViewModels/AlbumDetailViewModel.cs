@@ -42,6 +42,7 @@ public sealed partial class AlbumDetailViewModel : ObservableObject
         IClipboardService clipboard,
         INoticeSink notice,
         Album album,
+        ViewModeService viewMode,
         ILogger<AlbumDetailViewModel>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(api);
@@ -50,12 +51,14 @@ public sealed partial class AlbumDetailViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(notice);
         ArgumentNullException.ThrowIfNull(album);
+        ArgumentNullException.ThrowIfNull(viewMode);
 
         _api = api;
         _coordinator = coordinator;
         _session = session;
         _clipboard = clipboard;
         _notice = notice;
+        ViewMode = viewMode;
         _logger = logger ?? NullLogger<AlbumDetailViewModel>.Instance;
 
         Album = album;
@@ -95,6 +98,9 @@ public sealed partial class AlbumDetailViewModel : ObservableObject
     public partial Album Album { get; set; }
 
     public PagedList<Track> Tracks { get; }
+
+    /// <summary>全局显示偏好（详情页顶部信息栏紧凑/展开态）。</summary>
+    public ViewModeService ViewMode { get; }
 
     [ObservableProperty]
     public partial string Title { get; set; }

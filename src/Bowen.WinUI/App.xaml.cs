@@ -419,6 +419,7 @@ public partial class App : Application
                     sp.GetRequiredService<IClipboardService>(),
                     sp.GetRequiredService<INoticeSink>(),
                     album,
+                    sp.GetRequiredService<ViewModeService>(),
                     sp.GetRequiredService<ILogger<AlbumDetailViewModel>>()),
                 model => new AlbumDetailPage(model, sp.GetRequiredService<INavigationService>(),
                 sp.GetRequiredService<Func<Artist, ArtistDetailPage>>())));
@@ -459,6 +460,7 @@ public partial class App : Application
                     source,
                     sp.GetRequiredService<INoticeSink>(),
                     sp.GetRequiredService<IPlaylistLibrarySink>(),
+                    sp.GetRequiredService<ViewModeService>(),
                     sp.GetRequiredService<ILogger<PlaylistDetailViewModel>>()),
                 model => new PlaylistDetailPage(model, sp.GetRequiredService<IWindowHandleProvider>())));
 

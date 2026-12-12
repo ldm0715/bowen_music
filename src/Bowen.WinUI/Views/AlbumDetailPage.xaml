@@ -6,7 +6,7 @@
     xmlns:controls="using:Bowen.WinUI.Controls"
     xmlns:local="using:Bowen.WinUI">
 
-    <Grid Style="{StaticResource BowenPageRoot}">
+    <Grid x:Name="PageRoot" Style="{StaticResource BowenPageRoot}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -14,41 +14,83 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- ── 头部：封面 + 名字 + 歌手入口 + 操作 ──────────────────────── -->
+        <!-- ── 头部：支持紧凑态与展开态切换，复用同一个封面元素以保留转场动画 ── -->
         <Grid
+            x:Name="HeaderGrid"
             Grid.Row="0"
-            ColumnSpacing="16">
+            ColumnSpacing="14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!--
-                ★ 封面与右侧信息块都垂直居中：封面以前是 VerticalAlignment="Top"，
-                  右边却是居中的，内容一高封面就被吊在上边、和下面的按钮拉开一大截。
-                  SizeCoverGrid(150) 与信息块（标题 + 副标题 + 歌手入口 + 操作行）大致等高，
-                  两块拼成一个整体。
-            -->
             <Border
+                x:Name="CoverFrame"
                 Grid.Column="0"
-                Width="{StaticResource SizeCoverGrid}"
-                Height="{StaticResource SizeCoverGrid}"
+                Width="{x:Bind local:Formats.DetailCoverSize(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}"
+                Height="{x:Bind local:Formats.DetailCoverSize(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}"
                 VerticalAlignment="Center"
                 Background="{ThemeResource ControlFillColorDefaultBrush}"
                 CornerRadius="{StaticResource RadiusMd}">
                 <Image x:Name="DetailCover" controls:Motion.SharedCoverKey="{x:Bind local:Formats.AlbumCoverKey(ViewModel.Album.Id), Mode=OneWay}" Source="{x:Bind local:Formats.CoverSource(ViewModel.Album.CoverImage), Mode=OneWay}" Stretch="UniformToFill" />
             </Border>
 
+            <!-- 紧凑态信息块：标题 + 可点击歌手名与曲目数 -->
             <StackPanel
+                x:Name="CompactInfoBlock"
                 Grid.Column="1"
                 VerticalAlignment="Center"
-                Spacing="8">
+                Spacing="2"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}">
+                <TextBlock
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                    TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button
+                        Padding="0"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnArtistClick"
+                        MinHeight="0"
+                        MinWidth="0"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.HasArtist), Mode=OneWay}">
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind ViewModel.ArtistDisplayText, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.ArtistToolTip, Mode=OneWay}" />
+                    </Button>
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="·"
+                        Visibility="{x:Bind local:Formats.Visible(ViewModel.HasArtist), Mode=OneWay}" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- 展开态信息块：标题 + 发行日 + 歌手入口 + 操作行 -->
+            <StackPanel
+                x:Name="ExpandedInfoBlock"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Spacing="8"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ViewMode.IsDetailHeaderExpanded), Mode=OneWay}">
                 <TextBlock
                     Style="{StaticResource TitleTextBlockStyle}"
                     Text="{x:Bind ViewModel.Title, Mode=OneWay}"
                     TextTrimming="CharacterEllipsis" />
 
-                <!-- 发行日。曲目数在下面的工具栏左侧，歌手名藏在下一行可点的入口里 -->
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"
@@ -56,15 +98,6 @@
                     TextTrimming="CharacterEllipsis"
                     Visibility="{x:Bind local:Formats.Visible(ViewModel.HasSubtitle), Mode=OneWay}" />
 
-                <!--
-                    歌手入口：整块可点，进歌手页。
-                    从曲目行的「查看专辑」进来时这里没有歌手 id，要等详情回来才出现 ——
-                    所以是可见性绑定而不是始终显示。
-                -->
-                <!--
-                    圆角取 ControlCornerRadius —— 与侧栏选中、页签条同一档，不用 RadiusPill(999)：
-                    全圆角配矮按钮会拉成细长椭圆。MinWidth=0 是去掉 Button 默认的 120 最小宽度。
-                -->
                 <Button
                     Padding="8,4,12,4"
                     HorizontalAlignment="Left"
@@ -105,10 +138,6 @@
                         </StackPanel>
                     </Button>
 
-                    <!--
-                        收藏是两态；取消收藏要**先弹确认框**，所以用 Click 而不是 Command ——
-                        弹窗是界面决策，XamlRoot 也拿不到 ViewModel 里去（见 code-behind）。
-                    -->
                     <Button
                         AutomationProperties.Name="收藏"
                         Click="OnCollectClick">
@@ -129,26 +158,87 @@
                     </Button>
                 </StackPanel>
             </StackPanel>
+
+            <!-- 紧凑态右侧操作：播放全部 + 收藏 + 展开 -->
+            <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="6"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}">
+                <Button
+                    AutomationProperties.Name="播放全部"
+                    Command="{x:Bind ViewModel.PlayAllCommand}"
+                    Style="{StaticResource AccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <controls:Icon Size="14" Data="{StaticResource IconPlay}" />
+                        <TextBlock Text="播放全部" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    AutomationProperties.Name="收藏"
+                    Click="OnCollectClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <controls:Icon Size="14"
+                            Data="{x:Bind local:Formats.CollectIcon(ViewModel.IsCollected), Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind local:Formats.CollectLabel(ViewModel.IsCollected), Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+
+                <Button
+                    Width="32"
+                    Height="32"
+                    MinWidth="0"
+                    MinHeight="0"
+                    Padding="0"
+                    AutomationProperties.Name="展开详情"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnToggleHeaderClick"
+                    CornerRadius="{StaticResource RadiusSm}"
+                    ToolTipService.ToolTip="展开详情">
+                    <controls:Icon Size="14" Data="{StaticResource IconChevronDown}" />
+                </Button>
+            </StackPanel>
+
+            <!-- 展开态右上角：收起 -->
+            <Button
+                Grid.Column="2"
+                Width="32"
+                Height="32"
+                MinWidth="0"
+                MinHeight="0"
+                Padding="0"
+                VerticalAlignment="Top"
+                AutomationProperties.Name="收起详情"
+                Background="Transparent"
+                BorderThickness="0"
+                Click="OnToggleHeaderClick"
+                CornerRadius="{StaticResource RadiusSm}"
+                ToolTipService.ToolTip="收起详情"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.ViewMode.IsDetailHeaderExpanded), Mode=OneWay}">
+                <controls:Icon Size="14" Data="{StaticResource IconChevronUp}" />
+            </Button>
         </Grid>
 
-        <!--
-            ── 简介 ───────────────────────────────────────────────────────
-            折叠起来：实测这份文案是整篇专辑企划（几千字），摊开会把曲目列表顶到屏幕外。
-        -->
+        <!-- ── 简介：仅展开态且有简介时显示 ───────────────────────────────── -->
         <Expander
+            x:Name="DescriptionExpander"
             Grid.Row="1"
             Margin="0,16,0,0"
             HorizontalAlignment="Stretch"
             Header="专辑简介"
-            Visibility="{x:Bind local:Formats.Visible(ViewModel.HasDescription), Mode=OneWay}">
+            Visibility="{x:Bind local:Formats.VisibleBoth(ViewModel.HasDescription, ViewModel.ViewMode.IsDetailHeaderExpanded), Mode=OneWay}">
             <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
                 <TextBlock Text="{x:Bind ViewModel.Description, Mode=OneWay}" TextWrapping="Wrap" />
             </ScrollViewer>
         </Expander>
 
         <controls:TrackListToolbar
+            x:Name="AlbumToolbar"
             Grid.Row="2"
-            Margin="0,16,0,8"
+            Margin="{x:Bind local:Formats.DetailToolbarMargin(ViewModel.ViewMode.CompactDetailHeader), Mode=OneWay}"
             ReloadCommand="{x:Bind ViewModel.Tracks.ReloadCommand}"
             ShowAddAll="True"
             ShowLoadedCount="True"

@@ -417,6 +417,15 @@
                                     </controls:SettingsRow.RightContent>
                                 </controls:SettingsRow>
                                 <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                <controls:SettingsRow Description="歌单与专辑详情页顶部信息栏形态；在页面内展开或收起也会自动记住" Header="详情页信息栏">
+                                    <controls:SettingsRow.RightContent>
+                                        <ComboBox
+                                            ItemsSource="{x:Bind ViewModel.DetailHeaderStyleOptions}"
+                                            SelectedIndex="{x:Bind ViewModel.DetailHeaderStyleIndex, Mode=TwoWay}"
+                                            AutomationProperties.Name="详情页信息栏形态" />
+                                    </controls:SettingsRow.RightContent>
+                                </controls:SettingsRow>
+                                <Border Style="{StaticResource BowenSettingsRowDivider}" />
                                 <controls:SettingsRow Description="启动后直接进入的页面；未登录时账号页回退到发现" Header="默认打开的页面">
                                     <controls:SettingsRow.RightContent>
                                         <ComboBox
