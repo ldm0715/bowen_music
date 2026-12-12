@@ -15,6 +15,12 @@ public enum PlaylistImportStage
 
     /// <summary>正在将曲目写入目标歌单。</summary>
     AddingTracks,
+
+    /// <summary>正在向波点服务端提交外部歌单导入任务。</summary>
+    SubmittingServerTask,
+
+    /// <summary>波点服务端正在解析外部歌单并匹配曲目。</summary>
+    WaitingServerTask,
 }
 
 /// <summary>
@@ -57,8 +63,11 @@ public sealed record PlaylistImportPreview
     /// <summary>原歌单标签 ID 列表。</summary>
     public IReadOnlyList<int> CategoryIds { get; init; } = [];
 
-    /// <summary>是否成功拿到歌单详情元数据（false 表示仅从曲目接口回退得到）。</summary>
+    /// <summary>是否成功拿到歌单详情元数据（false 表示仅从曲目接口回退得到或外部服务端导入）。</summary>
     public bool HasMetadata { get; init; }
+
+    /// <summary>是否走波点服务端异步外部导入（QQ 音乐歌单）。</summary>
+    public bool UsesServerImport => Link.UsesServerImport;
 }
 
 /// <summary>
@@ -132,6 +141,9 @@ public sealed record PlaylistImportResult
 
     /// <summary>同步到目标歌单后实际生效的封面地址。</summary>
     public Uri? CoverImage { get; init; }
+
+    /// <summary>是否已提交到波点服务端队列但等待超时，服务端仍在后台导入中。</summary>
+    public bool QueuedInBackground { get; init; }
 
     /// <summary>新建的目标歌单模型，便于直接插入侧栏列表。</summary>
     public Playlist ToCreatedPlaylist(Uri? fallbackCoverImage = null) => new()

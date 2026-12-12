@@ -268,4 +268,14 @@ internal sealed class PlaybackApiStub : IBodianApi
             MusicRecognizeMode mode = MusicRecognizeMode.Standard,
             CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
+
+        public Func<string, CancellationToken, Task> SubmitExternalPlaylistImport { get; set; } =
+            (_, _) => throw new NotSupportedException();
+        public Task SubmitExternalPlaylistImportAsync(string url, CancellationToken cancellationToken = default)
+            => SubmitExternalPlaylistImport(url, cancellationToken);
+
+        public Func<CancellationToken, Task<ExternalPlaylistImportSnapshot>> GetExternalPlaylistImports { get; set; } =
+            _ => throw new NotSupportedException();
+        public Task<ExternalPlaylistImportSnapshot> GetExternalPlaylistImportsAsync(CancellationToken cancellationToken = default)
+            => GetExternalPlaylistImports(cancellationToken);
     }

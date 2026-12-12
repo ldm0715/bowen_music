@@ -740,4 +740,18 @@ public interface IBodianApi
         ReadOnlyMemory<byte> pcm8kMono16Bit,
         MusicRecognizeMode mode = MusicRecognizeMode.Standard,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 向波点服务端提交外部歌单链接导入任务（如 QQ 音乐歌单）。
+    /// 服务端异步解析并创建自建歌单，结果通过 <see cref="GetExternalPlaylistImportsAsync"/> 轮询获取。
+    /// </summary>
+    Task SubmitExternalPlaylistImportAsync(
+        string url,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 查询当前账号的外部歌单导入任务列表（进行中与已完成）。
+    /// </summary>
+    Task<ExternalPlaylistImportSnapshot> GetExternalPlaylistImportsAsync(
+        CancellationToken cancellationToken = default);
 }

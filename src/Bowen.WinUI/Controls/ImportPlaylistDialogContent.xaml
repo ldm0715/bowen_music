@@ -14,7 +14,7 @@
             <TextBlock
                 FontSize="12"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="波点歌单链接（支持直接粘贴分享文案）" />
+                Text="歌单链接（支持波点 / 酷我 / QQ音乐分享链接或文案）" />
 
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
@@ -27,7 +27,7 @@
                     Grid.Column="0"
                     HorizontalAlignment="Stretch"
                     KeyDown="OnLinkBoxKeyDown"
-                    PlaceholderText="https://h5app.kuwo.cn/m/bodian/collection.html?..."
+                    PlaceholderText="粘贴波点、酷我或 QQ音乐歌单链接..."
                     TextChanged="OnLinkTextChanged" />
 
                 <Button
@@ -128,35 +128,37 @@
                 </Grid>
             </Border>
 
-            <StackPanel Spacing="6">
-                <TextBlock
-                    FontSize="12"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="导入后的歌单名称" />
-                <TextBox
-                    x:Name="NameBox"
-                    HorizontalAlignment="Stretch"
-                    PlaceholderText="给导入的歌单起个名字..."
-                    TextChanged="OnNameTextChanged" />
-            </StackPanel>
+            <StackPanel x:Name="DirectImportOptionsPanel" Spacing="10">
+                <StackPanel Spacing="6">
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="导入后的歌单名称" />
+                    <TextBox
+                        x:Name="NameBox"
+                        HorizontalAlignment="Stretch"
+                        PlaceholderText="给导入的歌单起个名字..."
+                        TextChanged="OnNameTextChanged" />
+                </StackPanel>
 
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock
-                    VerticalAlignment="Center"
-                    Text="设置为隐私歌单" />
-                <ToggleSwitch
-                    x:Name="PrivateSwitch"
-                    Grid.Column="1"
-                    HorizontalAlignment="Right"
-                    IsOn="False"
-                    MinWidth="0"
-                    OffContent=""
-                    OnContent="" />
-            </Grid>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        Text="设置为隐私歌单" />
+                    <ToggleSwitch
+                        x:Name="PrivateSwitch"
+                        Grid.Column="1"
+                        HorizontalAlignment="Right"
+                        IsOn="False"
+                        MinWidth="0"
+                        OffContent=""
+                        OnContent="" />
+                </Grid>
+            </StackPanel>
         </StackPanel>
 
         <!-- 导入执行进度 -->

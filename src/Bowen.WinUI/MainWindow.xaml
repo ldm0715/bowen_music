@@ -1226,12 +1226,12 @@
                             MinWidth="0"
                             MinHeight="0"
                             Padding="0"
-                            AutomationProperties.Name="导入波点歌单"
+                            AutomationProperties.Name="导入歌单"
                             Background="Transparent"
                             BorderThickness="0"
                             Click="OnImportPlaylistClick"
                             CornerRadius="{StaticResource RadiusSm}"
-                            ToolTipService.ToolTip="导入波点歌单">
+                            ToolTipService.ToolTip="导入歌单（波点 / 酷我 / QQ音乐）">
                             <controls:Icon Size="12" Data="{StaticResource IconImport}" />
                         </Button>
 
@@ -1416,12 +1416,12 @@
                                 MinHeight="0"
                                 Padding="0"
                                 AutomationProperties.AutomationId="PaneImportPlaylistButton"
-                                AutomationProperties.Name="导入波点歌单"
+                                AutomationProperties.Name="导入歌单"
                                 Background="Transparent"
                                 BorderThickness="0"
                                 Click="OnImportPlaylistClick"
                                 CornerRadius="{StaticResource RadiusSm}"
-                                ToolTipService.ToolTip="导入波点歌单">
+                                ToolTipService.ToolTip="导入歌单（波点 / 酷我 / QQ音乐）">
                                 <controls:Icon Size="12" Data="{StaticResource IconImport}" />
                             </Button>
 

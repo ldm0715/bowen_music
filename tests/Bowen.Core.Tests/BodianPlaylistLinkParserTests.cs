@@ -103,18 +103,75 @@ public sealed class BodianPlaylistLinkParserTests
 
     [Theory]
     [InlineData("https://music.163.com/#/playlist?id=123456")]
-    [InlineData("https://y.qq.com/n/ryqq/playlist/123456")]
     [InlineData("https://www.kugou.com/yy/special/single/123456.html")]
-    [InlineData("https://www.kuwo.cn/playlist_detail/123456")]
-    [InlineData("https://h5app.kuwo.cn/m/other/collection.html?playlistId=123")]
     [InlineData("https://example.com/m/bodian/collection.html?playlistId=123")]
-    public void Parse_NonBodianLinks_ReturnsNotBodianLink(string input)
+    public void Parse_UnsupportedPlatformLinks_ReturnsNotBodianLink(string input)
     {
         var result = BodianPlaylistLinkParser.Parse(input);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(BodianPlaylistLinkError.NotBodianLink, result.Error);
-        Assert.Contains("波点", result.ErrorMessage, StringComparison.Ordinal);
+        Assert.Contains("暂不支持", result.ErrorMessage, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("https://m.kuwo.cn/newh5app/playlist_detail/3693226479?t=plantform&from=ar", 3693226479)]
+    [InlineData("https://www.kuwo.cn/playlist_detail/3693226479", 3693226479)]
+    [InlineData("分享酷我歌单 https://m.kuwo.cn/newh5app/playlist_detail/12345678（来自酷我音乐）", 12345678)]
+    public void Parse_KuwoPlaylistLinks_SucceedAsKuwoDirectImport(string input, long expectedId)
+    {
+        var result = BodianPlaylistLinkParser.Parse(input);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Link);
+        Assert.Equal(PlaylistImportPlatform.Kuwo, result.Link.Platform);
+        Assert.Equal(expectedId, result.Link.PlaylistId);
+        Assert.Equal(4, result.Link.Source);
+        Assert.False(result.Link.UsesServerImport);
+    }
+
+    [Theory]
+    [InlineData("https://m.kuwo.cn/newh5app/play_detail/228908", "歌曲")]
+    [InlineData("https://www.kuwo.cn/album_detail/1293", "专辑")]
+    [InlineData("https://www.kuwo.cn/singer_detail/336", "歌手")]
+    public void Parse_KuwoNonPlaylistLinks_ReturnsNotPlaylistLink(string input, string expectedKind)
+    {
+        var result = BodianPlaylistLinkParser.Parse(input);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(BodianPlaylistLinkError.NotPlaylistLink, result.Error);
+        Assert.Equal(expectedKind, result.DetectedLinkKind);
+    }
+
+    [Theory]
+    [InlineData("https://i2.y.qq.com/n3/other/pages/details/playlist.html?platform=11&id=7526057833&appshare=android_qq", 7526057833)]
+    [InlineData("https://i.y.qq.com/n2/m/share/details/taoge.html?id=7526057833", 7526057833)]
+    [InlineData("https://y.qq.com/n/ryqq/playlist/7526057833", 7526057833)]
+    [InlineData("https://y.qq.com/n/yqq/playlist/7526057833.html", 7526057833)]
+    [InlineData("https://c6.y.qq.com/base/fcgi-bin/u?__=abc123XYZ", 0)]
+    public void Parse_QqMusicPlaylistLinks_SucceedAsServerImport(string input, long expectedId)
+    {
+        var result = BodianPlaylistLinkParser.Parse(input);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Link);
+        Assert.Equal(PlaylistImportPlatform.QqMusic, result.Link.Platform);
+        Assert.Equal(expectedId, result.Link.PlaylistId);
+        Assert.True(result.Link.UsesServerImport);
+    }
+
+    [Theory]
+    [InlineData("https://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV", "歌曲")]
+    [InlineData("https://y.qq.com/n/ryqq/albumDetail/000MkMni19ClKG", "专辑")]
+    [InlineData("https://y.qq.com/n/ryqq/singer/0025NhlN2yWrP4", "歌手")]
+    [InlineData("https://i.y.qq.com/v8/playsong.html?songmid=123", null)]
+    public void Parse_QqMusicNonPlaylistLinks_ReturnsNotPlaylistLink(string input, string? expectedKind)
+    {
+        var result = BodianPlaylistLinkParser.Parse(input);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(BodianPlaylistLinkError.NotPlaylistLink, result.Error);
+        Assert.Equal(expectedKind, result.DetectedLinkKind);
     }
 
     [Theory]

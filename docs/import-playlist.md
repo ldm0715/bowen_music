@@ -1,66 +1,47 @@
-# 导入波点歌单
+# 导入歌单（波点 / 酷我 / QQ音乐）
 
-2026-12-12 实现。支持通过波点音乐分享链接导入歌单为当前账号的自建歌单，仅面向波点歌单，不支持外部平台歌单导入。
+2026-12-12 实现并扩展。支持通过分享链接或分享文案导入 **波点音乐**、**酷我音乐** 与 **QQ音乐** 歌单为当前账号的自建歌单。
 
-## 1. 路线选择与解包依据
+## 1. 路线选择与实测依据
 
-从 `reverse/android-5.9.8-arm64/blutter/` 静态分析得到两部分信息：
-
-1. 官方「外部歌单导入」链路（`allin/models/playlist/import_songlist.dart`、`import_outer_list_model.dart`、`api_service.dart`）：
-   - `POST playlist/import/qq/music`（`taskType`: 1=文本 / 2=图片 / 3=链接）
-   - `GET playlist/import/list`、`POST playlist/import/remove`、`GET playlist/import/repeatable`、`POST playlist/import/remove/done`
-   - 该链路为安卓独有、面向外部平台歌单的异步爬歌匹配队列，客户端本地不做域名与类型校验，且未在桌面头下实测。
-2. 波点分享链接模板与深链路由（`allin/share/share_utils.dart::buildNowWebPageLink`、`allin/models/UniLinkCallbackModel.dart`）：
-   - 默认 Web 分享前缀：`https://h5app.kuwo.cn/m/bodian/`
-   - 歌单模板：`collection.html?uid={uid}&playlistId={id}&source={source}[&ownerId={ownerId}]`（`source` 缺省或为空时按官方 `_jumpSongListPage` 默认回退为 `4`）
-   - 其他波点页面：歌曲 `playMusic.html`、专辑 `album.html`、歌手 `singer.html`、榜单 `rank.html` / `rank_search.html`、MV `play.html`、话题 `topic.html` / `topicRes.html`、下载落地页 `bodian-oia.kuwo.cn/bodian/download.html`
-   - App Scheme：`bodian.kuwo.cn://`、`bodianmusic://`（歌单路由参数为 `songlist` + 可选 `source`）
-
-综合可靠性与体验，采用**方案 A（纯客户端直导）**：
-
-- 本地三级校验并提取 `(playlistId, source)`
-- 通过已实测接口拉取歌单详情与全量曲目（`service/playlist/info/{id}`、`service/playlist/{id}/musicList`）
-- 调用已实测的 `POST service/playlist` 建歌单，再经 `PlaylistMusicWriter.WriteAsync` 写入 `POST service/playlist/music`
+| 平台 | 导入链路 | 实测结论（2026-12-12） |
+| --- | --- | --- |
+| **波点音乐** | 客户端直导：`service/playlist/info/{id}` + `musicList` → `POST service/playlist` → `PlaylistMusicWriter` → 封面下载并 `POST service/playlist/uploadPic/{id}` 转存 → `PUT service/playlist` 同步元数据 | `PUT` 直接传外部 CDN 封面会被服务端忽略，先经 `uploadPic` 转存到波点图床后生效 |
+| **酷我音乐** | 客户端直导（与波点同源，固定 `source=4`） | 实测 `m.kuwo.cn/newh5app/playlist_detail/3693226479` 在波点 `service/playlist/info/3693226479?source=4` 直接返回完整元数据与 49 首曲目 |
+| **QQ音乐** | 走波点官方外部歌单导入队列：`POST playlist/import/qq/music`（`taskType=3`、`urls=[链接]`） + 轮询 `GET playlist/import/list` | 桌面头 + 桌面签名实测走通：提交 `7526057833` 返回 200，约 20 秒后在 `importDoneList` 返回新歌单 `playListId`、歌单名与 480 首曲目 |
 
 ## 2. 链接三级校验规则
 
-入口支持直接粘贴 URL，也支持粘贴带分享文案的整段文本（自动提取其中的候选 URL），随后严格按以下三级顺序校验：
+入口支持直接粘贴 URL，也支持粘贴带分享文案的整段文本（自动提取其中的候选 URL），按以下三级顺序校验：
 
-| 级别 | 失败枚举 | 触发条件 | 提示要点 |
-| --- | --- | --- | --- |
-| 0. 判空 | `EmptyInput` | 输入为空或全空白 | 提示粘贴波点歌单链接 |
-| 1. 链接正确性 | `InvalidLink` | 文本中提取不到 URL；URL 非法；非支持协议；`http/https` 缺少有效域名；显式 `source` 参数不是正整数 | 提示链接格式不正确 |
-| 2. 是否波点 | `NotBodianLink` | 域名不属于波点（仅接受 `h5app.kuwo.cn/m/bodian/...`、`bodian-oia.kuwo.cn`、`bodian.kuwo.cn`、`ab-bodian.kuwo.cn`、`bd-api.kuwo.cn` 及 `bodian.kuwo.cn://`、`bodianmusic://`） | 提示不是波点音乐链接 |
-| 3. 是否歌单 | `NotPlaylistLink` / `MissingPlaylistId` | 是波点链接但属于歌曲 / 专辑 / 歌手 / 榜单 / MV / 话题 / 个人页等非歌单页；或是歌单页但缺少有效正整数 `playlistId` | 精确指出具体链接类型（如波点歌曲链接）或缺少歌单 ID |
+| 级别 | 失败枚举 | 触发条件 |
+| --- | --- | --- |
+| 0. 判空 | `EmptyInput` | 输入为空或全空白 |
+| 1. 链接正确性 | `InvalidLink` | 文本中提取不到 URL；URL 非法；非支持协议；缺少有效域名；显式 `source` 参数不是正整数 |
+| 2. 是否支持平台 | `NotBodianLink` | 不属于波点（`h5app.kuwo.cn/m/bodian/*`、`bodian-oia.kuwo.cn`、`bodian.kuwo.cn`、`bodianmusic://`）、酷我（`kuwo.cn` / `www.kuwo.cn` / `m.kuwo.cn`）或 QQ音乐（`*.y.qq.com`） |
+| 3. 是否歌单 | `NotPlaylistLink` / `MissingPlaylistId` | 属于上述三平台但为歌曲 / 专辑 / 歌手 / 榜单 / MV 等非歌单页；或是歌单页但缺少有效正整数歌单 ID（QQ 短链 `c6.y.qq.com/base/fcgi-bin/u?__=...` 允许直接交给服务端展开） |
 
-## 3. 导入流程
-
-1. **解析预览（`IPlaylistImportService.PreviewAsync`）**
-   - 先做本地三级校验，不通过不发网络请求。
-   - 调 `GetPlaylistInfoAsync(playlistId, source)` 获取歌单名称、封面、创建者与曲目数。
-   - 若指定 `source` 下 `info` 返回空，按候选来源（公开 `4` / 自建 `5`）及首屏曲目 `GetPlaylistTracksAsync` 做一次兜底校验，避免部分 `source` 下 `info` 返空导致的误判。
-   - 详情与首屏曲目均拿不到时，返回「未找到该歌单，可能已删除或为私密歌单」。
-2. **执行导入（`IPlaylistImportService.ImportAsync`）**
-   - 使用 `PagedCursor.OneBased(100)` 分页拉取全量曲目（设置页数上限防止异常响应死循环），过滤非正 ID 并保序去重。
-   - 调 `CreatePlaylistAsync(targetName, isPrivate)` 创建新歌单。
-   - 通过 `PlaylistMusicWriter.WriteAsync` 写入曲目并实时上报进度，支持中途取消与失败计数统计。
-
-## 4. 实现分层
+## 3. 实现分层
 
 ### Core（`src/Bowen.Core/`）
 
 | 文件 | 说明 |
 | --- | --- |
-| `Services/BodianPlaylistLinkParser.cs` | 链接提取、三级校验与参数解析 |
+| `Api/Endpoints.cs` | 新增 `PlaylistImportSubmit`（`playlist/import/qq/music`）与 `PlaylistImportList`（`playlist/import/list`） |
+| `Api/Dto/Requests/ExternalPlaylistImportBody.cs` | 外部导入提交请求体 |
+| `Api/Dto/ExternalPlaylistImportPayloads.cs` | 外部导入任务列表响应 DTO |
+| `Models/ExternalPlaylistImport.cs` | 外部导入快照与单条任务领域模型 |
+| `Api/IBodianApi.cs`、`Api/BodianApi.cs` | `SubmitExternalPlaylistImportAsync`、`GetExternalPlaylistImportsAsync` |
+| `Services/BodianPlaylistLinkParser.cs` | 波点 / 酷我 / QQ音乐链接提取与三级校验 |
 | `Services/Abstractions/IPlaylistImportService.cs` | 预览 / 导入模型与服务接口 |
-| `Services/Implementations/PlaylistImportService.cs` | 预览、全量曲目拉取、建歌单与写入编排 |
+| `Services/Implementations/PlaylistImportService.cs` | 波点/酷我直导（含封面转存）与 QQ音乐服务端异步轮询编排 |
 
 ### UI（`src/Bowen.WinUI/`）
 
 | 文件 | 说明 |
 | --- | --- |
-| `Themes/Icons.xaml` | 新增 `IconImport` 图标（Fluent System Icons 24 视框） |
-| `Controls/ImportPlaylistDialogContent.xaml(.cs)` | 导入波点歌单对话框内容（链接输入与实时校验、预览卡片、名称与隐私设置、导入进度） |
-| `MainWindow.xaml(.cs)` | 展开态与收起态浮层「创建的歌单」标题行新增导入按钮及对话框接线 |
-| `ViewModels/SidebarViewModel.cs` | 导入成功后在侧栏首位插入新歌单条目 |
-| `App.xaml.cs` | DI 注册 `IPlaylistImportService` |
+| `Themes/Icons.xaml` | `IconImport` 矢量图标 |
+| `Controls/ImportPlaylistDialogContent.xaml(.cs)` | 导入对话框：波点/酷我支持解析预览 + 自定义名称与隐私；QQ音乐识别后直接可点导入并展示服务端匹配状态 |
+| `MainWindow.xaml(.cs)` | 展开态与收起态浮层「创建的歌单」标题行入口与结果通知（含后台排队超时提示） |
+| `ViewModels/SidebarViewModel.cs` | `InsertPlaylist` 将导入结果插入侧栏首位 |
+| `App.xaml.cs` | DI 注册 `IPlaylistImportService`（注入共享 `HttpMessageHandler` 用于封面转存） |

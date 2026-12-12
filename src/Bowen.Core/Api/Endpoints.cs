@@ -329,6 +329,17 @@ internal static class Endpoints
     /// <summary>播放历史的 <c>sourceType</c>：专辑。</summary>
     public const int PlayHistorySourceAlbum = 3;
 
+    // ── 外部歌单导入（2026-12-12 实测可用，桌面头 + 桌面签名）──────────────
+
+    /// <summary>提交外部歌单导入任务（POST JSON body：<c>{taskType, texts, pics, urls}</c>）。</summary>
+    public const string PlaylistImportSubmit = "playlist/import/qq/music";
+
+    /// <summary>查询当前账号的外部歌单导入任务列表（进行中与已完成）。</summary>
+    public const string PlaylistImportList = "playlist/import/list";
+
+    /// <summary>链接导入对应的 <c>taskType</c>。</summary>
+    public const int PlaylistImportTaskTypeUrl = 3;
+
     /// <summary>
     /// 读播放历史。GET + query <c>sourceType</c> / <c>pn</c> / <c>rn</c>。
     /// </summary>

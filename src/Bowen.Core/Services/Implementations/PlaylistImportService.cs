@@ -19,16 +19,20 @@ public sealed class PlaylistImportService : IPlaylistImportService, IDisposable
     private const int PublicPlaylistSource = 4;
     private const int AccountPlaylistSource = 5;
     private const int MaxCoverDownloadBytes = 10 * 1024 * 1024;
+    private const int MaxServerImportPollAttempts = 45;
     private static readonly TimeSpan CoverDownloadTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan DefaultServerPollInterval = TimeSpan.FromSeconds(2);
 
     private readonly IBodianApi _api;
     private readonly HttpClient? _coverHttp;
+    private readonly TimeSpan _serverPollInterval;
     private readonly ILogger<PlaylistImportService> _logger;
 
     public PlaylistImportService(
         IBodianApi api,
         HttpMessageHandler? coverHandler = null,
-        ILogger<PlaylistImportService>? logger = null)
+        ILogger<PlaylistImportService>? logger = null,
+        TimeSpan? serverPollInterval = null)
     {
         ArgumentNullException.ThrowIfNull(api);
 
@@ -36,6 +40,7 @@ public sealed class PlaylistImportService : IPlaylistImportService, IDisposable
         _coverHttp = coverHandler is null
             ? null
             : new HttpClient(coverHandler, disposeHandler: false) { Timeout = CoverDownloadTimeout };
+        _serverPollInterval = serverPollInterval ?? DefaultServerPollInterval;
         _logger = logger ?? NullLogger<PlaylistImportService>.Instance;
     }
 
@@ -54,6 +59,25 @@ public sealed class PlaylistImportService : IPlaylistImportService, IDisposable
         }
 
         var link = parseResult.Link;
+
+        // QQ 音乐歌单走波点服务端异步匹配，无需也不支持通过波点 playlist/info 接口离线预览。
+        if (link.UsesServerImport)
+        {
+            var displayName = link.PlaylistId > 0
+                ? string.Create(CultureInfo.InvariantCulture, $"QQ音乐歌单 {link.PlaylistId}")
+                : "QQ音乐歌单";
+
+            return PlaylistImportPreviewResult.Success(
+                parseResult,
+                new PlaylistImportPreview
+                {
+                    Link = link,
+                    EffectiveSource = 0,
+                    Name = displayName,
+                    HasMetadata = false,
+                });
+        }
+
         var candidateSources = BuildCandidateSources(link);
 
         // 先查歌单详情接口；若服务端在某个 source 下返回空对象，尝试候选来源。
@@ -135,7 +159,7 @@ public sealed class PlaylistImportService : IPlaylistImportService, IDisposable
 
         return PlaylistImportPreviewResult.Fail(
             parseResult,
-            "未找到该波点歌单，可能已被删除或为私密歌单。");
+            $"未找到该{link.PlatformDisplayName}歌单，可能已被删除或为私密歌单。");
     }
 
     public async Task<PlaylistImportResult> ImportAsync(
@@ -147,6 +171,12 @@ public sealed class PlaylistImportService : IPlaylistImportService, IDisposable
     {
         ArgumentNullException.ThrowIfNull(preview);
         ArgumentNullException.ThrowIfNull(targetName);
+
+        if (preview.UsesServerImport)
+        {
+            return await ImportViaServerAsync(preview, targetName.Trim(), progress, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         var trimmedName = targetName.Trim();
         if (trimmedName.Length == 0)
@@ -229,6 +259,98 @@ public sealed class PlaylistImportService : IPlaylistImportService, IDisposable
             Canceled = writeResult.Canceled,
             FailureReason = writeResult.FailureReason,
             CoverImage = syncedCover,
+        };
+    }
+
+    private async Task<PlaylistImportResult> ImportViaServerAsync(
+        PlaylistImportPreview preview,
+        string optionalTargetName,
+        IProgress<PlaylistImportProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        progress?.Report(new PlaylistImportProgress(PlaylistImportStage.SubmittingServerTask, 0, 0));
+
+        // 提交前先记录已有任务 ID，便于轮询时识别本次新生成的任务。
+        var baseline = await _api.GetExternalPlaylistImportsAsync(cancellationToken).ConfigureAwait(false);
+        var existingTaskIds = new HashSet<long>();
+        foreach (var item in baseline.InProgress) existingTaskIds.Add(item.Id);
+        foreach (var item in baseline.Completed) existingTaskIds.Add(item.Id);
+
+        await _api.SubmitExternalPlaylistImportAsync(preview.Link.NormalizedUrl, cancellationToken).ConfigureAwait(false);
+
+        progress?.Report(new PlaylistImportProgress(PlaylistImportStage.WaitingServerTask, 0, 0));
+
+        long? trackedTaskId = null;
+
+        for (var attempt = 0; attempt < MaxServerImportPollAttempts; attempt++)
+        {
+            if (_serverPollInterval > TimeSpan.Zero)
+            {
+                await Task.Delay(_serverPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var snapshot = await _api.GetExternalPlaylistImportsAsync(cancellationToken).ConfigureAwait(false);
+
+            // 检查本次任务是否已出现在已完成列表。
+            var done = trackedTaskId.HasValue
+                ? snapshot.Completed.FirstOrDefault(t => t.Id == trackedTaskId.Value)
+                : snapshot.Completed.FirstOrDefault(t => !existingTaskIds.Contains(t.Id));
+
+            if (done is not null)
+            {
+                if (done.PlaylistId <= 0)
+                {
+                    var err = string.IsNullOrWhiteSpace(done.ErrorMessage)
+                        ? "服务端未能导入该 QQ音乐歌单，请确认歌单为公开状态。"
+                        : done.ErrorMessage;
+                    throw new InvalidOperationException(err);
+                }
+
+                var finalName = string.IsNullOrWhiteSpace(done.Name)
+                    ? (string.IsNullOrWhiteSpace(optionalTargetName) ? preview.Name : optionalTargetName)
+                    : done.Name.Trim();
+
+                return new PlaylistImportResult
+                {
+                    NewPlaylistId = done.PlaylistId,
+                    PlaylistName = finalName,
+                    IsPrivate = false,
+                    TotalTracks = done.Total,
+                    AddedTracks = done.Total,
+                    FailedTracks = 0,
+                    Canceled = false,
+                    CoverImage = done.CoverImage,
+                };
+            }
+
+            // 检查进行中列表：记录任务 ID，若服务端填了 errMsg 则视为导入失败。
+            var running = trackedTaskId.HasValue
+                ? snapshot.InProgress.FirstOrDefault(t => t.Id == trackedTaskId.Value)
+                : snapshot.InProgress.FirstOrDefault(t => !existingTaskIds.Contains(t.Id));
+
+            if (running is not null)
+            {
+                trackedTaskId ??= running.Id;
+                if (!string.IsNullOrWhiteSpace(running.ErrorMessage))
+                {
+                    throw new InvalidOperationException(running.ErrorMessage);
+                }
+            }
+        }
+
+        // 超时但服务端已受理，提示用户稍后刷新侧栏即可。
+        return new PlaylistImportResult
+        {
+            NewPlaylistId = 0,
+            PlaylistName = string.IsNullOrWhiteSpace(optionalTargetName) ? preview.Name : optionalTargetName,
+            IsPrivate = false,
+            TotalTracks = 0,
+            AddedTracks = 0,
+            FailedTracks = 0,
+            Canceled = false,
+            QueuedInBackground = true,
         };
     }
 
@@ -445,6 +567,12 @@ public sealed class PlaylistImportService : IPlaylistImportService, IDisposable
 
     private static List<int> BuildCandidateSources(BodianPlaylistLink link)
     {
+        // 酷我公开歌单与波点 source=4 同源，不需要再试账号歌单 source=5。
+        if (link.Platform == PlaylistImportPlatform.Kuwo)
+        {
+            return [PublicPlaylistSource];
+        }
+
         var sources = new List<int> { link.Source };
 
         if (link.Source != PublicPlaylistSource)

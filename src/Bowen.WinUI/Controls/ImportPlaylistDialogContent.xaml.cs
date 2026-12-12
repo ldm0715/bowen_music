@@ -50,7 +50,7 @@ public sealed partial class ImportPlaylistDialogContent : UserControl
         !_isParsing
         && !_isImporting
         && Preview is not null
-        && !string.IsNullOrWhiteSpace(NameBox.Text);
+        && (Preview.UsesServerImport || !string.IsNullOrWhiteSpace(NameBox.Text));
 
     /// <summary>将焦点移至链接输入框，便于打开后直接粘贴。</summary>
     public void FocusLinkBox() => LinkBox.Focus(FocusState.Programmatic);
@@ -114,6 +114,16 @@ public sealed partial class ImportPlaylistDialogContent : UserControl
                 }
 
                 break;
+
+            case PlaylistImportStage.SubmittingServerTask:
+                ImportProgressBar.IsIndeterminate = true;
+                ImportStatusText.Text = "正在向波点服务端提交 QQ音乐歌单导入任务...";
+                break;
+
+            case PlaylistImportStage.WaitingServerTask:
+                ImportProgressBar.IsIndeterminate = true;
+                ImportStatusText.Text = "波点服务端正在解析 QQ音乐歌单并匹配曲目，请稍候...";
+                break;
         }
     }
 
@@ -125,7 +135,7 @@ public sealed partial class ImportPlaylistDialogContent : UserControl
         NameBox.IsEnabled = true;
         PrivateSwitch.IsEnabled = true;
         ImportProgressPanel.Visibility = Visibility.Collapsed;
-        ParseButton.IsEnabled = _lastParseResult.IsSuccess;
+        ParseButton.IsEnabled = _lastParseResult.IsSuccess && _lastParseResult.Link?.UsesServerImport != true;
         ShowError(message);
         RaiseStateChanged();
     }
@@ -145,22 +155,42 @@ public sealed partial class ImportPlaylistDialogContent : UserControl
 
         if (_lastParseResult.Error == BodianPlaylistLinkError.EmptyInput)
         {
+            ParseButton.Visibility = Visibility.Visible;
             ParseButton.IsEnabled = false;
             HideFeedback();
             RaiseStateChanged();
             return;
         }
 
-        if (!_lastParseResult.IsSuccess)
+        if (!_lastParseResult.IsSuccess || _lastParseResult.Link is null)
         {
+            ParseButton.Visibility = Visibility.Visible;
             ParseButton.IsEnabled = false;
-            ShowError(_lastParseResult.ErrorMessage ?? "波点歌单链接无效。");
+            ShowError(_lastParseResult.ErrorMessage ?? "歌单链接无效。");
             RaiseStateChanged();
             return;
         }
 
+        if (_lastParseResult.Link.UsesServerImport)
+        {
+            // QQ音乐歌单走波点服务端匹配，不需要本地点「解析」，直接隐藏解析按钮并就绪「导入」。
+            ParseButton.Visibility = Visibility.Collapsed;
+            ParseButton.IsEnabled = false;
+            ApplyPreview(new PlaylistImportPreview
+            {
+                Link = _lastParseResult.Link,
+                EffectiveSource = 0,
+                Name = _lastParseResult.Link.PlaylistId > 0
+                    ? $"QQ音乐歌单 {_lastParseResult.Link.PlaylistId}"
+                    : "QQ音乐歌单",
+                HasMetadata = false,
+            });
+            return;
+        }
+
+        ParseButton.Visibility = Visibility.Visible;
         ParseButton.IsEnabled = true;
-        ShowHint("已识别为波点歌单链接，点击「解析」获取歌单信息。");
+        ShowHint($"已识别为{_lastParseResult.Link.PlatformDisplayName}歌单链接，点击「解析」获取歌单信息。");
         RaiseStateChanged();
     }
 
@@ -172,6 +202,12 @@ public sealed partial class ImportPlaylistDialogContent : UserControl
         }
 
         if (!_lastParseResult.IsSuccess)
+        {
+            return;
+        }
+
+        // QQ音乐走服务端导入：直接跳过本地解析，回车即可保持焦点或交给主按钮处理。
+        if (_lastParseResult.Link?.UsesServerImport == true)
         {
             return;
         }
@@ -252,7 +288,22 @@ public sealed partial class ImportPlaylistDialogContent : UserControl
         Preview = preview;
         PreviewTitleText.Text = preview.Name;
 
-        var parts = new List<string>(2);
+        if (preview.UsesServerImport)
+        {
+            PreviewSubtitleText.Text = "将提交给波点服务端解析并匹配曲目，自动创建为自建歌单";
+            DirectImportOptionsPanel.Visibility = Visibility.Collapsed;
+            CoverImage.Source = null;
+            CoverImage.Visibility = Visibility.Collapsed;
+            CoverPlaceholder.Visibility = Visibility.Visible;
+            PreviewPanel.Visibility = Visibility.Visible;
+            HideFeedback();
+            RaiseStateChanged();
+            return;
+        }
+
+        DirectImportOptionsPanel.Visibility = Visibility.Visible;
+        var parts = new List<string>(3);
+        parts.Add($"{preview.Link.PlatformDisplayName}歌单");
         if (!string.IsNullOrWhiteSpace(preview.CreatorName))
         {
             parts.Add(preview.CreatorName);

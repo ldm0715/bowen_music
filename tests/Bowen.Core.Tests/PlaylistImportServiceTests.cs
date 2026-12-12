@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using Bowen.Core.Api;
 using Bowen.Core.Api.Paging;
 using Bowen.Core.Models;
@@ -457,6 +458,152 @@ public sealed class PlaylistImportServiceTests
         Assert.Equal("image/jpeg", uploadedContentType);
         Assert.Equal("https://bodianimgcdn.kuwo.cn/images/reuploaded.jpg", updatedPic);
         Assert.Equal(new Uri("https://bodianimgcdn.kuwo.cn/images/reuploaded.jpg"), result.CoverImage);
+    }
+
+    [Fact]
+    public async Task ImportAsync_QqMusicLink_SubmitsToServerAndPollsUntilCompleted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var pollCount = 0;
+        string? submittedUrl = null;
+
+        var api = new PlaybackApiStub
+        {
+            SubmitExternalPlaylistImport = (url, _) =>
+            {
+                submittedUrl = url;
+                return Task.CompletedTask;
+            },
+            GetExternalPlaylistImports = _ =>
+            {
+                pollCount++;
+                return pollCount switch
+                {
+                    1 => Task.FromResult(new ExternalPlaylistImportSnapshot
+                    {
+                        Completed = [new ExternalPlaylistImportTask { Id = 100, PlaylistId = 1, Name = "旧任务" }],
+                    }),
+                    2 => Task.FromResult(new ExternalPlaylistImportSnapshot
+                    {
+                        InProgress = [new ExternalPlaylistImportTask { Id = 200, Name = "链接导入" }],
+                        Completed = [new ExternalPlaylistImportTask { Id = 100, PlaylistId = 1, Name = "旧任务" }],
+                    }),
+                    _ => Task.FromResult(new ExternalPlaylistImportSnapshot
+                    {
+                        Completed =
+                        [
+                            new ExternalPlaylistImportTask
+                            {
+                                Id = 200,
+                                Name = "抖音热门丨刷屏神曲",
+                                PlaylistId = 103807633,
+                                Total = 480,
+                                CoverImage = new Uri("https://img4.kuwo.cn/cover.webp"),
+                            },
+                            new ExternalPlaylistImportTask { Id = 100, PlaylistId = 1, Name = "旧任务" },
+                        ],
+                    }),
+                };
+            },
+        };
+
+        using var service = new PlaylistImportService(api, serverPollInterval: TimeSpan.Zero);
+        var qqUrl = "https://i2.y.qq.com/n3/other/pages/details/playlist.html?id=7526057833";
+        var previewResult = await service.PreviewAsync(qqUrl, ct);
+
+        Assert.True(previewResult.IsSuccess);
+        Assert.NotNull(previewResult.Preview);
+        Assert.True(previewResult.Preview.UsesServerImport);
+
+        var result = await service.ImportAsync(previewResult.Preview, "", isPrivate: false, cancellationToken: ct);
+
+        Assert.Equal(qqUrl, submittedUrl);
+        Assert.Equal(103807633, result.NewPlaylistId);
+        Assert.Equal("抖音热门丨刷屏神曲", result.PlaylistName);
+        Assert.Equal(480, result.AddedTracks);
+        Assert.Equal(new Uri("https://img4.kuwo.cn/cover.webp"), result.CoverImage);
+        Assert.False(result.QueuedInBackground);
+    }
+
+    [Fact]
+    public async Task PreviewAsync_KuwoPlaylistLink_QueriesSource4Directly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var queriedSources = new List<int>();
+        var api = new PlaybackApiStub
+        {
+            GetPlaylistInfo = (id, source, _) =>
+            {
+                queriedSources.Add(source);
+                if (id == 3693226479 && source == 4)
+                {
+                    return Task.FromResult<Playlist?>(new Playlist
+                    {
+                        Id = 3693226479,
+                        Name = "仙剑奇侠传",
+                        MusicCount = 49,
+                        CreatorName = "kw3209298297",
+                    });
+                }
+
+                return Task.FromResult<Playlist?>(null);
+            },
+        };
+
+        using var service = new PlaylistImportService(api);
+        var result = await service.PreviewAsync(
+            "https://m.kuwo.cn/newh5app/playlist_detail/3693226479?t=plantform&from=ar",
+            ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Preview);
+        Assert.Equal([4], queriedSources);
+        Assert.Equal(PlaylistImportPlatform.Kuwo, result.Preview.Link.Platform);
+        Assert.Equal("仙剑奇侠传", result.Preview.Name);
+        Assert.Equal(49, result.Preview.MusicCount);
+    }
+
+    [Fact]
+    public void ExternalPlaylistImportListPayload_DeserializesWithSourceGeneratedContext()
+    {
+        const string json = """
+            {
+              "importNow": 1,
+              "importDone": 1,
+              "importNowList": [
+                {
+                  "id": 4051127,
+                  "pic": "https://bodianimgcdn.kuwo.cn/images/a.png",
+                  "name": "2026-12-12 22:09:04 链接导入",
+                  "importType": 3,
+                  "errMsg": "",
+                  "repeatable": 0
+                }
+              ],
+              "importDoneList": [
+                {
+                  "id": 4029578,
+                  "pic": "https://img4.kuwo.cn/cover.webp",
+                  "name": "抖音热门",
+                  "playListId": 103807633,
+                  "total": 480
+                }
+              ]
+            }
+            """;
+
+        var payload = JsonSerializer.Deserialize(json, BodianJsonContext.Default.ExternalPlaylistImportListPayload);
+
+        Assert.NotNull(payload);
+        Assert.Equal(1, payload.ImportNow);
+        Assert.Equal(1, payload.ImportDone);
+        Assert.NotNull(payload.ImportNowList);
+        Assert.Single(payload.ImportNowList);
+        Assert.Equal(4051127L, payload.ImportNowList[0].Id);
+        Assert.NotNull(payload.ImportDoneList);
+        Assert.Single(payload.ImportDoneList);
+        Assert.Equal(103807633L, payload.ImportDoneList[0].PlayListId);
+        Assert.Equal(480, payload.ImportDoneList[0].Total);
     }
 
     private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler

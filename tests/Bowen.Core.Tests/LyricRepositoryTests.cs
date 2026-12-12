@@ -335,5 +335,11 @@ public sealed class LyricRepositoryTests
             MusicRecognizeMode mode = MusicRecognizeMode.Standard,
             CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
+
+        public Task SubmitExternalPlaylistImportAsync(string url, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<ExternalPlaylistImportSnapshot> GetExternalPlaylistImportsAsync(CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
     }
 }

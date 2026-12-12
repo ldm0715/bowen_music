@@ -2718,6 +2718,74 @@ public sealed class BodianApi : IBodianApi
         return HttpUrl.TryParse(value);
     }
 
+    public async Task SubmitExternalPlaylistImportAsync(
+        string url,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(url);
+
+        RequireAuthenticated();
+        var revision = _session.Revision;
+        var body = new ExternalPlaylistImportBody
+        {
+            TaskType = Endpoints.PlaylistImportTaskTypeUrl,
+            Urls = [url.Trim()],
+        };
+
+        var envelope = await _transport.SendAsync(
+            new BodianRequest
+            {
+                Path = Endpoints.PlaylistImportSubmit,
+                Verb = BodianHttpVerb.Post,
+                Signed = true,
+                JsonBody = JsonSerializer.Serialize(body, BodianJsonContext.Default.ExternalPlaylistImportBody),
+            },
+            BodianJsonContext.Default.JsonElement,
+            cancellationToken).ConfigureAwait(false);
+
+        _logger.LogInformation(
+            "外部歌单导入任务已提交：接口 {Path}，业务码 {Code}，reqId {RequestId}",
+            Endpoints.PlaylistImportSubmit, envelope.Code, envelope.RequestId);
+
+        if (revision != _session.Revision)
+        {
+            throw new InvalidOperationException("登录状态已改变，请重新检查歌单。");
+        }
+    }
+
+    public async Task<ExternalPlaylistImportSnapshot> GetExternalPlaylistImportsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        RequireAuthenticated();
+
+        var envelope = await _transport.SendAsync(
+            new BodianRequest
+            {
+                Path = Endpoints.PlaylistImportList,
+                Signed = true,
+            },
+            BodianJsonContext.Default.ExternalPlaylistImportListPayload,
+            cancellationToken).ConfigureAwait(false);
+
+        var data = envelope.Data;
+        return new ExternalPlaylistImportSnapshot
+        {
+            InProgress = data?.ImportNowList?.Select(MapExternalImportTask).ToArray() ?? [],
+            Completed = data?.ImportDoneList?.Select(MapExternalImportTask).ToArray() ?? [],
+        };
+    }
+
+    private static ExternalPlaylistImportTask MapExternalImportTask(ExternalPlaylistImportItemDto dto) => new()
+    {
+        Id = dto.Id,
+        Name = dto.Name ?? "",
+        CoverImage = ToHttpUri(dto.Pic),
+        PlaylistId = dto.PlayListId,
+        Total = Math.Max(0, dto.Total),
+        ErrorMessage = dto.ErrMsg ?? "",
+        Repeatable = dto.Repeatable != 0,
+    };
+
     /// <summary>
     /// 艺人头像。服务端用一个固定的 <c>default_artist_pic.png</c> 表示「没有头像」——
     /// 专辑详情的 <c>artists[]</c> 九个条目全是这一张，直接显示会得到一排一模一样的占位图。

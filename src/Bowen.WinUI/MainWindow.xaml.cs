@@ -2375,12 +2375,12 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     }
 
     /// <summary>
-    /// 导入波点歌单对话框：本地三级校验、预览歌单信息并在对话框内展示导入进度。
+    /// 导入歌单对话框：支持波点、酷我与 QQ音乐歌单链接三级校验、预览与导入进度反馈。
     /// </summary>
     private async Task ShowImportPlaylistDialogAsync()
     {
         var content = new ImportPlaylistDialogContent(_playlistImport);
-        var dialog = AppDialogs.Create("导入波点歌单", ShellRoot.XamlRoot, Theme.RequestedTheme, maxWidth: 440);
+        var dialog = AppDialogs.Create("导入歌单", ShellRoot.XamlRoot, Theme.RequestedTheme, maxWidth: 440);
         dialog.Content = content;
         dialog.PrimaryButtonText = "导入";
         dialog.CloseButtonText = "取消";
@@ -2408,8 +2408,10 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             var preview = content.Preview;
-            var targetName = content.TargetPlaylistName;
-            if (preview is null || string.IsNullOrWhiteSpace(targetName))
+            var targetName = preview?.UsesServerImport == true
+                ? preview.Name
+                : content.TargetPlaylistName;
+            if (preview is null || (!preview.UsesServerImport && string.IsNullOrWhiteSpace(targetName)))
             {
                 args.Cancel = true;
                 return;
@@ -2461,8 +2463,17 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         if (importOutcome is not null)
         {
-            _sidebar.InsertPlaylist(importOutcome.ToCreatedPlaylist(importedCover));
-            AfterSidebarChanged();
+            if (importOutcome.QueuedInBackground)
+            {
+                Notifications.Show("导入任务已提交到波点服务端，请稍后刷新「创建的歌单」查看", NoticeSeverity.Informational);
+                return;
+            }
+
+            if (importOutcome.NewPlaylistId > 0)
+            {
+                _sidebar.InsertPlaylist(importOutcome.ToCreatedPlaylist(importedCover));
+                AfterSidebarChanged();
+            }
 
             if (importOutcome.Canceled)
             {
