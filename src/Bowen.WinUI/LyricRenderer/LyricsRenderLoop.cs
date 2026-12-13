@@ -128,6 +128,7 @@ internal sealed class LyricsRenderLoop
             using var timer = new FramePacer(120, _stop.Token.WaitHandle);
             WaitHandle[] wakeHandles = [_stop.Token.WaitHandle, _resume];
             var animated = false;
+            var wokeFromIdle = false;
             while (!_stop.IsCancellationRequested)
             {
                 var paused = Volatile.Read(ref _paused) != 0;
@@ -138,12 +139,18 @@ internal sealed class LyricsRenderLoop
                     if (WaitHandle.WaitAny(wakeHandles, timeout) == 0) break;
                     timer.Reset();
                     ResetStatistics();
+                    wokeFromIdle = true;
                 }
                 if (Volatile.Read(ref _paused) != 0) continue;
-                // 滚动保留 120 Hz；仅扫色时 60 Hz，减少整块表面的合成提交。
-                timer.SetFrameRate(_renderer.IsMotionAnimating ? 120 : 60);
-                if (!timer.WaitForNextFrame()) break;
-                if (Volatile.Read(ref _paused) != 0) continue;
+                // 刚从休眠醒来时先检查并绘制本帧，避免按旧的 60 Hz 白等一整帧；
+                // 连续动画期间再按当前实际动画状态限帧（滚动 120 Hz，仅扫色 60 Hz）。
+                if (!wokeFromIdle)
+                {
+                    timer.SetFrameRate(_renderer.IsMotionAnimating ? 120 : 60);
+                    if (!timer.WaitForNextFrame()) break;
+                    if (Volatile.Read(ref _paused) != 0) continue;
+                }
+                wokeFromIdle = false;
                 Interlocked.Exchange(ref _dirty, 0);
                 DrawFrame();
                 animated = _renderer.NeedsContinuousFrames(_clock.IsPlaying);
@@ -221,8 +228,6 @@ internal sealed class LyricsRenderLoop
             session.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
             _renderer.Draw(session);
         }
-        // 预模糊过程中产生的 D2D 中间表面已不再被引用，在绘制会话结束后归还。
-        if (_renderer.TakeTrimRequest()) BackgroundCanvasDeviceLease.TrimShared();
         if (_diagnostics) RecordFrame(drawStarted);
         if (_browsing == _renderer.IsBrowsing) return;
         _browsing = _renderer.IsBrowsing;

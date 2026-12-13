@@ -3,7 +3,6 @@ using Bowen.Core.Models.Lyrics;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Brushes;
 using Microsoft.Graphics.Canvas.Effects;
-using Microsoft.Graphics.Canvas.Text;
 using Windows.Foundation;
 using Windows.UI;
 
@@ -56,7 +55,7 @@ internal sealed class LyricsActiveLineImage : IDisposable
         Array.Fill(_progress, double.NaN);
         for (var index = 0; index < _brushes.Length; index++)
             _brushes[index] = new CanvasLinearGradientBrush(device, played, unplayed);
-        if (!wordByWord) return;
+        if (!wordByWord || line.LongSyllables.Length == 0) return;
         // 发光来自完整行中相同的文字像素，不再单独排版/重画长音文字。
         using var glowColor = new CanvasRenderTarget(device, (float)_bounds.Width, (float)_bounds.Height, dpi);
         using (var session = glowColor.CreateDrawingSession()) session.Clear(played);

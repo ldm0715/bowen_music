@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Brushes;
-using Microsoft.Graphics.Canvas.Effects;
 using Windows.Foundation;
 using Windows.UI;
 
@@ -38,7 +37,6 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     private bool _scaleAnimating;
     private double[] _centers = [];
     private CanvasLinearGradientBrush? _edgeBrush;
-    private bool _blurredCreated;
     // 当前句若紧跟译文，译文跟随原文的演唱进度扫色。
     private bool _hasTranslation;
     private double _translationProgress;
@@ -315,6 +313,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         var verticalOffset = VerticalOffsetPixels;
         var unit = snapshot.UnitOfLine[current];
         var target = snapshot.UnitCenters[unit] - focusY - verticalOffset;
+        var wasAnimating = IsMotionAnimating;
         var seconds = _lastFrame == default ? 1.0 / 60 : Math.Clamp((now - _lastFrame).TotalSeconds, 0, 1);
         _lastFrame = now;
         if (rebuilt || _lastJump != jumpCount || _scroll.Count != snapshot.Count)
@@ -333,7 +332,9 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             _scroll.Retarget(target, current);
         }
         CurrentIndex = current;
-        _scroll.Update(seconds);
+        // 从静止/休眠刚起步的新动画不把休眠累积的间隔灌进弹簧，防止首帧跳变并吞掉错峰延迟。
+        var stepSeconds = !wasAnimating && seconds > 1.0 / 60 ? 1.0 / 120 : seconds;
+        _scroll.Update(stepSeconds);
         var centers = _centers;
         for (var index = 0; index < snapshot.Count; index++)
             centers[index] = snapshot.Tops[index] + snapshot.Lines[index].Height / 2 - _scroll.OffsetAt(index);
@@ -349,7 +350,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             var scaleTarget = active ? settings.CurrentLineScale : settings.InactiveLineScale;
             var previousScale = _scales[i];
             (_scales[i], _scaleVelocities[i]) = LyricMotionMath.AdvanceSpring(
-                _scales[i], _scaleVelocities[i], scaleTarget, seconds, 16, 1);
+                _scales[i], _scaleVelocities[i], scaleTarget, stepSeconds, 16, 1);
             if (Math.Abs(_scales[i] - scaleTarget) < 0.0001 && Math.Abs(_scaleVelocities[i]) < 0.0001)
                 (_scales[i], _scaleVelocities[i]) = (scaleTarget, 0);
             else _scaleAnimating = true;
@@ -399,22 +400,33 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         var pillDrawn = false;
         var previousTransform = session.Transform;
         var originX = TextOriginX;
+        var currentUnit = !IsBrowsing && CurrentIndex >= 0 && CurrentIndex < snapshot.Count
+            ? snapshot.UnitOfLine[CurrentIndex]
+            : -1;
+        var nextUnit = currentUnit >= 0 && currentUnit + 1 < snapshot.UnitTops.Length
+            ? currentUnit + 1
+            : -1;
+        var createdResources = false;
         using (session.CreateLayer(_edgeBrush!))
         {
             for (var index = 0; index < snapshot.Count; index++)
             {
                 var line = snapshot.Lines[index];
                 var top = snapshot.Tops[index] - _scroll.OffsetAt(index);
+                var lineUnit = snapshot.UnitOfLine[index];
+                // 当前句（含同步扫色的译文）与已预热的下一句保留活动层资源，避免译文行每帧被释放重建，
+                // 也避免切到下一句的第一帧冷启动。
+                var keepActive = !IsBrowsing && (lineUnit == currentUnit || lineUnit == nextUnit);
                 // 只保留视口附近的纹理；已经播放过的行不会累积整首歌的 GPU 位图和长音缓存。
                 if (top + line.Height < -settings.BaseFontSize || top > _height + settings.BaseFontSize)
                 {
                     var margin = settings.BaseFontSize * settings.ViewportMarginLines;
                     if (top + line.Height < -margin || top > _height + margin) line.ReleaseDrawingResources();
-                    else line.ReleaseActiveResources();
+                    else if (!keepActive) line.ReleaseActiveResources();
                     continue;
                 }
-                if (index != CurrentIndex || IsBrowsing) line.ReleaseActiveResources();
-                EnsurePlainImage(line);
+                if (!keepActive) line.ReleaseActiveResources();
+                createdResources |= EnsurePlainImage(line);
                 var active = index == CurrentIndex && _position >= snapshot.Document.Lines[index].Start;
                 // 译文紧跟在原文后面，跟着当前句一起扫色，避免被误认成下一句。
                 // 不能要求位置已到译文行行首：译文的时间戳借的是下一句原文的行首，
@@ -427,18 +439,18 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
                 session.Transform = Matrix3x2.CreateTranslation(originX, (float)top)
                     * Matrix3x2.CreateScale((float)_scales[index], center) * previousTransform;
                 // 每句只铺一次底，覆盖单元内所有行；即使单元第一行被视口裁掉也照样铺。
-                if (!pillDrawn && selectedUnit >= 0 && snapshot.UnitOfLine[index] == selectedUnit)
+                if (!pillDrawn && selectedUnit >= 0 && lineUnit == selectedUnit)
                 {
                     DrawSelectionPill(session, snapshot, index);
                     pillDrawn = true;
                 }
                 if (active && !IsBrowsing)
                 {
-                    DrawActiveLine(session, snapshot, index, null);
+                    createdResources |= DrawActiveLine(session, snapshot, index, null);
                 }
                 else if (translation)
                 {
-                    DrawActiveLine(session, snapshot, index, _translationProgress);
+                    createdResources |= DrawActiveLine(session, snapshot, index, _translationProgress);
                 }
                 else
                 {
@@ -451,7 +463,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
                         session.DrawImage(line.PlainImage!, (float)line.GlyphMask!.Bounds.X, (float)line.GlyphMask.Bounds.Y);
                     else
                     {
-                        EnsureBlurredImage(line, blurAmount);
+                        createdResources |= EnsureBlurredImage(line, blurAmount);
                         var bounds = line.GlyphMask!.Bounds;
                         session.DrawImage(line.BlurredImage,
                             new Rect(bounds.X, bounds.Y, bounds.Width, bounds.Height));
@@ -460,16 +472,12 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             }
             session.Transform = previousTransform;
         }
-    }
 
-    /// <summary>
-    /// 取走“本帧生成过模糊中间表面”的标记，由绘制循环在结束绘制会话后调用 Trim。
-    /// </summary>
-    public bool TakeTrimRequest()
-    {
-        var requested = _blurredCreated;
-        _blurredCreated = false;
-        return requested;
+        // 本帧主绘制很轻时，在空闲预算里分步预热下一句和即将进入视口的下沿行，每帧最多做一小步。
+        if (!createdResources && !IsBrowsing && nextUnit >= 0)
+        {
+            PrewarmStep(snapshot, nextUnit);
+        }
     }
 
     /// <summary>
@@ -502,9 +510,9 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             SelectionPillCornerRadius, SelectionPillCornerRadius, SelectionPillColor);
     }
 
-    private void EnsurePlainImage(LyricsLineLayout line)
+    private bool EnsurePlainImage(LyricsLineLayout line)
     {
-        if (line.PlainImage is not null && line.GlyphMask?.Dpi == _dpi) return;
+        if (line.PlainImage is not null && line.GlyphMask?.Dpi == _dpi) return false;
 
         // 只有 DPI 变了才重建字形遮罩；改不透明度时遮罩可复用，只重画一次像素。
         if (line.GlyphMask?.Dpi != _dpi)
@@ -515,6 +523,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
 
         line.PlainImage?.Dispose();
         line.PlainImage = line.GlyphMask.Paint(WithOpacity(InactiveTextColor, settings.InactiveLineOpacity));
+        return true;
     }
 
     /// <summary>
@@ -538,55 +547,103 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     }
 
     /// <summary>
-    /// 生成远景模糊的半分辨率位图。
+    /// 生成远景模糊的半分辨率位图。模糊级变化时原地复用已有目标与效果对象，避免滚动期反复分配纹理。
     /// </summary>
-    /// <remarks>
-    /// 原来每条可见行各挂一个 <see cref="GaussianBlurEffect"/> + <c>CacheOutput</c>，
-    /// D2D 会为每行留一张 512×512 或 1024×1024 的缓存纹理（首次打开实测 17 张、17 MB）。
-    /// 现在只在模糊级变化时把结果画进一张半分辨率位图，效果对象用完即弃，绘制时零效果。
-    /// </remarks>
-    private void EnsureBlurredImage(LyricsLineLayout line, float blurAmount)
+    private bool EnsureBlurredImage(LyricsLineLayout line, float blurAmount)
     {
-        if (line.BlurredImage is not null && Math.Abs(line.BlurredAmount - blurAmount) < 0.01) return;
-        if (line.PlainImage is not { } plain || line.GlyphMask is not { } mask) return;
-        line.BlurredImage?.Dispose();
-        var bounds = mask.Bounds;
         const float scale = 0.5f;
-        var target = new CanvasRenderTarget(_creator!, (float)bounds.Width, (float)bounds.Height, _dpi * scale);
-        using var effect = new GaussianBlurEffect
+        var targetDpi = _dpi * scale;
+        if (line.BlurredImage is not null
+            && Math.Abs(line.BlurredAmount - blurAmount) < 0.01
+            && Math.Abs(line.BlurredImage.Dpi - targetDpi) < 0.1f)
+            return false;
+        if (line.PlainImage is not { } plain || line.GlyphMask is not { } mask || _device is null) return false;
+
+        var target = line.BlurredImage;
+        if (target is null || Math.Abs(target.Dpi - targetDpi) >= 0.1f)
         {
-            Source = plain,
-            BlurAmount = blurAmount,
-            BorderMode = EffectBorderMode.Soft,
-        };
-        using (var session = target.CreateDrawingSession())
-        {
-            session.Clear(Color.FromArgb(0, 0, 0, 0));
-            session.DrawImage(effect);
+            target?.Dispose();
+            var bounds = mask.Bounds;
+            target = new CanvasRenderTarget(_creator!, (float)bounds.Width, (float)bounds.Height, targetDpi);
+            line.BlurredImage = target;
         }
-        line.BlurredImage = target;
+
+        var blur = _device.Blur;
+        blur.Source = plain;
+        blur.BlurAmount = blurAmount;
+        try
+        {
+            using var session = target.CreateDrawingSession();
+            session.Clear(Color.FromArgb(0, 0, 0, 0));
+            session.DrawImage(blur);
+        }
+        finally
+        {
+            blur.Source = null;
+        }
         line.BlurredAmount = blurAmount;
-        _blurredCreated = true;
+        return true;
     }
 
-    private void DrawActiveLine(CanvasDrawingSession session, LyricsLayoutSnapshot snapshot, int index,
+    private bool DrawActiveLine(CanvasDrawingSession session, LyricsLayoutSnapshot snapshot, int index,
         double? lineProgress)
     {
         var rendered = snapshot.Lines[index];
         var text = snapshot.Document.Lines[index];
         var wordByWord = snapshot.Document.Kind == LyricKind.WordByWord;
-        if (!rendered.ActivePrepared)
+        var created = EnsureActivePrepared(rendered, text, wordByWord);
+        created |= EnsureActiveImage(rendered, wordByWord);
+        rendered.ActiveImage!.Draw(session, text, rendered, _position, wordByWord, lineProgress);
+        return created;
+    }
+
+    private bool EnsureActivePrepared(LyricsLineLayout rendered, LyricLine text, bool wordByWord)
+    {
+        if (rendered.ActivePrepared) return false;
+        if (wordByWord) _device!.LayoutEngine.PrepareGlyphs(_creator!, text, rendered);
+        rendered.ActivePrepared = true;
+        return true;
+    }
+
+    private bool EnsureActiveImage(LyricsLineLayout rendered, bool wordByWord)
+    {
+        if (rendered.ActiveImage is not null && rendered.ActiveImage.Dpi == _dpi) return false;
+        rendered.ActiveImage?.Dispose();
+        rendered.ActiveImage = new LyricsActiveLineImage(_creator!, rendered, settings,
+            _played, WithOpacity(_unplayed, settings.InactiveLineOpacity), _dpi, wordByWord);
+        return true;
+    }
+
+    /// <summary>
+    /// 在空闲帧里分步预热下一句活动层与即将滚入视口底部的行，每帧最多做一小步。
+    /// </summary>
+    private void PrewarmStep(LyricsLayoutSnapshot snapshot, int nextUnit)
+    {
+        var wordByWord = snapshot.Document.Kind == LyricKind.WordByWord;
+        var margin = settings.BaseFontSize * settings.ViewportMarginLines;
+        for (var index = 0; index < snapshot.Count; index++)
         {
-            if (wordByWord) _device!.LayoutEngine.PrepareGlyphs(_creator!, text, rendered);
-            rendered.ActivePrepared = true;
+            if (snapshot.UnitOfLine[index] != nextUnit) continue;
+            var text = snapshot.Document.Lines[index];
+            if (text.IsTranslation && !settings.SyncTranslationHighlight) continue;
+            var line = snapshot.Lines[index];
+            var top = snapshot.Tops[index] - _scroll.OffsetAt(index);
+            // 与裁剪区对齐，避免超出 margin 的下一句被反复预热又立刻释放。
+            if (top + line.Height < -margin || top > _height + margin) continue;
+            if (EnsurePlainImage(line)) return;
+            if (EnsureActivePrepared(line, text, wordByWord)) return;
+            if (EnsureActiveImage(line, wordByWord)) return;
         }
-        if (rendered.ActiveImage is null || rendered.ActiveImage.Dpi != _dpi)
+
+        var warmed = 0;
+        for (var index = 0; index < snapshot.Count && warmed < 2; index++)
         {
-            rendered.ActiveImage?.Dispose();
-            rendered.ActiveImage = new LyricsActiveLineImage(_creator!, rendered, settings,
-                _played, WithOpacity(_unplayed, settings.InactiveLineOpacity), _dpi, wordByWord);
+            var line = snapshot.Lines[index];
+            var top = snapshot.Tops[index] - _scroll.OffsetAt(index);
+            if (top <= _height + settings.BaseFontSize || top > _height + margin) continue;
+            warmed++;
+            if (EnsurePlainImage(line)) return;
         }
-        rendered.ActiveImage.Draw(session, text, rendered, _position, wordByWord, lineProgress);
     }
 
     /// <summary>

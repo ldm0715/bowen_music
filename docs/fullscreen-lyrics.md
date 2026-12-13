@@ -526,3 +526,32 @@ pushkine 的 MIT 实现。单行歌词（含关闭译文、中文歌）的单元
 
 验收：重启停在约 1:30 → 不点播放直接点封面 → 歌词页居中在 1:30 那一句、进度条也是 1:30；
 桌面歌词 / 小窗同样；按播放从 1:30 续播。
+
+## 换行偶发卡顿治理（2026-12-13）
+
+### 现象与定位
+
+播放期间偶发切到下一行时突然卡顿一下。开启 `BODIAN_LYRICS_DIAGNOSTICS=1` 采集帧预算后发现，
+平时平均绘制仅 2 ms，但每 5 秒窗口稳定出现 44–214 ms 的尖刺，且同时刻频谱线程的最大帧间隔与歌词最慢绘制毫秒级锁死。
+
+根因分四处：
+
+1. **播放滚动中同步调用 `IDXGIDevice3::Trim()`（主因）**：`LyricsRenderer.EnsureBlurredImage` 只要边缘行跨过整数模糊级就置位 `_blurredCreated`，`LyricsRenderLoop` 紧接着在渲染线程同步调用 `BackgroundCanvasDeviceLease.TrimShared()`；外加 `LyricsCanvasView` 每 30 秒在 UI 线程定时调用 `TrimShared()`。歌词与频谱共用同一台 `CanvasDevice`，驱动级同步回收缓存会同时锁死两个渲染线程与 UI 线程 50–214 ms。
+2. **双语译文行每帧销毁重建**：`LyricsRenderer.Draw` 此前按 `index != CurrentIndex` 释放活动层资源，导致带译文的当前句开启同步扫色时，译文行每帧先被 `ReleaseActiveResources` 清掉、随后又被 `DrawActiveLine` 全套重建。
+3. **休眠唤醒首帧滞后与大步长**：句间停顿进入 50 ms 休眠后，醒来先按旧的 60 Hz 白等一整帧，再把 50–67 ms 的累计间隔直接灌进刚 `Retarget` 的滚动与缩放弹簧。
+4. **新行与边缘模糊冷启动**：`LyricsActiveLineImage` 在无长音行仍无条件创建整行 `glowColor` 离屏目标；边缘模糊级变化时每次都重新分配 `CanvasRenderTarget` 与 `GaussianBlurEffect`；下一句所有资源挤在换行第 1 帧集中创建。
+
+### 处理
+
+| 位置 | 改动 |
+| --- | --- |
+| `LyricsRenderLoop` / `LyricsCanvasView` | 移除边缘模糊后与播放中 30 秒定时器的同步 `TrimShared()`；仅在换歌、离开歌词页，以及暂停/停止时于后台线程归还缓存（常驻设备本身已设 8 MB `MaximumCacheSize`） |
+| `LyricsRenderLoop` / `LyricsRenderer` | 休眠唤醒后先出帧再限帧；从静止/休眠刚起步的新动画首帧步长钳制为 `1/120 s` |
+| `LyricsRenderer` | 按滚动单元保留当前句（原文 + 译文）与下一句的活动层资源，修复译文行每帧重建；空闲帧每帧最多分步预热 1 步下一句资源与视口下沿 2 行的 `PlainImage`；`EnsureBlurredImage` 原地复用 `BlurredImage` 与预建 `_device.Blur` |
+| `LyricsActiveLineImage` | `LongSyllables.Length == 0` 时跳过多余的 `glowColor` 离屏目标与 `AlphaMaskEffect` 创建 |
+
+### 实测对比（`BODIAN_LYRICS_DIAGNOSTICS=1`）
+
+- 单语快节奏逐字歌：滚动帧率 `108–115 fps → 119.0–119.7 fps`，绘制 P99 `10.4–54.5 ms → 3.6–4.2 ms`，帧间隔 P99 `17.0–66.1 ms → 9.2–9.5 ms`，百毫秒级最慢帧（最高 214.6 ms）清零。
+- 双语同步高亮歌：平均绘制 `7.01 ms → 1.81–2.62 ms`，绘制 P99 `38.16 ms → 6.1–7.6 ms`（降幅 83%）。
+
