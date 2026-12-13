@@ -1132,9 +1132,13 @@
                             IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}" AutomationProperties.Name="播放 / 暂停" ToolTipService.ToolTip="播放 / 暂停 (Space)">
                             <Grid>
                                 <controls:Icon Size="24" Data="{StaticResource IconPlay}"
-                                    Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.IsPlaying), Mode=OneWay}" />
+                                    Visibility="{x:Bind local:Formats.Visible(Player.ShowPlayIcon), Mode=OneWay}" />
                                 <controls:Icon Size="24" Data="{StaticResource IconPause}"
-                                    Visibility="{x:Bind local:Formats.Visible(Player.IsPlaying), Mode=OneWay}" />
+                                    Visibility="{x:Bind local:Formats.Visible(Player.ShowPauseIcon), Mode=OneWay}" />
+                                <ProgressRing Width="20" Height="20"
+                                    Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                    IsActive="{x:Bind Player.IsLoading, Mode=OneWay}"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.IsLoading), Mode=OneWay}" />
                             </Grid>
                         </Button>
                         <Button Style="{StaticResource PlayerBareIconButtonStyle}" Command="{x:Bind Player.NextCommand}"

@@ -97,6 +97,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IVolumeSource
             RefreshQualityOptions();
         };
         _coordinator.QualityChangeFailed += (_, e) => _notifications.Show(e.Message, NoticeSeverity.Error);
+        _coordinator.LoadingChanged += OnLoadingChanged;
         _coordinator.Started += OnStarted;
         _coordinator.Blocked += OnBlocked;
         _coordinator.AuditionEnded += OnAuditionEnded;
@@ -104,6 +105,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IVolumeSource
         _coordinator.Queue.Changed += OnQueueChanged;
         _coordinator.ScopeSwitched += OnScopeSwitched;
         Mode = _coordinator.Mode;
+        IsLoading = _coordinator.IsLoading;
 
         _engine.PositionChanged += OnPositionChanged;
         _engine.StateChanged += OnEngineStateChanged;
@@ -308,7 +310,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IVolumeSource
             ? AudioQualityTable.DisplayName(quality) : "音质未知";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowPlayIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowPauseIcon))]
     public partial bool IsPlaying { get; set; }
+
+    /// <summary>正在解析或加载新曲目。播放按钮据此显示加载环。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowPlayIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowPauseIcon))]
+    public partial bool IsLoading { get; set; }
+
+    public bool ShowPlayIcon => !IsLoading && !IsPlaying;
+
+    public bool ShowPauseIcon => !IsLoading && IsPlaying;
 
     /// <summary>
     /// 当前曲目的 <c>musicId</c>。曲目列表用它决定哪一行显示「正在播放」。
@@ -455,7 +469,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IVolumeSource
     [RelayCommand]
     private async Task TogglePlayPauseAsync()
     {
-        if (!HasTrack)
+        if (!HasTrack || IsLoading)
         {
             return;
         }
@@ -683,6 +697,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IVolumeSource
     }
 
     // ── 协调器事件 ──────────────────────────────────────────────────────────
+
+    private void OnLoadingChanged(object? sender, PlaybackLoadingChangedEventArgs e)
+    {
+        IsLoading = e.IsLoading;
+    }
 
     private void OnStarted(object? sender, PlaybackStartedEventArgs e)
     {

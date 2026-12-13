@@ -286,11 +286,17 @@
                             <controls:Icon
                                 Data="{StaticResource IconPlay}"
                                 Size="16"
-                                Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.IsPlaying), Mode=OneWay}" />
+                                Visibility="{x:Bind local:Formats.Visible(Player.ShowPlayIcon), Mode=OneWay}" />
                             <controls:Icon
                                 Data="{StaticResource IconPause}"
                                 Size="16"
-                                Visibility="{x:Bind local:Formats.Visible(Player.IsPlaying), Mode=OneWay}" />
+                                Visibility="{x:Bind local:Formats.Visible(Player.ShowPauseIcon), Mode=OneWay}" />
+                            <ProgressRing
+                                Width="16"
+                                Height="16"
+                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                IsActive="{x:Bind Player.IsLoading, Mode=OneWay}"
+                                Visibility="{x:Bind local:Formats.Visible(Player.IsLoading), Mode=OneWay}" />
                         </Grid>
                     </Button>
                     <Button

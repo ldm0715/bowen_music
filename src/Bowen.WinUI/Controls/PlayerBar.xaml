@@ -208,11 +208,17 @@
                         <controls:Icon
                             Size="24"
                             Data="{StaticResource IconPlay}"
-                            Visibility="{x:Bind ViewModel.IsPlaying, Mode=OneWay, Converter={StaticResource NotBoolToVisibility}}" />
+                            Visibility="{x:Bind ViewModel.ShowPlayIcon, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                         <controls:Icon
                             Size="24"
                             Data="{StaticResource IconPause}"
-                            Visibility="{x:Bind ViewModel.IsPlaying, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                            Visibility="{x:Bind ViewModel.ShowPauseIcon, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                        <ProgressRing
+                            Width="20"
+                            Height="20"
+                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                            IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
                     </Grid>
                 </Button>
                 <Button

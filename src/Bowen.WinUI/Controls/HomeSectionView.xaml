@@ -214,22 +214,23 @@
                 <ItemsControl ItemsSource="{x:Bind Tracks}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:HomeCard">
-                            <!-- 整行可点：点哪首放哪首。Tag 带的就是这张卡片的数据。 -->
+                            <!-- 整行可点：点哪首放哪首。Tag 与 Tapped 挂在带透明背景的根 Grid 上，避免文字右侧空白成为命中死区。 -->
                             <Grid
                                 Background="Transparent"
                                 PointerEntered="OnHoverPointerEntered"
-                                PointerExited="OnHoverPointerExited">
+                                PointerExited="OnHoverPointerExited"
+                                Tag="{x:Bind}"
+                                Tapped="OnTrackTapped">
                                 <!-- 悬停底色用的就是侧栏 Tab 那个键，两处手感才一致。 -->
                                 <Border
                                     Background="{ThemeResource NavigationViewItemBackgroundPointerOver}"
                                     CornerRadius="{StaticResource RadiusSm}"
+                                    IsHitTestVisible="False"
                                     Opacity="0" />
 
                                 <Grid
                                     Padding="6"
-                                    ColumnSpacing="10"
-                                    Tag="{x:Bind}"
-                                    Tapped="OnTrackTapped">
+                                    ColumnSpacing="10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />

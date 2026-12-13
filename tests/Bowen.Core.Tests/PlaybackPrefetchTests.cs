@@ -125,4 +125,101 @@ public sealed class PlaybackPrefetchTests
         Assert.Equal(1, engine.LoadCount);
         Assert.Equal(0, blocked);
     }
+
+    [Fact]
+    public async Task EnqueueSameTrackWhileLoading_ReusesInFlightRequest()
+    {
+        var resolves = 0;
+        var gate = new TaskCompletionSource<PlaybackResolution>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var api = new PlaybackApiStub
+        {
+            Resolve = (_, _, _) =>
+            {
+                resolves++;
+                return gate.Task;
+            },
+        };
+        var engine = new FakePlaybackEngine();
+        using var coordinator = new PlaybackCoordinator(api, engine, new FakePlayHistoryStore());
+        var loadingHistory = new List<long?>();
+        coordinator.LoadingChanged += (_, e) => loadingHistory.Add(e.Track?.Id);
+
+        var track = Track(10);
+        var first = coordinator.EnqueueAndPlayAsync(track, Ct);
+        Assert.True(coordinator.IsLoading);
+        Assert.Equal(10, coordinator.LoadingTrack!.Id);
+
+        // 同一首歌还在解析时再点一次：应当复用进行中的请求，不取消重发。
+        var second = coordinator.EnqueueAndPlayAsync(track, Ct);
+        Assert.Equal(1, resolves);
+
+        gate.SetResult(Playable(track, coordinator.PreferredQuality));
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(1, resolves);
+        Assert.Equal(1, engine.LoadCount);
+        Assert.Equal(10, coordinator.CurrentTrack!.Id);
+        Assert.False(coordinator.IsLoading);
+        Assert.Null(coordinator.LoadingTrack);
+        Assert.Equal([10L, null], loadingHistory);
+    }
+
+    [Fact]
+    public async Task SwitchToAnotherTrackWhileLoading_CancelsPreviousAndUpdatesLoadingTrack()
+    {
+        var firstGate = new TaskCompletionSource<PlaybackResolution>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstCanceled = false;
+        var api = new PlaybackApiStub
+        {
+            Resolve = (track, quality, ct) =>
+            {
+                if (track.Id == 1)
+                {
+                    ct.Register(() =>
+                    {
+                        firstCanceled = true;
+                        firstGate.TrySetCanceled(ct);
+                    });
+                    return firstGate.Task;
+                }
+
+                return Task.FromResult(Playable(track, quality));
+            },
+        };
+        var engine = new FakePlaybackEngine();
+        using var coordinator = new PlaybackCoordinator(api, engine, new FakePlayHistoryStore());
+        var loadingHistory = new List<long?>();
+        coordinator.LoadingChanged += (_, e) => loadingHistory.Add(e.Track?.Id);
+
+        var first = coordinator.EnqueueAndPlayAsync(Track(1), Ct);
+        Assert.Equal(1, coordinator.LoadingTrack!.Id);
+
+        var second = coordinator.EnqueueAndPlayAsync(Track(2), Ct);
+        await Task.WhenAll(first, second);
+
+        Assert.True(firstCanceled);
+        Assert.Equal(2, coordinator.CurrentTrack!.Id);
+        Assert.Equal(1, engine.LoadCount);
+        Assert.False(coordinator.IsLoading);
+        Assert.Equal([1L, 2L, null], loadingHistory);
+    }
+
+    [Fact]
+    public async Task FailedLoad_ClearsLoadingState()
+    {
+        var api = new PlaybackApiStub
+        {
+            Resolve = (_, _, _) => Task.FromException<PlaybackResolution>(new HttpRequestException("synthetic failure")),
+        };
+        var engine = new FakePlaybackEngine();
+        using var coordinator = new PlaybackCoordinator(api, engine, new FakePlayHistoryStore());
+        var loadingHistory = new List<long?>();
+        coordinator.LoadingChanged += (_, e) => loadingHistory.Add(e.Track?.Id);
+
+        await coordinator.EnqueueAndPlayAsync(Track(99), Ct);
+
+        Assert.False(coordinator.IsLoading);
+        Assert.Null(coordinator.LoadingTrack);
+        Assert.Equal([99L, null], loadingHistory);
+    }
 }

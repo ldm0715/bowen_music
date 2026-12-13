@@ -250,7 +250,10 @@ public sealed partial class HomeSectionView : UserControl
     /// </remarks>
     private void ApplyItemTemplate()
     {
-        ItemsList.ItemTemplate = Section?.Layout switch
+        var layout = Section?.Layout;
+        // 单曲列由列内每行自己接点击，外层 ListViewItem 不参与项点击，避免整列一起触发按压反馈。
+        ItemsList.IsItemClickEnabled = layout != HomeSectionLayout.TrackColumns;
+        ItemsList.ItemTemplate = layout switch
         {
             HomeSectionLayout.PlaylistMosaic => (DataTemplate)Resources["MosaicCardTemplate"],
             HomeSectionLayout.PlaylistPreview => (DataTemplate)Resources["PreviewCardTemplate"],
@@ -299,6 +302,7 @@ public sealed partial class HomeSectionView : UserControl
     {
         if (sender is FrameworkElement { Tag: HomeCard card } element)
         {
+            e.Handled = true;
             if (card.Track is { } track && CardInvoked is not null)
                 CoverDropAnimation.Request(element, track.Id);
             CardInvoked?.Invoke(this, card);

@@ -997,3 +997,23 @@ mpv 用 `mpv-cache-XXXXXX.dat` 承载数据。默认的 `demuxer-cache-unlink-fi
 - 真机：整首下载完成后拖动进度条，任意位置 ≤ 200ms（原先窗口外 0.5–2s）。
 - 真机：断网后仍由 §17 的常驻提示与重连兜底。
 - `BOWEN_MPV_LOG=v` 下确认 mpv 读到 `eof=1`，而不是停在某个 cached range 的右边界。
+
+## 19. 2026-12-13：首页单曲点击热区、同曲连点去重与起播加载反馈
+
+### 19.1 现象与根因
+
+首页「单曲推荐」点击经常无响应，容易被误判为无损大文件加载过慢。对照日志与 XAML 定位出两层问题：
+
+1. **点击死区（主因）**：`HomeSectionView.xaml` 的 `TrackColumnTemplate` 里，外层行 `Grid` 设了 `Background="Transparent"`（悬停底色整行生效），但 `Tapped="OnTrackTapped"` 挂在**没有 `Background` 的内层 `Grid`** 上。WinUI 3 中 `Background="null"` 的空白区不参与命中测试，文字右侧大片留白与内边距全是死区；点在死区时穿透到外层 `VirtualizedListView`（`IsItemClickEnabled="True"`），触发整列按压动效后被 `OnItemClick` 忽略。
+2. **加载期无反馈 + 连点自取消（次因）**：`PlayCurrentAsync` 要等两跳 API 与 `mpv` `FileLoaded` 后才触发 `Started`，0.5–1.6 秒期间界面无变化；用户误以为没点中而再次点击同一首歌时，`BeginOperation` 会取消在跑请求重新拉一遍。
+
+### 19.2 处理
+
+- **热区修复**：`HomeSectionView.xaml` 将 `Tag` 与 `Tapped="OnTrackTapped"` 移至带 `Background="Transparent"` 的外层行 `Grid`，悬停 `Border` 置 `IsHitTestVisible="False"`；`HomeSectionView.xaml.cs` 在 `TrackColumns` 布局下关闭外层 `ItemsList.IsItemClickEnabled`，并在 `OnTrackTapped` 中设 `e.Handled = true`。
+- **同曲加载去重**：`PlaybackCoordinator` 记录进行中的 `_pendingLoad`（曲目 ID + 偏好音质）；同一首曲目仍在解析/加载中再次点播时直接复用在跑任务，换歌、换音质或切账号照常取消旧任务。
+- **起播加载态**：`PlaybackCoordinator` 新增 `LoadingTrack` / `IsLoading` 与 `LoadingChanged` 事件，进入解析/加载即置位、结束后由 `CompleteOperation` 统一清零（不提前改写 `CurrentTrack`，避免未播成曲目污染歌词、评论与历史记录）。`PlayerViewModel` 暴露 `IsLoading` / `ShowPlayIcon` / `ShowPauseIcon`，并在 `PlayerBar`、`LyricsPage` 与 `TrayControlPanel` 的强调色播放按钮上切换为 `ProgressRing`。
+
+### 19.3 验证
+
+- Core 离线测试新增 3 项（`PlaybackPrefetchTests`）：同曲加载中连点复用在跑请求、加载中切到另一首取消前一个并无缝切换加载态、加载失败正确收尾。
+- 界面手动验收：首页单曲行右侧空白处可一次点播、点击不再触发整列按压、现取等待期间播放键立即显示加载环。

@@ -127,9 +127,14 @@ public sealed class PlaybackCoordinator : IDisposable
     /// <summary>正在跑的那条预解析。切歌 / 切号 / 换档位时取消它，免得为已经不会播的歌白做请求。</summary>
     private PendingPrefetch? _prefetch;
 
+    /// <summary>当前正在解析或加载的曲目任务。用于同曲目连点时复用，避免自我取消重发。</summary>
+    private PendingLoad? _pendingLoad;
+
     private sealed record CachedResolution(Task<PlaybackResolution> Resolution, long Timestamp);
 
     private sealed record PendingPrefetch(long TrackId, AudioQuality Quality, CancellationTokenSource Cancellation);
+
+    private sealed record PendingLoad(long TrackId, AudioQuality Quality, Task Task);
 
     /// <summary>「重启后恢复播放列表」开关。关掉时所有落盘路径都早退。</summary>
     private bool _restoreEnabled = true;
@@ -252,6 +257,12 @@ public sealed class PlaybackCoordinator : IDisposable
     /// </remarks>
     public Track? CurrentTrack { get; private set; }
 
+    /// <summary>正在解析或加载的曲目；空闲时为 <c>null</c>。</summary>
+    public Track? LoadingTrack { get; private set; }
+
+    /// <summary>当前是否正在解析或加载新曲目。</summary>
+    public bool IsLoading => LoadingTrack is not null;
+
     /// <summary>
     /// 从磁盘恢复出来的「上次停在这」；换号后是新作用域恢复出来的那一首。没有恢复时为 <c>null</c>。
     /// </summary>
@@ -275,6 +286,9 @@ public sealed class PlaybackCoordinator : IDisposable
     /// </summary>
     /// <remarks>歌词页的黑胶换碟动画按它决定从左边还是右边滑入。</remarks>
     public int LastMoveDirection { get; private set; }
+
+    /// <summary>起播加载状态变化（开始加载、切到另一首、加载结束）。</summary>
+    public event EventHandler<PlaybackLoadingChangedEventArgs>? LoadingChanged;
 
     /// <summary>成功开始播放（含试听）。</summary>
     public event EventHandler<PlaybackStartedEventArgs>? Started;
@@ -776,6 +790,9 @@ public sealed class PlaybackCoordinator : IDisposable
     private void StopForScopeSwitch()
     {
         _operation?.Cancel();
+        _operation = null;
+        _pendingLoad = null;
+        SetLoadingTrack(null);
         CancelPrefetch();
         ForgetAllResolved();
         _ = _engine.StopAsync();
@@ -959,10 +976,39 @@ public sealed class PlaybackCoordinator : IDisposable
     }
 
     /// <summary>解析并播放当前队列项。</summary>
-    private async Task PlayCurrentAsync(CancellationToken cancellationToken = default, int direction = 0)
+    private Task PlayCurrentAsync(CancellationToken cancellationToken = default, int direction = 0)
     {
-        if (Queue.Current is not { } track) { return; }
+        if (Queue.Current is not { } track) { return Task.CompletedTask; }
 
+        var quality = PreferredQuality;
+
+        // 同一首曲目已在解析或加载中时直接复用在跑的任务，避免用户连续点击把请求反复取消重发。
+        if (track.Id > 0
+            && _pendingLoad is { } existing
+            && existing.TrackId == track.Id
+            && existing.Quality == quality)
+        {
+            _logger.LogDebug("曲目正在加载中，复用进行中的请求：{Title}", track.Title);
+            return cancellationToken.CanBeCanceled
+                ? existing.Task.WaitAsync(cancellationToken)
+                : existing.Task;
+        }
+
+        var task = PlayCurrentCoreAsync(track, quality, direction, cancellationToken);
+        if (track.Id > 0 && !task.IsCompleted)
+        {
+            _pendingLoad = new PendingLoad(track.Id, quality, task);
+        }
+
+        return task;
+    }
+
+    private async Task PlayCurrentCoreAsync(
+        Track track,
+        AudioQuality quality,
+        int direction,
+        CancellationToken cancellationToken)
+    {
         LastMoveDirection = direction;
 
         // 队列里确实有一首、接下来就要解析并加载它 —— 上一轮的「播到头」到此翻篇。
@@ -972,12 +1018,12 @@ public sealed class PlaybackCoordinator : IDisposable
         // 否则会变成「点了新歌、界面是新歌、耳朵里还是旧歌」。
         _engine.CancelRecovery();
 
-        using var operation = BeginOperation(cancellationToken);
+        using var operation = BeginOperation(cancellationToken, track);
         var ct = operation.Token;
         try
         {
             var started = Stopwatch.GetTimestamp();
-            var (resolution, fromCache) = await ResolveForPlayAsync(track, ct).ConfigureAwait(true);
+            var (resolution, fromCache) = await ResolveForPlayAsync(track, quality, ct).ConfigureAwait(true);
             var resolvedAt = Stopwatch.GetTimestamp();
             ct.ThrowIfCancellationRequested();
 
@@ -990,10 +1036,10 @@ public sealed class PlaybackCoordinator : IDisposable
             {
                 // 预取时拿到的直链可能已经过期（长曲目放到一半）：丢掉这份，重新解析一次再放。
                 _logger.LogDebug(ex, "预取的音源加载失败，重新解析：{Title}", track.Title);
-                ForgetResolved(track.Id, PreferredQuality);
+                ForgetResolved(track.Id, quality);
                 fromCache = false;
                 ct.ThrowIfCancellationRequested();
-                resolution = await _api.ResolvePlaybackAsync(track, PreferredQuality, ct).ConfigureAwait(true);
+                resolution = await _api.ResolvePlaybackAsync(track, quality, ct).ConfigureAwait(true);
                 resolvedAt = Stopwatch.GetTimestamp();
                 ct.ThrowIfCancellationRequested();
                 playing = await ApplyResolutionAsync(track, resolution, ct).ConfigureAwait(true);
@@ -1064,9 +1110,8 @@ public sealed class PlaybackCoordinator : IDisposable
     /// 也可能是请求本身偶发失败；两种情况都应该回到现取这条路。
     /// </remarks>
     private async Task<(PlaybackResolution Resolution, bool FromCache)> ResolveForPlayAsync(
-        Track track, CancellationToken cancellationToken)
+        Track track, AudioQuality quality, CancellationToken cancellationToken)
     {
-        var quality = PreferredQuality;
         CancelStalePrefetch(track.Id, quality);
 
         if (TryGetResolved(track.Id, quality) is { } cached)
@@ -1343,12 +1388,14 @@ public sealed class PlaybackCoordinator : IDisposable
         finally { CompleteOperation(operation); }
     }
 
-    private CancellationTokenSource BeginOperation(CancellationToken token)
+    private CancellationTokenSource BeginOperation(CancellationToken token, Track? loadingTrack = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var previous = _operation;
         _operation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        _pendingLoad = null;
         previous?.Cancel();
+        SetLoadingTrack(loadingTrack);
         IsChangingQuality = false;
         QualityOptionsChanged?.Invoke(this, EventArgs.Empty);
         return _operation;
@@ -1358,8 +1405,17 @@ public sealed class PlaybackCoordinator : IDisposable
     {
         if (!ReferenceEquals(_operation, operation)) { return; }
         _operation = null;
+        _pendingLoad = null;
+        SetLoadingTrack(null);
         IsChangingQuality = false;
         QualityOptionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SetLoadingTrack(Track? track)
+    {
+        if (ReferenceEquals(LoadingTrack, track)) { return; }
+        LoadingTrack = track;
+        LoadingChanged?.Invoke(this, new PlaybackLoadingChangedEventArgs(track));
     }
 
     /// <summary>
@@ -1400,6 +1456,9 @@ public sealed class PlaybackCoordinator : IDisposable
         if (_disposed) { return; }
         _disposed = true;
         _operation?.Cancel();
+        _operation = null;
+        _pendingLoad = null;
+        LoadingTrack = null;
         CancelPrefetch();
         ForgetAllResolved();
         _persistTimer?.Dispose();
@@ -1547,6 +1606,14 @@ public sealed class QueueScopeSwitchedEventArgs(bool hadSomething) : EventArgs
     /// 旧作用域是空的 —— 每次都弹一条「播放队列已切换」会把正常的启动变成骚扰。
     /// </remarks>
     public bool HadSomething { get; } = hadSomething;
+}
+
+/// <summary>起播加载状态变化。</summary>
+public sealed class PlaybackLoadingChangedEventArgs(Track? track) : EventArgs
+{
+    public Track? Track { get; } = track;
+
+    public bool IsLoading => Track is not null;
 }
 
 /// <summary>成功开始播放。</summary>
