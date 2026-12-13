@@ -859,10 +859,6 @@ public sealed class BodianApi : IBodianApi
 
         var sourceText = source.ToString(CultureInfo.InvariantCulture);
 
-        // 只有账号歌单（自建与「我喜欢的」）实测过移动头能完整返回。
-        // 公开歌单（4 / 13）是否同样返回无音源条目还没验过，先不换头，避免引入未验证的回归。
-        var useMobileHeaders = source == AccountPlaylistSource;
-
         return await PagedList.FetchNextAsync(
             cursor,
             async (paging, token) =>
@@ -879,9 +875,9 @@ public sealed class BodianApi : IBodianApi
                         Query = query,
                         Signed = true,
 
-                        // 移动头才返回无音源曲目，见 PlaylistTracksPlatform 的说明。
-                        Platform = useMobileHeaders ? PlaylistTracksPlatform : null,
-                        Version = useMobileHeaders ? PlaylistTracksVersion : null,
+                        // 所有来源（4 / 5 / 13）统一走移动头，确保公开歌单与自建歌单一致返回无音源曲目并置灰。
+                        Platform = PlaylistTracksPlatform,
+                        Version = PlaylistTracksVersion,
                     },
                     BodianJsonContext.Default.PlaylistTracksPayload,
                     token).ConfigureAwait(false);

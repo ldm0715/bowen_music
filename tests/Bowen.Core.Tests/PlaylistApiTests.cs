@@ -201,36 +201,21 @@ public sealed class PlaylistApiTests : IDisposable
     }
 
     /// <summary>
-    /// 歌单曲目固定走移动头。
+    /// 歌单曲目对所有来源（公开 4 / 自建 5 / 发现 13）统一走移动头，
+    /// 确保公开歌单与自建歌单都能一致返回无音源曲目并置灰显示。
     /// </summary>
-    /// <remarks>
-    /// 桌面头下服务端会删掉无音源曲目（实测同一歌单 110 首标称只回 99 首）；
-    /// <c>plat=android</c> + <c>ver=5.9.8</c> 才返回完整成员表。只覆盖这一条请求，
-    /// 别的接口仍用桌面版本。
-    /// </remarks>
-    [Fact]
-    public async Task PlaylistTracks_UsesMobileHeaders()
-    {
-        RespondWith("playlist-tracks.json");
-
-        await _api.GetPlaylistTracksAsync(99980832, AccountSource, new PagedCursor(PagingConvention.OneBased, 30), Ct);
-
-        Assert.Equal("android", _handler.LastRequest.Header("plat"));
-        Assert.Equal("5.9.8", _handler.LastRequest.Header("ver"));
-    }
-
-    /// <summary>公开歌单没有验证过移动头，保持桌面头，避免引入未验证的行为差异。</summary>
     [Theory]
     [InlineData(4)]
+    [InlineData(5)]
     [InlineData(13)]
-    public async Task PublicPlaylistTracks_KeepDesktopHeaders(int source)
+    public async Task PlaylistTracks_UsesMobileHeadersForAllSources(int source)
     {
         RespondWith("playlist-tracks.json");
 
         await _api.GetPlaylistTracksAsync(99980832, source, new PagedCursor(PagingConvention.OneBased, 30), Ct);
 
-        Assert.Equal("win", _handler.LastRequest.Header("plat"));
-        Assert.Equal("1.1.7", _handler.LastRequest.Header("ver"));
+        Assert.Equal("android", _handler.LastRequest.Header("plat"));
+        Assert.Equal("5.9.8", _handler.LastRequest.Header("ver"));
     }
 
     /// <summary>
