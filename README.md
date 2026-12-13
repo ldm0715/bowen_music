@@ -6,12 +6,15 @@
 
 **为 Windows 重塑的非官方波点音乐桌面客户端**
 
-[![官网](https://img.shields.io/badge/官网-bowen.gcnanmu3125.cyou-00C98D?style=flat-square)](https://bowen.gcnanmu3125.cyou)
-[![Release](https://img.shields.io/github/v/release/ldm0715/bowen_music?style=flat-square&label=版本&color=0078D4)](https://github.com/ldm0715/bowen_music/releases/latest)
-[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-1F2328?style=flat-square)](#-下载安装)
-[![License](https://img.shields.io/badge/License-GPL--3.0-57606A?style=flat-square)](LICENSE)
+[![官网](https://img.shields.io/badge/官网-访问主页-00C98D?style=flat-square&logo=vercel&logoColor=white)](https://bowen.gcnanmu3125.cyou)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-1F2328?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTMgM2g4LjV2OC41SDN6bTkuNSAwaDguNXY4LjVoLTguNXpNMyAxMi41aDguNVYyMUgzem05LjUgMGg4LjVWMjFoLTguNXoiLz48L3N2Zz4%3D)](#-下载安装)
+[![License](https://img.shields.io/badge/License-GPL--3.0-57606A?style=flat-square&logo=gnu&logoColor=white)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/ldm0715/bowen_music?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIxLjQxIDExLjU4bC05LTlBMiAyIDAgMCAwIDExIDJINGEyIDIgMCAwIDAtMiAydjdhMiAyIDAgMCAwIC41OSAxLjQybDkgOWEyIDIgMCAwIDAgMi44MiAwbDctN2EyIDIgMCAwIDAgMC0yLjg0ek02LjUgOEExLjUgMS41IDAgMSAxIDggNi41IDEuNSAxLjUgMCAwIDEgNi41IDh6Ii8%2BPC9zdmc%2B&label=版本&color=0078D4)](https://github.com/ldm0715/bowen_music/releases/latest)
+[![Stars](https://img.shields.io/github/stars/ldm0715/bowen_music?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTEyIDJsMy4wOSA2LjI2TDIyIDkuMjdsLTUgNC44NyAxLjE4IDYuODhMMTIgMTcuNzdsLTYuMTggMy4yNUw3IDE0LjE0IDIgOS4yN2w2LjkxLTEuMDFMMTIgMnoiLz48L3N2Zz4%3D&label=Star&color=F59E0B)](https://github.com/ldm0715/bowen_music/stargazers)
 
 [🌐 访问官网](https://bowen.gcnanmu3125.cyou) · [📦 下载安装](#-下载安装) · [📋 更新记录](changes.md) · [📚 开发文档](docs/README.md)
+
+<sub>如果波纹音乐对你有帮助，欢迎点一颗 ⭐ Star 支持持续更新</sub>
 
 </div>
 
