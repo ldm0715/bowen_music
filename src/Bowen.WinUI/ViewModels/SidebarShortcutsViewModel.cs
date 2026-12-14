@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using Bowen.Core.Api;
 using Bowen.Core.Models;
 using Bowen.Core.Services.Abstractions;
@@ -79,6 +78,8 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
     private readonly DispatcherQueue? _dispatcher = DispatcherQueue.GetForCurrentThread();
 
     private IReadOnlyList<SidebarShortcut> _configured = [];
+    private List<SidebarShortcutItem> _visibleShortcuts = [];
+    private bool? _lastSignedIn;
     private string? _activeFeatureKey;
     private long? _activeArtistId;
 
@@ -107,7 +108,10 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
     }
 
     /// <summary>当前登录态下在侧栏顶部实际显示的快捷项。</summary>
-    public ObservableCollection<SidebarShortcutItem> VisibleShortcuts { get; } = [];
+    public IReadOnlyList<SidebarShortcutItem> VisibleShortcuts => _visibleShortcuts;
+
+    /// <summary>顶部可见快捷项集合批量更新后触发（单次通知，避免逐项重建视觉树）。</summary>
+    public event EventHandler? VisibleShortcutsChanged;
 
     /// <summary>已配置的快捷项快照（包含未登录时暂时隐藏的功能项）。</summary>
     public IReadOnlyList<SidebarShortcut> ConfiguredShortcuts => _configured;
@@ -136,6 +140,12 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
     /// <summary>登录态变化后重算顶部可见项，不改持久化配置。</summary>
     public void RefreshVisibility()
     {
+        var signedIn = _login.IsAuthenticated;
+        if (_lastSignedIn == signedIn)
+        {
+            return;
+        }
+
         RebuildVisibleItems();
         OnPropertyChanged(nameof(IsSignedIn));
     }
@@ -329,7 +339,9 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
     private void RebuildVisibleItems()
     {
         var signedIn = _login.IsAuthenticated;
-        VisibleShortcuts.Clear();
+        _lastSignedIn = signedIn;
+
+        var next = new List<SidebarShortcutItem>(_configured.Count);
 
         foreach (var shortcut in _configured)
         {
@@ -341,7 +353,7 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
                     continue;
                 }
 
-                VisibleShortcuts.Add(new SidebarShortcutItem(
+                next.Add(new SidebarShortcutItem(
                     shortcut,
                     def.ShortLabel,
                     def.FullLabel,
@@ -349,7 +361,7 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
             }
             else if (shortcut.Kind == SidebarShortcutKind.Artist && shortcut.TryGetArtistId(out _))
             {
-                VisibleShortcuts.Add(new SidebarShortcutItem(
+                next.Add(new SidebarShortcutItem(
                     shortcut,
                     shortcut.Name,
                     shortcut.Name,
@@ -357,7 +369,9 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
             }
         }
 
+        _visibleShortcuts = next;
         SetActiveSelection(_activeFeatureKey, _activeArtistId);
+        VisibleShortcutsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void NotifySummaryChanged()

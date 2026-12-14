@@ -41,6 +41,9 @@ public sealed partial class HomeSectionView : UserControl
     private int _pageSize;              // 一页放得下几项（0 = 还没量到宽度）
     private int _pageIndex;             // 当前第几页（0 起）
     private double _measuredWidth = -1; // 上次算过的宽度，用来挡掉多余的重排
+    private int _renderedFirst = -1;    // 当前列表已渲染切片的起始下标
+    private int _renderedCount;         // 当前列表已渲染切片的项数
+    private Microsoft.UI.Xaml.Media.RectangleGeometry? _stripClip;
     private bool _hovered;              // 鼠标在不在这一组上
     private bool _hasPreviousPage;
     private bool _hasNextPage;
@@ -98,10 +101,9 @@ public sealed partial class HomeSectionView : UserControl
 
     private void OnStripSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        StripHost.Clip = new Microsoft.UI.Xaml.Media.RectangleGeometry
-        {
-            Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height)
-        };
+        // 复用同一个裁剪几何对象，尺寸变化只更新矩形。
+        _stripClip ??= (Microsoft.UI.Xaml.Media.RectangleGeometry)(StripHost.Clip = new Microsoft.UI.Xaml.Media.RectangleGeometry());
+        _stripClip.Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height);
         SyncPage(resetToFirst: false);
     }
 
@@ -121,6 +123,8 @@ public sealed partial class HomeSectionView : UserControl
             _pageIndex = 0;
             _pageSize = 0;
             _measuredWidth = -1;
+            _renderedFirst = -1;
+            _renderedCount = 0;
         }
 
         var width = AvailableWidth;
@@ -137,12 +141,22 @@ public sealed partial class HomeSectionView : UserControl
         var anchor = _pageSize <= 0 ? -1 : _pageIndex * _pageSize;
         var page = CardStripPaging.Resolve(width, step, _items.Count, anchor);
 
-        AppMotion.Reset(ItemsList);
         _measuredWidth = width;
         _pageSize = size;
         _pageIndex = page.PageIndex;
 
-        ApplyPage(page);
+        // 宽度变化但展示的卡片切片未变时，跳过列表重建，只同步翻页按钮状态。
+        var shown = ComputeShownCount(page);
+        if (page.FirstIndex == _renderedFirst && shown == _renderedCount)
+        {
+            _hasPreviousPage = page.HasPrevious;
+            _hasNextPage = page.HasNext;
+            UpdatePagerVisibility();
+            return;
+        }
+
+        AppMotion.Reset(ItemsList);
+        ApplyPage(page, incremental: true);
     }
 
     /// <summary>
@@ -164,18 +178,42 @@ public sealed partial class HomeSectionView : UserControl
         await AppMotion.SwapAsync(ItemsList, () => ApplyPage(page), Math.Sign(delta));
     }
 
-    private void ApplyPage(CardStripPage page)
+    private int ComputeShownCount(CardStripPage page)
     {
-        _pageItems.Clear();
-
-        // 多装一项：右边那一项会被视口裁掉一截，露出下一张的一角 ——
-        // 一眼看得出「右边还有」，比干干净净地截断更像一个可以翻页的列表。
+        // 多装一项，让右边露出下一张的一角提示可翻页。
         var shown = page.HasNext ? page.Count + 1 : page.Count;
-        for (var i = page.FirstIndex; i < page.FirstIndex + shown && i < _items.Count; i++)
+        return Math.Max(0, Math.Min(shown, _items.Count - page.FirstIndex));
+    }
+
+    private void ApplyPage(CardStripPage page, bool incremental = false)
+    {
+        var shown = ComputeShownCount(page);
+
+        if (incremental && _renderedFirst == page.FirstIndex && _renderedCount == _pageItems.Count)
         {
-            _pageItems.Add(_items[i]);
+            // 起点未变时只增删末尾项，避免侧栏收展或窗口缩放时重建整行卡片与亚克力表面。
+            while (_pageItems.Count > shown)
+            {
+                _pageItems.RemoveAt(_pageItems.Count - 1);
+            }
+
+            for (var i = _pageItems.Count; i < shown; i++)
+            {
+                _pageItems.Add(_items[page.FirstIndex + i]);
+            }
+        }
+        else
+        {
+            _pageItems.Clear();
+
+            for (var i = 0; i < shown; i++)
+            {
+                _pageItems.Add(_items[page.FirstIndex + i]);
+            }
         }
 
+        _renderedFirst = page.FirstIndex;
+        _renderedCount = _pageItems.Count;
         _hasPreviousPage = page.HasPrevious;
         _hasNextPage = page.HasNext;
         UpdatePagerVisibility();
@@ -276,6 +314,8 @@ public sealed partial class HomeSectionView : UserControl
         // 早退是允许的（等 SizeChanged 再填），但**不能带着上一组的项早退**。
         AppMotion.Reset(view.ItemsList);
         view._pageItems.Clear();
+        view._renderedFirst = -1;
+        view._renderedCount = 0;
         view.ApplyItemTemplate();
 
         // 换了一组就回第一页。这里不能等宽度：控件不可见时宽度一直是 0，

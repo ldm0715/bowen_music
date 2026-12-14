@@ -459,6 +459,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         // 收起 / 展开侧栏时，「创建的歌单」在「面板里的列表」与「轨上一颗图标」之间切换。
         Nav.RegisterPropertyChangedCallback(
             NavigationView.IsPaneOpenProperty, (_, _) => UpdateSidebarPaneMode());
+        Nav.Loaded += OnNavLoaded;
 
         // 这一段的高度跟着窗口尺寸与菜单内容走。挂在 LayoutUpdated 而不是 SizeChanged：
         // 菜单项的高度也会变（字体、DPI、主题），都从这一条通道过；方法内部有收敛判据。
@@ -1723,6 +1724,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// </remarks>
     private void EnterAuthenticatedShell()
     {
+        _sidebarShortcuts.RefreshVisibility();
         ShowShell();
 
         // 换号之后「创建的歌单」是另一份：先清空再重拉。
@@ -2091,6 +2093,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// </remarks>
     private void EnterAnonymousShell()
     {
+        _sidebarShortcuts.RefreshVisibility();
         ShowShell();
 
         // 上一个账号的自建歌单名还留在列表里，而这一段现在要收起来 —— 收之前先清掉。
@@ -2185,30 +2188,109 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// 并裁切（上游 issue #10415 未修），留着就是一条被切坏的内容。
     /// </para>
     /// </remarks>
+    // 侧栏收起与展开动画倍率（WinUI SplitView 默认两条过渡均为 200ms）。
+    private const double SidebarCloseSpeedRatio = 1.8;
+    private const double SidebarOpenSpeedRatio = 1.6;
+
+    private void OnNavLoaded(object sender, RoutedEventArgs e)
+    {
+        Nav.Loaded -= OnNavLoaded;
+        TuneSidebarPaneTransitions();
+    }
+
+    /// <summary>
+    /// 加快 NavigationView 内部 SplitView 的侧栏收起与展开过渡时长。
+    /// 模板结构变化导致找不到目标节点时静默回退到系统默认节奏。
+    /// </summary>
+    private void TuneSidebarPaneTransitions()
+    {
+        var splitView = FindDescendant<SplitView>(Nav, "RootSplitView");
+        if (splitView is null)
+        {
+            return;
+        }
+
+        if (VisualTreeHelper.GetChildrenCount(splitView) == 0)
+        {
+            splitView.ApplyTemplate();
+        }
+
+        if (VisualTreeHelper.GetChildrenCount(splitView) == 0
+            || VisualTreeHelper.GetChild(splitView, 0) is not FrameworkElement root)
+        {
+            return;
+        }
+
+        foreach (var group in VisualStateManager.GetVisualStateGroups(root))
+        {
+            if (group.Name != "DisplayModeStates")
+            {
+                continue;
+            }
+
+            foreach (var transition in group.Transitions)
+            {
+                if (transition.Storyboard is null)
+                {
+                    continue;
+                }
+
+                if (transition.From == "OpenInlineLeft" && transition.To == "ClosedCompactLeft")
+                {
+                    transition.Storyboard.SpeedRatio = SidebarCloseSpeedRatio;
+                }
+                else if (transition.From == "ClosedCompactLeft" && transition.To == "OpenInlineLeft")
+                {
+                    transition.Storyboard.SpeedRatio = SidebarOpenSpeedRatio;
+                }
+            }
+
+            return;
+        }
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root, string? name = null) where T : FrameworkElement
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match && (name is null || match.Name == name))
+            {
+                return match;
+            }
+
+            var nested = FindDescendant<T>(child, name);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+
+        return null;
+    }
+
     private void UpdateSidebarPaneMode()
     {
         var compact = !Nav.IsPaneOpen;
 
-        // ★ 判据是「有没有登录」，**不是「有没有歌单」**。
-        //   这一段现在带着「新建歌单」入口，零歌单时恰恰最需要它 ——
-        //   原来的 hasPlaylists 门控会让新账号把两处入口一起藏掉，等于没有入口可用。
-        //   失败那两行重试入口仍由 ErrorText 单独驱动，与这里正交。
+        // 判据是「有没有登录」，不是「有没有歌单」。
+        // 这一段现在带着「新建歌单」入口，零歌单时恰恰最需要它，
+        // 失败重试入口仍由 ErrorText 单独驱动，与这里正交。
         var signedIn = _login.IsAuthenticated;
 
         PlaylistSection.Visibility = signedIn && !compact ? Visibility.Visible : Visibility.Collapsed;
         CompactPlaylistsItem.Visibility = signedIn && compact ? Visibility.Visible : Visibility.Collapsed;
 
-        // 顶部快捷区同步收起态与登录可见性。
+        // 顶部快捷区仅切换展开/收起面板可见性，不重建快捷项视觉树。
         ShortcutBar.IsCompact = compact;
-        _sidebarShortcuts.RefreshVisibility();
 
         // 中部仅保留高频两项：「我喜欢的」需登录，「最近播放」始终可见。
         FavoritesItem.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
 
         // 标题栏左侧那块 Logo 占位要和栏宽对齐，否则收起后搜索框与返回键还停在 200px 处，
-        // 中间空出一段被压住的侧栏。宽度直接问 Nav 要，不另抄一份常量 ——
-        // OpenPaneLength / CompactPaneLength 就是布局真正用的两个值，抄一份迟早会和它们漂开。
-        // 这是行 0 的独立一列，不会自己跟着行 1 的侧栏动，只能手动同步。
+        // 中间空出一段被压住的侧栏。宽度直接问 Nav 要，不另抄一份常量，
+        // OpenPaneLength / CompactPaneLength 就是布局真正用的两个值。
         LogoHost.Width = compact ? Nav.CompactPaneLength : Nav.OpenPaneLength;
 
         // 收起时只留图标。内边距同时收到 12：48 宽的轨道刚好 12 + 24(图标) + 12 居中，
@@ -2217,10 +2299,10 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         LogoHost.Padding = compact ? new Thickness(12, 0, 12, 0) : new Thickness(24, 0, 0, 0);
 
         // 拖拽区按子元素边界算，而 AutoRefreshDragRegions 是关掉的，宽度变了要重算一次。
-        // 排到队列尾：本方法由 IsPaneOpen 的属性回调触发，此刻模板还在切视觉状态。
-        DispatcherQueue.TryEnqueue(() =>
+        // 以低优先级排到队列尾，避免与侧栏收起/展开首帧抢占 UI 线程。
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (!_immersiveVisible && !IsMinimized) AppTitleBar.RecomputeDragRegions();
+            if (!_closed && !_immersiveVisible && !IsMinimized) AppTitleBar.RecomputeDragRegions();
         });
 
         // 展开态自己有那一段，浮层就没用了；收起时反过来，浮层不该留着。

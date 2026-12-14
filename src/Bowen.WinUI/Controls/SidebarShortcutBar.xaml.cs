@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using System.ComponentModel;
 using Bowen.WinUI.ViewModels;
 using Microsoft.UI.Xaml;
@@ -20,6 +19,7 @@ public sealed partial class SidebarShortcutBar : UserControl
             typeof(SidebarShortcutBar),
             new PropertyMetadata(false, OnIsCompactChanged));
 
+    private readonly SolidColorBrush _transparentBrush = new(Microsoft.UI.Colors.Transparent);
     private SidebarShortcutsViewModel? _viewModel;
     private bool _attached;
     private readonly List<SidebarShortcutItem> _subscribedItems = [];
@@ -85,7 +85,7 @@ public sealed partial class SidebarShortcutBar : UserControl
             return;
         }
 
-        _viewModel.VisibleShortcuts.CollectionChanged += OnVisibleShortcutsChanged;
+        _viewModel.VisibleShortcutsChanged += OnVisibleShortcutsChanged;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _attached = true;
     }
@@ -94,7 +94,7 @@ public sealed partial class SidebarShortcutBar : UserControl
     {
         if (_viewModel is not null && _attached)
         {
-            _viewModel.VisibleShortcuts.CollectionChanged -= OnVisibleShortcutsChanged;
+            _viewModel.VisibleShortcutsChanged -= OnVisibleShortcutsChanged;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _attached = false;
         }
@@ -120,7 +120,7 @@ public sealed partial class SidebarShortcutBar : UserControl
         }
     }
 
-    private void OnVisibleShortcutsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildItems();
+    private void OnVisibleShortcutsChanged(object? sender, EventArgs e) => RebuildItems();
 
     private void OnShortcutItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -216,7 +216,7 @@ public sealed partial class SidebarShortcutBar : UserControl
             MinWidth = 0,
             MinHeight = 0,
             Padding = new Thickness(6, 0, 6, 0),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            Background = _transparentBrush,
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(6),
             Content = content,
@@ -254,7 +254,7 @@ public sealed partial class SidebarShortcutBar : UserControl
             MinWidth = 0,
             MinHeight = 0,
             Padding = new Thickness(0),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            Background = _transparentBrush,
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(6),
             Content = BuildLeadingVisual(item, iconSize: 16, avatarSize: 22),
