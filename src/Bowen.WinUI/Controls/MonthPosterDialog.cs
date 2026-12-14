@@ -153,8 +153,8 @@ internal static class MonthPosterDialog
         root.Children.Add(viewer);
 
         var dialog = AppDialogs.Create(null, xamlRoot, theme, maxWidth: 520);
-        dialog.Resources["ContentDialogMaxWidth"] = 1200d;
-        dialog.Resources["ContentDialogMaxHeight"] = 900d;
+        dialog.Resources["ContentDialogMaxWidth"] = 4000d;
+        dialog.Resources["ContentDialogMaxHeight"] = 4000d;
         dialog.Content = root;
         dialog.PrimaryButtonText = "保存图片";
         dialog.SecondaryButtonText = "复制图片";
@@ -176,7 +176,40 @@ internal static class MonthPosterDialog
         {
             viewer.Visibility = Visibility.Collapsed;
             viewer.ImageSource = null;
+            UpdateAdaptiveBounds(AppDialogs.GetViewportSize(xamlRoot));
         };
+
+        void UpdateAdaptiveBounds(Windows.Foundation.Size screen)
+        {
+            if (viewer.Visibility == Visibility.Visible)
+            {
+                var aspect = viewer.ImageSource is BitmapImage { PixelHeight: > 0 } bitmap
+                    ? Math.Clamp(bitmap.PixelWidth / (double)bitmap.PixelHeight, 0.25, 1.2)
+                    : 0.6;
+                var contentHeight = Math.Max(420, screen.Height - 160);
+                var viewportHeight = Math.Max(300, contentHeight - 152);
+                var contentWidth = Math.Max(360, (viewportHeight * aspect) + 64);
+
+                root.Width = Math.Round(Math.Min(Math.Max(320, screen.Width - 80), contentWidth));
+                root.Height = Math.Round(contentHeight);
+                root.InvalidateMeasure();
+                return;
+            }
+
+            var previewMaxWidth = Math.Round(Math.Min(
+                Math.Max(300, screen.Width - 96),
+                Math.Clamp(screen.Width * 0.58 - 64, 320, 920)));
+            var previewMaxHeight = Math.Round(Math.Clamp(screen.Height * 0.80 - 190, 340, 1080));
+
+            imageA.MaxWidth = previewMaxWidth;
+            imageA.MaxHeight = previewMaxHeight;
+            imageB.MaxWidth = previewMaxWidth;
+            imageB.MaxHeight = previewMaxHeight;
+            root.Width = double.NaN;
+            root.Height = double.NaN;
+            imageHost.InvalidateMeasure();
+            root.InvalidateMeasure();
+        }
 
         void ShowViewer(ImageSource? source)
         {
@@ -187,7 +220,8 @@ internal static class MonthPosterDialog
 
             viewer.ImageSource = source;
             viewer.Visibility = Visibility.Visible;
-            viewer.FocusCloseButton();
+            UpdateAdaptiveBounds(AppDialogs.GetViewportSize(xamlRoot));
+            dialog.DispatcherQueue.TryEnqueue(viewer.FocusCloseButton);
         }
 
         void Crossfade(ImageSource source)
@@ -387,6 +421,9 @@ internal static class MonthPosterDialog
                 notices.Show("复制海报失败，请稍后再试。", NoticeSeverity.Error);
             }
         };
+
+        UpdateAdaptiveBounds(AppDialogs.GetViewportSize(xamlRoot));
+        using var viewportSubscription = AppDialogs.SubscribeViewportResize(xamlRoot, UpdateAdaptiveBounds, dialog);
 
         dialog.Opened += (_, _) => _ = RenderAsync();
         await dialog.ShowAsync();

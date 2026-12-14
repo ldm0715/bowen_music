@@ -72,6 +72,11 @@ internal static class LyricPosterDialog
         // 标题与关闭按钮放在内容里；这里只负责把 X 接到 Hide。
         content.CloseRequested += (_, _) => dialog.Hide();
 
+        using var viewportSubscription = AppDialogs.SubscribeViewportResize(
+            context.XamlRoot,
+            content.UpdateAdaptiveBounds,
+            dialog);
+
         var previewing = false;
         var reported = false;
 

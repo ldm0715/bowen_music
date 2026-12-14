@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Foundation;
 
 namespace Bowen.WinUI.Controls;
 
@@ -59,5 +60,111 @@ internal static class AppDialogs
         dialog.Resources["ContentDialogMaxWidth"] = maxWidth;
 
         return dialog;
+    }
+
+    /// <summary>
+    /// 读取当前视口逻辑尺寸，优先取根元素的实际宽高以实时反映窗口缩放。
+    /// </summary>
+    public static Size GetViewportSize(XamlRoot? xamlRoot)
+    {
+        if (xamlRoot is null)
+        {
+            return new Size(1200, 800);
+        }
+
+        if (xamlRoot.Content is FrameworkElement host
+            && host.ActualWidth > 0
+            && host.ActualHeight > 0)
+        {
+            return new Size(host.ActualWidth, host.ActualHeight);
+        }
+
+        var size = xamlRoot.Size;
+        return size.Width > 0 && size.Height > 0 ? size : new Size(1200, 800);
+    }
+
+    /// <summary>
+    /// 监听窗口视口尺寸变化（同时挂 ContentDialog.SizeChanged、根元素 SizeChanged 与 XamlRoot.Changed）。
+    /// </summary>
+    public static IDisposable SubscribeViewportResize(
+        XamlRoot xamlRoot,
+        Action<Size> onSizeChanged,
+        ContentDialog? dialog = null)
+    {
+        ArgumentNullException.ThrowIfNull(xamlRoot);
+        ArgumentNullException.ThrowIfNull(onSizeChanged);
+
+        return new ViewportResizeSubscription(xamlRoot, dialog, onSizeChanged);
+    }
+
+    private sealed class ViewportResizeSubscription : IDisposable
+    {
+        private readonly XamlRoot _xamlRoot;
+        private readonly ContentDialog? _dialog;
+        private readonly FrameworkElement? _host;
+        private readonly Action<Size> _onSizeChanged;
+        private bool _disposed;
+
+        public ViewportResizeSubscription(XamlRoot xamlRoot, ContentDialog? dialog, Action<Size> onSizeChanged)
+        {
+            _xamlRoot = xamlRoot;
+            _dialog = dialog;
+            _host = xamlRoot.Content as FrameworkElement;
+            _onSizeChanged = onSizeChanged;
+
+            _xamlRoot.Changed += OnXamlRootChanged;
+            if (_host is not null)
+            {
+                _host.SizeChanged += OnHostSizeChanged;
+            }
+            if (_dialog is not null)
+            {
+                _dialog.SizeChanged += OnDialogSizeChanged;
+            }
+        }
+
+        private void Notify(Size size)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _onSizeChanged(size);
+            _dialog?.InvalidateMeasure();
+        }
+
+        private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) =>
+            Notify(GetViewportSize(_xamlRoot));
+
+        private void OnHostSizeChanged(object sender, SizeChangedEventArgs args)
+        {
+            var size = args.NewSize.Width > 0 && args.NewSize.Height > 0
+                ? args.NewSize
+                : GetViewportSize(_xamlRoot);
+            Notify(size);
+        }
+
+        private void OnDialogSizeChanged(object sender, SizeChangedEventArgs args) =>
+            Notify(GetViewportSize(_xamlRoot));
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _xamlRoot.Changed -= OnXamlRootChanged;
+            if (_host is not null)
+            {
+                _host.SizeChanged -= OnHostSizeChanged;
+            }
+            if (_dialog is not null)
+            {
+                _dialog.SizeChanged -= OnDialogSizeChanged;
+            }
+        }
     }
 }

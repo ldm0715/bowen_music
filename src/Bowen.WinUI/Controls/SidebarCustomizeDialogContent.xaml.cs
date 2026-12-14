@@ -109,6 +109,8 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         BuildFeaturesGrid();
         RebuildArtistGrids(rebuildFrequent: true);
         _ = LoadCandidatesAsync();
+
+        Loaded += (_, _) => UpdateAdaptiveBounds(AppDialogs.GetViewportSize(XamlRoot));
     }
 
     /// <summary>用户点击了「常用功能」卡片主体，请求直接打开该页面并关闭对话框。</summary>
@@ -147,6 +149,18 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         {
             cts.Dispose();
         }
+    }
+
+    public void UpdateAdaptiveBounds(Size viewport)
+    {
+        var maxWidthByViewport = Math.Max(320, viewport.Width - 96);
+        var targetWidth = Math.Clamp(viewport.Width * 0.58 - 48, 440, 1080);
+        RootGrid.Width = Math.Round(Math.Min(targetWidth, maxWidthByViewport));
+
+        var maxHeight = Math.Clamp(viewport.Height * 0.80 - 136, 340, 1080);
+        RootGrid.MaxHeight = Math.Round(Math.Min(maxHeight, Math.Max(260, viewport.Height - 160)));
+        RootGrid.InvalidateMeasure();
+        InvalidateMeasure();
     }
 
     private async Task LoadCandidatesAsync()

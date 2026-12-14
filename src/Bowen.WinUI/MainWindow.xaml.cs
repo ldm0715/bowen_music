@@ -2552,10 +2552,16 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         try
         {
-            var dialog = AppDialogs.Create("自定义侧栏", ShellRoot.XamlRoot, Theme.RequestedTheme, maxWidth: 560);
+            var dialog = AppDialogs.Create("自定义侧栏", ShellRoot.XamlRoot, Theme.RequestedTheme, maxWidth: 4000);
+            dialog.Resources["ContentDialogMaxHeight"] = 4000d;
             dialog.CloseButtonText = "完成";
 
             var content = new SidebarCustomizeDialogContent(_sidebarShortcuts);
+            content.UpdateAdaptiveBounds(AppDialogs.GetViewportSize(ShellRoot.XamlRoot));
+            using var viewportSubscription = AppDialogs.SubscribeViewportResize(
+                ShellRoot.XamlRoot,
+                content.UpdateAdaptiveBounds,
+                dialog);
             string? pendingFeatureKey = null;
             Artist? pendingArtist = null;
 

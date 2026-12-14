@@ -115,7 +115,9 @@ public sealed partial class LyricPosterDialogContent : UserControl
         UpdateContrastHint();
         _ = InitializeAutoSwatchAsync();
 
-        Unloaded += (_, _) => SuspendRender();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+        UpdateAdaptiveBounds();
     }
 
     public LyricPosterDialogContext Context { get; }
@@ -250,11 +252,9 @@ public sealed partial class LyricPosterDialogContent : UserControl
 
     public void ShowPreviewStage()
     {
-        // 预览阶段右侧多一列设置，选择阶段保持原来的窄宽度。
-        Width = 560;
-        Height = double.NaN;
         SelectionStage.Visibility = Visibility.Collapsed;
         PreviewStage.Visibility = Visibility.Visible;
+        UpdateAdaptiveBounds();
     }
 
     public void ShowSelectionStage()
@@ -262,12 +262,11 @@ public sealed partial class LyricPosterDialogContent : UserControl
         SuspendRender();
         PosterViewer.Visibility = Visibility.Collapsed;
         PosterViewer.ImageSource = null;
-        Width = 520;
-        Height = double.NaN;
         PreviewStage.Visibility = Visibility.Collapsed;
         PreviewImage.Source = null;
         PreviewMessage.Text = "";
         SelectionStage.Visibility = Visibility.Visible;
+        UpdateAdaptiveBounds();
     }
 
     private void SuspendRender()
@@ -328,24 +327,10 @@ public sealed partial class LyricPosterDialogContent : UserControl
             return;
         }
 
-        // 按海报自身的宽高比算查看器尺寸：竖版海报就得到一个竖版查看器，
-        // 只用窗口高度把它撑大，不再拉成满窗宽。
-        var screen = XamlRoot?.Size ?? new Windows.Foundation.Size(900, 700);
-        var aspect = source is BitmapImage { PixelHeight: > 0 } bitmap
-            ? bitmap.PixelWidth / (double)bitmap.PixelHeight
-            : 0.6;
-        aspect = Math.Clamp(aspect, 0.35, 1.2);
-
-        var contentHeight = Math.Max(420, screen.Height - 160);
-        var viewportHeight = Math.Max(300, contentHeight - 152);
-        var contentWidth = Math.Max(360, (viewportHeight * aspect) + 64);
-
-        Width = Math.Min(screen.Width - 80, contentWidth);
-        Height = contentHeight;
-
         PosterViewer.Title = "歌词海报";
         PosterViewer.ImageSource = source;
         PosterViewer.Visibility = Visibility.Visible;
+        UpdateAdaptiveBounds();
         DispatcherQueue.TryEnqueue(PosterViewer.FocusCloseButton);
     }
 
@@ -353,8 +338,64 @@ public sealed partial class LyricPosterDialogContent : UserControl
     {
         PosterViewer.Visibility = Visibility.Collapsed;
         PosterViewer.ImageSource = null;
-        Width = 560;
+        UpdateAdaptiveBounds();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e) => UpdateAdaptiveBounds();
+
+    private void OnUnloaded(object sender, RoutedEventArgs e) => SuspendRender();
+
+    public void UpdateAdaptiveBounds() =>
+        UpdateAdaptiveBounds(AppDialogs.GetViewportSize(XamlRoot ?? Context.XamlRoot));
+
+    public void UpdateAdaptiveBounds(Windows.Foundation.Size screen)
+    {
+        if (PosterViewer.Visibility == Visibility.Visible)
+        {
+            // 按海报自身的宽高比算查看器尺寸：竖版海报得到竖版查看器，随窗口高度撑大。
+            var aspect = PosterViewer.ImageSource is BitmapImage { PixelHeight: > 0 } bitmap
+                ? bitmap.PixelWidth / (double)bitmap.PixelHeight
+                : 0.6;
+            aspect = Math.Clamp(aspect, 0.35, 1.2);
+
+            var contentHeight = Math.Max(420, screen.Height - 160);
+            var viewportHeight = Math.Max(300, contentHeight - 152);
+            var contentWidth = Math.Max(360, (viewportHeight * aspect) + 64);
+
+            Width = Math.Round(Math.Min(Math.Max(320, screen.Width - 80), contentWidth));
+            Height = Math.Round(contentHeight);
+            InvalidateMeasure();
+            return;
+        }
+
         Height = double.NaN;
+        var maxWidthByViewport = Math.Max(360, screen.Width - 96);
+
+        if (PreviewStage.Visibility == Visibility.Visible)
+        {
+            var previewMaxHeight = Math.Round(Math.Clamp(screen.Height * 0.78 - 190, 320, 960));
+            var frameWidth = Math.Round(Math.Clamp(previewMaxHeight * 0.62 + 32, 240, 620));
+            const double settingsColumnWidth = 300;
+            const double columnGap = 20;
+
+            var maxFrameWidth = Math.Max(200, maxWidthByViewport - settingsColumnWidth - columnGap);
+            frameWidth = Math.Min(frameWidth, maxFrameWidth);
+
+            PreviewFrame.Width = frameWidth;
+            PreviewImage.MaxWidth = Math.Max(160, frameWidth - 32);
+            PreviewImage.MaxHeight = previewMaxHeight;
+            SettingsScroll.MaxHeight = Math.Round(Math.Clamp(screen.Height * 0.78 - 170, 360, 980));
+
+            Width = Math.Round(Math.Min(maxWidthByViewport, frameWidth + columnGap + settingsColumnWidth));
+            InvalidateMeasure();
+            return;
+        }
+
+        // 选词阶段
+        var selectionWidth = Math.Clamp(screen.Width * 0.56 - 48, 460, 1020);
+        Width = Math.Round(Math.Min(selectionWidth, maxWidthByViewport));
+        LineList.MaxHeight = Math.Round(Math.Clamp(screen.Height * 0.78 - 240, 260, 960));
+        InvalidateMeasure();
     }
 
     // ── 设置 ───────────────────────────────────────────────────────────────

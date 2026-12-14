@@ -66,7 +66,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid x:Name="RootGrid" Width="496" MaxHeight="520">
+    <Grid x:Name="RootGrid" MinWidth="440">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

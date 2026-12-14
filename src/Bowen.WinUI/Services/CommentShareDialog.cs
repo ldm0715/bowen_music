@@ -144,6 +144,12 @@ internal static class CommentShareDialog
         var generation = 0;
 
         UpdateToggle();
+        UpdateAdaptiveBounds(Controls.AppDialogs.GetViewportSize(context.XamlRoot));
+
+        using var viewportSubscription = Controls.AppDialogs.SubscribeViewportResize(
+            context.XamlRoot,
+            UpdateAdaptiveBounds,
+            dialog);
 
         dialog.Opened += async (_, _) => await RenderAsync();
 
@@ -303,21 +309,46 @@ internal static class CommentShareDialog
             }
         }
 
+        void UpdateAdaptiveBounds(Windows.Foundation.Size screen)
+        {
+            if (viewer.Visibility == Visibility.Visible)
+            {
+                var aspect = viewer.ImageSource is BitmapImage { PixelHeight: > 0 } bitmap
+                    ? Math.Clamp(bitmap.PixelWidth / (double)bitmap.PixelHeight, 0.25, 1.2)
+                    : 0.6;
+                var contentHeight = Math.Max(420, screen.Height - 160);
+                var viewportHeight = Math.Max(300, contentHeight - 152);
+                var contentWidth = Math.Max(360, (viewportHeight * aspect) + 64);
+
+                root.Width = Math.Round(Math.Min(Math.Max(320, screen.Width - 80), contentWidth));
+                root.Height = Math.Round(contentHeight);
+                root.InvalidateMeasure();
+                return;
+            }
+
+            var previewMaxWidth = Math.Round(Math.Min(
+                Math.Max(300, screen.Width - 96),
+                Math.Clamp(screen.Width * 0.58 - 64, 340, 920)));
+            var previewMaxHeight = Math.Round(Math.Clamp(screen.Height * 0.78 - 190, 320, 1020));
+
+            imageA.MaxWidth = previewMaxWidth;
+            imageA.MaxHeight = previewMaxHeight;
+            imageB.MaxWidth = previewMaxWidth;
+            imageB.MaxHeight = previewMaxHeight;
+            root.Width = double.NaN;
+            root.Height = double.NaN;
+            imageHost.InvalidateMeasure();
+            root.InvalidateMeasure();
+        }
+
         void ShowViewer(ImageSource? source)
         {
-            if (source is not BitmapImage { PixelWidth: > 0 } bitmap) return;
+            if (source is not BitmapImage { PixelWidth: > 0 }) return;
 
-            var screen = context.XamlRoot.Size;
-            var aspect = Math.Clamp(bitmap.PixelWidth / (double)bitmap.PixelHeight, 0.25, 1.2);
-            var contentHeight = Math.Max(420, screen.Height - 160);
-            var viewportHeight = Math.Max(300, contentHeight - 152);
-            var contentWidth = Math.Max(360, (viewportHeight * aspect) + 64);
-
-            root.Width = Math.Min(screen.Width - 80, contentWidth);
-            root.Height = contentHeight;
             viewer.Title = "评论卡片";
             viewer.ImageSource = source;
             viewer.Visibility = Visibility.Visible;
+            UpdateAdaptiveBounds(Controls.AppDialogs.GetViewportSize(context.XamlRoot));
             dialog.DispatcherQueue.TryEnqueue(viewer.FocusCloseButton);
         }
 
@@ -325,8 +356,7 @@ internal static class CommentShareDialog
         {
             viewer.Visibility = Visibility.Collapsed;
             viewer.ImageSource = null;
-            root.Width = double.NaN;
-            root.Height = double.NaN;
+            UpdateAdaptiveBounds(Controls.AppDialogs.GetViewportSize(context.XamlRoot));
         }
 
         async Task CopyAsync(byte[] png)
