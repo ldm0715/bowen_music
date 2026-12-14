@@ -334,6 +334,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         {
             if (SearchPanel.Visibility == Visibility.Visible) PositionSearchPanel();
             QueuePane.Width = Math.Max(0, Math.Min(QueuePaneWidth, ShellRoot.ActualWidth - 32));
+            UpdateNotificationBarLayout();
             ApplySidebarWidth(_preferredSidebarWidth, persist: false, recomputeDragRegions: false);
 
             // 换到别的缩放档的显示器时窗口尺寸会变，这里顺带重量一次右侧留白。
@@ -1846,6 +1847,12 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// <summary>抽屉的宽度上限。窄窗口下会被 <c>SizeChanged</c> 压到窗口内。</summary>
     private const double QueuePaneWidth = 380;
 
+    /// <summary>通知条的宽度上限。窄窗口下会随视口宽度收紧。</summary>
+    private const double NotificationBarMaxWidth = 520;
+
+    /// <summary>通知条左右两侧与窗口边缘的最小留白。</summary>
+    private const double NotificationHorizontalGap = 16;
+
     /// <summary>
     /// 常规态下通知条距**内容区**底边的空隙。
     /// </summary>
@@ -2937,6 +2944,65 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         });
     }
 
+    /// <summary>通知条基准缩放对应的窗口宽度与高度。</summary>
+    private const double NotificationBaseViewportWidth = 1280;
+    private const double NotificationBaseViewportHeight = 800;
+
+    /// <summary>通知条随窗口放大的缩放上限。</summary>
+    private const double NotificationMaxScale = 1.45;
+
+    private double ComputeNotificationScale()
+    {
+        if (ShellRoot.ActualWidth <= 0 || ShellRoot.ActualHeight <= 0)
+        {
+            return 1.0;
+        }
+
+        var widthScale = ShellRoot.ActualWidth / NotificationBaseViewportWidth;
+        var heightScale = ShellRoot.ActualHeight / NotificationBaseViewportHeight;
+        return Math.Clamp(Math.Min(widthScale, heightScale), 1.0, NotificationMaxScale);
+    }
+
+    private void UpdateNotificationBarLayout()
+    {
+        if (ShellRoot.ActualWidth <= 0)
+        {
+            return;
+        }
+
+        var scale = ComputeNotificationScale();
+        var horizontalGap = Math.Round(NotificationHorizontalGap * scale);
+        var bottomGap = _immersiveVisible
+            ? ImmersiveNotificationInset
+            : Math.Round(NotificationBottomGap * scale);
+
+        NotificationBar.Margin = new Thickness(horizontalGap, 0, horizontalGap, bottomGap);
+        NotificationBar.Padding = new Thickness(
+            Math.Round(12 * scale),
+            Math.Round(6 * scale),
+            Math.Round(6 * scale),
+            Math.Round(6 * scale));
+        NotificationBar.CornerRadius = new CornerRadius(Math.Round(8 * scale));
+        NotificationBar.MaxWidth = Math.Max(0, Math.Min(Math.Round(NotificationBarMaxWidth * scale), ShellRoot.ActualWidth - horizontalGap * 2));
+
+        NotificationContentGrid.ColumnSpacing = Math.Round(8 * scale);
+
+        var dotSize = Math.Round(8 * scale);
+        NotificationInfoDot.Width = dotSize;
+        NotificationInfoDot.Height = dotSize;
+        NotificationSuccessDot.Width = dotSize;
+        NotificationSuccessDot.Height = dotSize;
+        NotificationErrorDot.Width = dotSize;
+        NotificationErrorDot.Height = dotSize;
+
+        NotificationMessageText.FontSize = Math.Round(14 * scale, 1);
+
+        var closeSize = Math.Round(22 * scale);
+        NotificationCloseButton.Width = closeSize;
+        NotificationCloseButton.Height = closeSize;
+        NotificationCloseIcon.Size = Math.Round(10 * scale);
+    }
+
     private async Task ShowNotificationBarAsync()
     {
         if (_notificationShown)
@@ -2945,6 +3011,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         }
 
         _notificationShown = true;
+        UpdateNotificationBarLayout();
 
         // 先可见、再由 EnterAsync 把初始透明度和位移设好 —— 两件事在同一帧之前完成，
         // 不会先露出来再跳。
@@ -3237,7 +3304,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         // 播放条一收，第 2 行的高度就归零，通知条会跟着掉到窗口底部、压在沉浸页自己的传输按钮上。
         // 按沉浸页的量抬一次，见 ImmersiveNotificationInset。
-        NotificationBar.Margin = new Thickness(0, 0, 0, ImmersiveNotificationInset);
+        UpdateNotificationBarLayout();
 
         // 同一个道理，掉到顶上的是两张浮层：第 0 行一收，它们就从窗口顶端 8px 处开始，
         // 头部按钮落进沉浸页标题栏那条非客户区里，点不动。见 ImmersiveChromeHeight。
@@ -3592,7 +3659,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         SetShellSurfaceVisible(true);
 
         // 播放条回来了，通知条也跟着回到「播放条上方」那个位置。
-        NotificationBar.Margin = new Thickness(0, 0, 0, NotificationBottomGap);
+        UpdateNotificationBarLayout();
         SyncOverlayInsets();
 
         SetTitleBar(AppTitleBar);

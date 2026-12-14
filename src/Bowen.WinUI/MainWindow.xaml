@@ -1646,7 +1646,7 @@
         <Border
             x:Name="NotificationBar"
             Grid.Row="1"
-            Margin="0,0,0,12"
+            Margin="16,0,16,12"
             MaxWidth="520"
             Padding="12,6,6,6"
             HorizontalAlignment="Center"
@@ -1658,7 +1658,7 @@
             CornerRadius="{StaticResource RadiusMd}"
             RequestedTheme="{x:Bind Theme.RequestedTheme, Mode=OneWay}"
             Visibility="Collapsed">
-            <Grid ColumnSpacing="8">
+            <Grid x:Name="NotificationContentGrid" ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -1674,16 +1674,19 @@
                 -->
                 <Grid Grid.Column="0" VerticalAlignment="Center">
                     <Ellipse
+                        x:Name="NotificationInfoDot"
                         Width="8"
                         Height="8"
                         Fill="{ThemeResource TextFillColorTertiaryBrush}"
                         Visibility="{x:Bind local:Formats.Visible(Notifications.IsInformational), Mode=OneWay}" />
                     <Ellipse
+                        x:Name="NotificationSuccessDot"
                         Width="8"
                         Height="8"
                         Fill="{ThemeResource AccentTextFillColorPrimaryBrush}"
                         Visibility="{x:Bind local:Formats.Visible(Notifications.IsSuccess), Mode=OneWay}" />
                     <Ellipse
+                        x:Name="NotificationErrorDot"
                         Width="8"
                         Height="8"
                         Fill="{ThemeResource SystemFillColorCriticalBrush}"
@@ -1691,6 +1694,7 @@
                 </Grid>
 
                 <TextBlock
+                    x:Name="NotificationMessageText"
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     FontSize="{StaticResource FontSizeBody}"
@@ -1701,6 +1705,7 @@
                     TextWrapping="WrapWholeWords" />
 
                 <Button
+                    x:Name="NotificationCloseButton"
                     Grid.Column="2"
                     Width="22"
                     Height="22"
@@ -1714,7 +1719,7 @@
                     Click="OnNotificationCloseClick"
                     CornerRadius="{StaticResource RadiusSm}"
                     ToolTipService.ToolTip="关闭">
-                    <controls:Icon Size="10" Data="{StaticResource IconDismiss}" />
+                    <controls:Icon x:Name="NotificationCloseIcon" Size="10" Data="{StaticResource IconDismiss}" />
                 </Button>
             </Grid>
         </Border>
