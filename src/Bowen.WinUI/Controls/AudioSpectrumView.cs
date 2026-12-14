@@ -11,7 +11,15 @@ namespace Bowen.WinUI.Controls;
 
 public sealed class AudioSpectrumView : UserControl
 {
-    private const int DisplayBarCount = 112;
+    private const int MinBarCount = 48;
+    private const int MaxBarCount = 220;
+    private const float BaseBarPitch = 7.5f;
+    private const float PitchWidthFactor = 0.0024f;
+    private const float MinBarPitch = 8.5f;
+    private const float MaxBarPitch = 14.0f;
+    private const float BarFillRatio = 0.28f;
+    private const float MinBarWidth = 1.6f;
+    private const float MaxBarWidth = 4.0f;
     private readonly IPlaybackService _engine;
     private readonly AudioSpectrumSource _source;
     private readonly CompositionCanvasHost _canvas;
@@ -56,7 +64,9 @@ public sealed class AudioSpectrumView : UserControl
     private sealed class SpectrumRenderer(CanvasDevice device, AudioSpectrumSource source, Func<bool> isPlaying) : ICompositionCanvasRenderer
     {
         private readonly float[] _bands = new float[AudioSpectrumAnalyzer.BandCount];
-        private readonly float[] _display = new float[DisplayBarCount];
+        private readonly float[] _display = new float[MaxBarCount];
+        private readonly float[] _resampleBuffer = new float[MaxBarCount];
+        private int _activeBarCount;
         private CanvasLinearGradientBrush? _gradient;
         private TimeSpan _lastDraw;
         private static CanvasLinearGradientBrush CreateGradient(CanvasDevice device)
@@ -67,6 +77,27 @@ public sealed class AudioSpectrumView : UserControl
                 new() { Position = 1, Color = Color.FromArgb(184, 95, 145, 174) },
             });
 
+        private void ResizeDisplay(int barCount)
+        {
+            if (_activeBarCount == barCount) return;
+            if (_activeBarCount > 1 && barCount > 1)
+            {
+                var oldLast = _activeBarCount - 1;
+                var newLast = (float)(barCount - 1);
+                for (var index = 0; index < barCount; index++)
+                {
+                    var sourcePosition = index / newLast * oldLast;
+                    var left = (int)sourcePosition;
+                    var right = Math.Min(left + 1, oldLast);
+                    _resampleBuffer[index] = _display[left] + (_display[right] - _display[left]) * (sourcePosition - left);
+                }
+                Array.Copy(_resampleBuffer, _display, barCount);
+            }
+            if (barCount < _activeBarCount)
+                Array.Clear(_display, barCount, _activeBarCount - barCount);
+            _activeBarCount = barCount;
+        }
+
         public bool Draw(CanvasDrawingSession session, double viewportWidth, double viewportHeight, TimeSpan now)
         {
             _gradient ??= CreateGradient(device);
@@ -76,13 +107,18 @@ public sealed class AudioSpectrumView : UserControl
             _lastDraw = now;
             var width = (float)viewportWidth;
             var height = (float)viewportHeight;
+            if (width <= 0 || height <= 0) return playing;
+            var targetPitch = Math.Clamp(BaseBarPitch + width * PitchWidthFactor, MinBarPitch, MaxBarPitch);
+            var barCount = Math.Clamp((int)Math.Round(width / targetPitch), MinBarCount, MaxBarCount);
+            ResizeDisplay(barCount);
             var baseline = height - 2;
-            var barWidth = Math.Clamp(width / (DisplayBarCount * 3.5f), 1.2f, 2.4f);
-            var gap = Math.Max(0, (width - barWidth * DisplayBarCount) / (DisplayBarCount - 1));
+            var pitch = width / barCount;
+            var barWidth = Math.Clamp(pitch * BarFillRatio, MinBarWidth, MaxBarWidth);
+            var gap = barCount > 1 ? Math.Max(0, (width - barWidth * barCount) / (barCount - 1)) : 0;
             var anyActive = false;
-            for (var index = 0; index < DisplayBarCount; index++)
+            for (var index = 0; index < barCount; index++)
             {
-                var position = index / (float)(DisplayBarCount - 1);
+                var position = index / (float)(barCount - 1);
                 var sourcePosition = position * (AudioSpectrumAnalyzer.BandCount - 1);
                 var left = (int)sourcePosition;
                 var right = Math.Min(left + 1, AudioSpectrumAnalyzer.BandCount - 1);
