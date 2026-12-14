@@ -355,6 +355,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         ApplePositionSlider.LostFocus += (_, _) => UpdateAppleProgressAppearance();
         // 音量滑条在弹层里，由控件自己管；这里只要跟着开合把控制台钉住。
         VolumeControl.PopupStateChanged += OnVolumePopupChanged;
+        FullscreenVolumeControl.PopupStateChanged += OnVolumePopupChanged;
         Loaded += (_, _) => UpdateLayoutSizing();
     }
 
@@ -444,6 +445,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         foreach (var element in new FrameworkElement[]
         {
             LyricsTitleBar, HeadingHost, ControlDeck, PositionSlider, SpectrumHost, CanvasHost, CoverDeck, AppleMusicCard, AppleBottomPill,
+            FullscreenTopBar, FullscreenBottomLeft, FullscreenBottomRightTransport, FullscreenBottomRightExtra,
         })
         {
             AppMotion.Reset(element);
@@ -616,6 +618,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         CloseAppearance(restoreFocus: false, immediate: true);
         MoreFlyout.Hide();
         AppleMoreFlyout.Hide();
+        FullscreenMoreFlyout.Hide();
         ShareFlyout.Hide();
         _progressSeeking = _keyboardSeeking = false;
         _appleProgressSeeking = _appleKeyboardSeeking = false;
@@ -791,6 +794,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void UpdateLayoutSizing()
     {
         if (_window.IsRenderingSuspended || ActualWidth <= 0 || ActualHeight <= 0) return;
+        if (IsFullscreenStyleActive)
+        {
+            UpdateFullscreenChromeSizing();
+        }
         double size;
         if (Lyrics.PageLayout == LyricsPageLayout.AppleMusic)
         {
@@ -867,6 +874,17 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             UpdateCassetteTapeAmount();
             UpdateAppleMusicTime();
         }
+        if (args.PropertyName == nameof(PlayerViewModel.HasTrack))
+        {
+            if (IsFullscreenStyleActive)
+            {
+                LeftStagePanel.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                LeftStagePanel.Visibility = Player.HasTrack ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
         if (args.PropertyName == nameof(PlayerViewModel.CurrentTrackId))
         {
             ShowChrome();
@@ -875,6 +893,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             // 留着它就会出现「菜单里的歌和正在播的歌对不上」。
             MoreFlyout.Hide();
             AppleMoreFlyout.Hide();
+            FullscreenMoreFlyout.Hide();
             RebuildTrackMenu();
 
             if (Player.CurrentTrackId is > 0) _ = Comments.LoadBadgeAsync(Player.CurrentTrackId.Value);
@@ -1000,25 +1019,60 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         if (sender is Button { Content: Microsoft.UI.Xaml.Shapes.Path path }) path.Fill = _mp3SectorBrush;
     }
 
-    /// <summary>切换歌词页整体布局：经典与 Apple Music 互斥，共用同一批底层控件与 Flyout。</summary>
+    /// <summary>当前是否处于「全屏专用样式」生效态：仅沉浸全屏且开启开关时为 true。</summary>
+    private bool IsFullscreenStyleActive => _window.IsLyricsFullscreen && Lyrics.UseFullscreenStyle;
+
+    /// <summary>切换歌词页整体布局：全屏专用样式优先，其次在经典与 Apple Music 间切换。</summary>
     private void ApplyPageLayout()
     {
-        var apple = Lyrics.PageLayout == LyricsPageLayout.AppleMusic;
+        var fullscreenStyle = IsFullscreenStyleActive;
+        var apple = !fullscreenStyle && Lyrics.PageLayout == LyricsPageLayout.AppleMusic;
         MoreFlyout.Hide();
         AppleMoreFlyout.Hide();
+        FullscreenMoreFlyout.Hide();
 
-        HeadingHost.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
-        SpectrumHost.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        LyricsTitleBar.Visibility = fullscreenStyle ? Visibility.Collapsed : Visibility.Visible;
+        FullscreenChromeLayer.Visibility = fullscreenStyle ? Visibility.Visible : Visibility.Collapsed;
+        FullscreenLogoHost.Visibility = Lyrics.FullscreenShowLogo ? Visibility.Visible : Visibility.Collapsed;
+
+        LeftStageColumn.Width = fullscreenStyle ? new GridLength(0) : new GridLength(2, GridUnitType.Star);
+        MainStage.ColumnSpacing = fullscreenStyle ? 0 : 28;
+        LeftStagePanel.Visibility = fullscreenStyle
+            ? Visibility.Collapsed
+            : (Player.HasTrack ? Visibility.Visible : Visibility.Collapsed);
+
+        HeadingHost.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
+        SpectrumHost.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
         PositionSlider.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        if (fullscreenStyle)
+        {
+            PositionSlider.VerticalAlignment = VerticalAlignment.Bottom;
+            PositionSlider.Margin = new Thickness(0, 0, 0, -9);
+        }
+        else
+        {
+            PositionSlider.VerticalAlignment = VerticalAlignment.Top;
+            PositionSlider.Margin = new Thickness(0, -11, 0, 0);
+        }
         AppleMusicCard.Visibility = apple ? Visibility.Visible : Visibility.Collapsed;
 
-        Grid.SetRowSpan(MainStage, apple ? 2 : 1);
-        MainStage.Margin = apple ? new Thickness(40, 0, 32, 0) : new Thickness(32, 0, 24, 80);
+        Grid.SetRow(MainStage, fullscreenStyle ? 0 : 1);
+        Grid.SetRowSpan(MainStage, fullscreenStyle ? 3 : (apple ? 2 : 1));
+        if (fullscreenStyle)
+        {
+            UpdateFullscreenChromeSizing();
+        }
+        else
+        {
+            MainStage.Margin = apple ? new Thickness(40, 0, 32, 0) : new Thickness(32, 0, 24, 80);
+        }
+        ControlDeck.Visibility = fullscreenStyle ? Visibility.Collapsed : Visibility.Visible;
         ControlDeck.Margin = apple ? new Thickness(24, 0, 24, 12) : new Thickness(24, 17, 24, 8);
+        FollowButton.Margin = fullscreenStyle ? new Thickness(0, 0, 16, 12) : new Thickness(0, 0, 16, 56);
 
-        TransportGroup.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
-        LeftStatsDeck.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
-        VolumeDeck.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        TransportGroup.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
+        LeftStatsDeck.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
+        VolumeDeck.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
         AppleBottomPill.Visibility = apple ? Visibility.Visible : Visibility.Collapsed;
 
         if (_bottomBarInAppleMode != apple)
@@ -1070,10 +1124,17 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
         ApplyCoverStyle();
         SyncTranslationButtonVisibility();
+        SyncFullscreenChromeVisuals(animate: false);
         _canvas.SetActiveLineLift(apple);
         if (!_entranceActive)
         {
-            if (apple)
+            if (fullscreenStyle)
+            {
+                AppMotion.Reset(AppleBottomPill);
+                AppleBottomPillScale.ScaleX = AppleBottomPillScale.ScaleY = 1;
+                ElementCompositionPreview.GetElementVisual(PositionSlider).Opacity = _chromeVisible ? 1f : 0.25f;
+            }
+            else if (apple)
             {
                 AppMotion.Reset(AppleMusicCard);
                 AnimateAppleBottomPill(_chromeVisible);
@@ -1743,6 +1804,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _fullscreen = _window.IsLyricsFullscreen;
         FullscreenIcon.Data = ResourceIcon(_window.IsLyricsFullscreen ? "IconExitFullScreen" : "IconFullScreen");
         ToolTipService.SetToolTip(FullscreenButton, _window.IsLyricsFullscreen ? "退出全屏 (F11)" : "进入全屏 (F11)");
+        ApplyPageLayout();
         UpdateChromeInsets();
         SyncTranslationButtonVisibility();
         if (Environment.GetEnvironmentVariable("BODIAN_LYRICS_DIAGNOSTICS") == "1")
@@ -1805,7 +1867,9 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         inside = inside && pointerX >= 0 && pointerX <= LyricsRoot.ActualWidth
             && pointerY >= 0 && pointerY <= LyricsRoot.ActualHeight;
         var wasOverChrome = _pointerOverChrome;
-        _pointerOverChrome = inside && (pointerY <= 72 || pointerY >= LyricsRoot.ActualHeight - 94);
+        var topZone = IsFullscreenStyleActive ? 124 : 72;
+        var bottomZone = IsFullscreenStyleActive ? 176 : 94;
+        _pointerOverChrome = inside && (pointerY <= topZone || pointerY >= LyricsRoot.ActualHeight - bottomZone);
         if (_pointerOverChrome) ShowChrome();
         else if (wasOverChrome || (_chromeVisible && !_chromeTimer.IsRunning)) ScheduleChromeHide();
     }
@@ -1824,7 +1888,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         DependencyObject? element = focused;
         while (element is not null)
         {
-            if (element == LyricsTitleBar || element == ControlDeck || element == PositionSlider) return true;
+            if (element == LyricsTitleBar || element == ControlDeck || element == PositionSlider || element == FullscreenChromeLayer) return true;
             element = VisualTreeHelper.GetParent(element);
         }
         return false;
@@ -1884,10 +1948,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             animation.Duration = TimeSpan.FromMilliseconds(visible ? 300 : 240);
             visual.StartAnimation("Opacity", animation);
         }
-        if (Lyrics.PageLayout == LyricsPageLayout.AppleMusic)
+        if (!IsFullscreenStyleActive && Lyrics.PageLayout == LyricsPageLayout.AppleMusic)
         {
             AnimateAppleBottomPill(visible);
         }
+        SyncFullscreenChromeVisuals(animate: true);
         foreach (var element in new FrameworkElement[] { PositionSlider, SpectrumHost })
         {
             var visual = ElementCompositionPreview.GetElementVisual(element);
@@ -1900,10 +1965,82 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         SyncTranslationButtonVisibility();
     }
 
+    /// <summary>按全屏视口尺寸缩放四角浮层与留白，保证不同分辨率/DPI 下比例协调。</summary>
+    private void UpdateFullscreenChromeSizing()
+    {
+        if (ActualWidth <= 0 || ActualHeight <= 0) return;
+
+        var scale = Math.Clamp(ActualHeight / 1080.0, 0.82, 1.35);
+        var edgeX = Math.Round(48 * scale);
+        var topPad = Math.Round(32 * scale);
+        var bottomPad = Math.Round(46 * scale);
+        var coverSize = Math.Round(Math.Clamp(ActualHeight * 0.108, 84, 132));
+
+        FullscreenTopBar.Height = Math.Round(108 * scale);
+        FullscreenTopBar.Padding = new Thickness(edgeX, topPad, edgeX, 0);
+        FullscreenLogoImage.Width = FullscreenLogoImage.Height = Math.Round(44 * scale);
+        FullscreenLogoText.FontSize = Math.Round(26 * scale);
+
+        FullscreenBottomLeft.Margin = new Thickness(edgeX, 0, 0, bottomPad);
+        FullscreenCoverFrame.Width = FullscreenCoverFrame.Height = coverSize;
+        FullscreenCoverFrame.CornerRadius = new CornerRadius(Math.Round(coverSize * 0.11));
+        FullscreenTitleText.FontSize = Math.Round(26 * scale);
+        FullscreenArtistText.FontSize = Math.Round(20 * scale);
+
+        FullscreenBottomRightHost.Height = coverSize;
+        FullscreenBottomRightHost.Margin = new Thickness(0, 0, edgeX, bottomPad);
+        FullscreenPrevIcon.Size = FullscreenNextIcon.Size = Math.Round(32 * scale);
+        FullscreenPlayIcon.Size = FullscreenPauseIcon.Size = Math.Round(38 * scale);
+
+        var sidePad = Math.Clamp(ActualWidth * 0.08, 72, 160);
+        var topSafe = FullscreenTopBar.Height + 8;
+        var bottomSafe = bottomPad + coverSize + 18;
+        MainStage.Margin = new Thickness(sidePad, topSafe, sidePad, bottomSafe);
+    }
+
+    /// <summary>同步全屏专用样式四角浮层的透明度与命中状态。</summary>
+    private void SyncFullscreenChromeVisuals(bool animate)
+    {
+        if (!IsFullscreenStyleActive) return;
+
+        var keepCore = Lyrics.FullscreenKeepChromeVisible;
+        var coreVisible = _chromeVisible || keepCore;
+        var auxVisible = _chromeVisible;
+
+        FullscreenTopBar.IsHitTestVisible = auxVisible;
+        FullscreenBottomLeft.IsHitTestVisible = coreVisible;
+        FullscreenBottomRightTransport.IsHitTestVisible = coreVisible;
+        FullscreenBottomRightExtra.IsHitTestVisible = auxVisible;
+
+        SetChromeElementOpacity(FullscreenTopBar, auxVisible, animate);
+        SetChromeElementOpacity(FullscreenBottomRightExtra, auxVisible, animate);
+        SetChromeElementOpacity(FullscreenBottomLeft, coreVisible, animate);
+        SetChromeElementOpacity(FullscreenBottomRightTransport, coreVisible, animate);
+    }
+
+    private static void SetChromeElementOpacity(FrameworkElement element, bool visible, bool animate)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        if (!animate)
+        {
+            visual.StopAnimation("Opacity");
+            visual.Opacity = visible ? 1f : 0f;
+            return;
+        }
+
+        using var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
+        using var easing = visual.Compositor.CreateCubicBezierEasingFunction(
+            visible ? new Vector2(0.16f, 1f) : new Vector2(0.4f, 0f),
+            visible ? new Vector2(0.3f, 1f) : new Vector2(1f, 1f));
+        animation.InsertKeyFrame(1, visible ? 1 : 0, easing);
+        animation.Duration = TimeSpan.FromMilliseconds(visible ? 300 : 240);
+        visual.StartAnimation("Opacity", animation);
+    }
+
     /// <summary>音量弹层开着时控制台不能自己收走，否则展开的那颗按钮会跟着消失。</summary>
     private void OnVolumePopupChanged(object? sender, EventArgs args)
     {
-        _volumePopupOpen = VolumeControl.IsPopupOpen;
+        _volumePopupOpen = VolumeControl.IsPopupOpen || FullscreenVolumeControl.IsPopupOpen;
         if (_volumePopupOpen) ShowChrome();
         else ScheduleChromeHide();
     }
@@ -2059,6 +2196,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         var track = Player.CurrentTrack;
         MoreMenu.ViewModel = track is not null ? _trackActions.Create(track) : null;
         AppleMoreMenu.ViewModel = track is not null ? _trackActions.Create(track) : null;
+        FullscreenMoreMenu.ViewModel = track is not null ? _trackActions.Create(track) : null;
     }
 
     /// <remarks>
@@ -2114,6 +2252,84 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     }
 
     private void OnAppleMoreMenuCloseRequested(object? sender, EventArgs e) => AppleMoreFlyout.Hide();
+
+    private void OnFullscreenMoreFlyoutOpening(object? sender, object e)
+    {
+        _moreFlyoutOpen = true;
+        FullscreenEffectsHost.Visibility = Visibility.Collapsed;
+        FullscreenQualityHost.Visibility = Visibility.Collapsed;
+        FullscreenMoreMenu.Initialize();
+        var hasLyrics = !Lyrics.Document.IsEmpty && !Lyrics.IsLoading;
+        FullscreenMakePosterButton.IsEnabled = hasLyrics;
+        ShowChrome();
+        ApplyFlyoutTheme(FullscreenMorePanel);
+    }
+
+    private void OnFullscreenMoreFlyoutOpened(object? sender, object e) => ApplyFlyoutTheme(FullscreenMorePanel);
+
+    private void OnFullscreenMoreFlyoutClosed(object? sender, object e)
+    {
+        _moreFlyoutOpen = false;
+        FullscreenEffectsHost.Visibility = Visibility.Collapsed;
+        FullscreenQualityHost.Visibility = Visibility.Collapsed;
+        FullscreenMoreMenu.Reset();
+        ScheduleChromeHide();
+    }
+
+    private void OnFullscreenMoreMenuCloseRequested(object? sender, EventArgs e) => FullscreenMoreFlyout.Hide();
+
+    private void OnFullscreenPlayModeClick(object sender, RoutedEventArgs args)
+        => Player.CyclePlayModeCommand.Execute(null);
+
+    private void OnFullscreenQueueClick(object sender, RoutedEventArgs args)
+    {
+        FullscreenMoreFlyout.Hide();
+        _window.ToggleQueue();
+    }
+
+    private void OnFullscreenCommentsClick(object sender, RoutedEventArgs args)
+    {
+        FullscreenMoreFlyout.Hide();
+        OnCommentsClick(sender, args);
+    }
+
+    private void OnFullscreenEffectsToggleClick(object sender, RoutedEventArgs args)
+    {
+        var open = FullscreenEffectsHost.Visibility != Visibility.Visible;
+        FullscreenEffectsHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (open) FullscreenQualityHost.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnFullscreenQualityToggleClick(object sender, RoutedEventArgs args)
+    {
+        var open = FullscreenQualityHost.Visibility != Visibility.Visible;
+        FullscreenQualityHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (open) FullscreenEffectsHost.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnFullscreenQualitySelected(object? sender, EventArgs e)
+    {
+        FullscreenQualityHost.Visibility = Visibility.Collapsed;
+        FullscreenMoreFlyout.Hide();
+    }
+
+    private void OnFullscreenCopyShareClick(object sender, RoutedEventArgs args)
+    {
+        FullscreenMoreFlyout.Hide();
+        Player.ShareCommand.Execute(null);
+    }
+
+    private void OnFullscreenMakePosterClick(object sender, RoutedEventArgs args)
+    {
+        FullscreenMoreFlyout.Hide();
+        OnMakePosterClick(sender, args);
+    }
+
+    private void OnFullscreenMvClick(object sender, RoutedEventArgs args)
+    {
+        FullscreenMoreFlyout.Hide();
+        OnMvClick(sender, args);
+    }
 
     /// <remarks>
     /// 与「更多」同一套 popup 守卫：面板开着时控制台不能自己淡出，
@@ -2248,11 +2464,16 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         if (!Lyrics.HasTranslation)
         {
             TranslationIcon.Opacity = 1;
+            FullscreenTranslationIcon.Opacity = 1;
             return;
         }
 
-        TranslationIcon.Opacity = Lyrics.ShowTranslation ? 1 : 0.45;
-        ToolTipService.SetToolTip(TranslationButton, Lyrics.ShowTranslation ? "关闭译文" : "显示译文");
+        var opacity = Lyrics.ShowTranslation ? 1 : 0.45;
+        var tip = Lyrics.ShowTranslation ? "关闭译文" : "显示译文";
+        TranslationIcon.Opacity = opacity;
+        FullscreenTranslationIcon.Opacity = opacity;
+        ToolTipService.SetToolTip(TranslationButton, tip);
+        ToolTipService.SetToolTip(FullscreenTranslationButton, tip);
     }
 
     /// <summary>
@@ -2277,6 +2498,14 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     /// </remarks>
     private void SyncTranslationButtonVisibility()
     {
+        if (IsFullscreenStyleActive)
+        {
+            TranslationButton.Visibility = Visibility.Collapsed;
+            FullscreenTranslationButton.Visibility = Lyrics.HasTranslation ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+
+        FullscreenTranslationButton.Visibility = Visibility.Collapsed;
         var visible = Lyrics.PageLayout == LyricsPageLayout.AppleMusic
             ? Lyrics.HasTranslation
             : _chromeVisible && !_window.IsLyricsFullscreen && Lyrics.HasTranslation;
@@ -2897,6 +3126,15 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             LyricsVerticalOffsetSlider.Value = Lyrics.VerticalOffsetPercent;
             LyricsVerticalOffsetValue.Text = FormatOffsetPercent(Lyrics.VerticalOffsetPercent);
             UpdateColorPaletteSelection();
+
+            FullscreenStyleToggle.IsOn = Lyrics.UseFullscreenStyle;
+            FullscreenStyleOptionsPanel.Visibility = Lyrics.UseFullscreenStyle ? Visibility.Visible : Visibility.Collapsed;
+            FullscreenShowLogoToggle.IsOn = Lyrics.FullscreenShowLogo;
+            FullscreenKeepChromeToggle.IsOn = Lyrics.FullscreenKeepChromeVisible;
+            FullscreenCenterLyricsToggle.IsOn = Lyrics.FullscreenCenterLyrics;
+            var fsPercent = Math.Round(Lyrics.FullscreenFontScale * 100);
+            FullscreenFontScaleSlider.Value = fsPercent;
+            FullscreenFontScaleValue.Text = $"{fsPercent:0}%";
         }
         finally
         {
@@ -3315,6 +3553,43 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         Lyrics.SetVerticalOffsetPercent(LyricsSettings.DefaultOffsetPercent);
     }
 
+    private void OnFullscreenStyleToggled(object sender, RoutedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetUseFullscreenStyle(FullscreenStyleToggle.IsOn);
+    }
+
+    private void OnFullscreenShowLogoToggled(object sender, RoutedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetFullscreenShowLogo(FullscreenShowLogoToggle.IsOn);
+    }
+
+    private void OnFullscreenKeepChromeToggled(object sender, RoutedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetFullscreenKeepChromeVisible(FullscreenKeepChromeToggle.IsOn);
+    }
+
+    private void OnFullscreenCenterLyricsToggled(object sender, RoutedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetFullscreenCenterLyrics(FullscreenCenterLyricsToggle.IsOn);
+    }
+
+    private void OnFullscreenFontScaleChanged(object sender, RangeBaseValueChangedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        FullscreenFontScaleValue.Text = $"{(int)Math.Round(args.NewValue)}%";
+        Lyrics.SetFullscreenFontScale(args.NewValue / 100d);
+    }
+
+    private void OnResetFullscreenFontScaleClick(object sender, RoutedEventArgs args)
+    {
+        if (!_appearanceOpen) return;
+        Lyrics.SetFullscreenFontScale(LyricsSettings.DefaultFullscreenFontScale);
+    }
+
     private static string FormatOffsetPercent(double percent)
     {
         var rounded = (int)Math.Round(percent);
@@ -3362,7 +3637,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             AppearancePane,
             -AppMotion.SidePanelSlideDistance,
             immediate);
-        if (wasOpen && restoreFocus) AppearanceButton.Focus(FocusState.Programmatic);
+        if (wasOpen && restoreFocus)
+        {
+            var focusTarget = IsFullscreenStyleActive ? FullscreenAppearanceButton : AppearanceButton;
+            focusTarget.Focus(FocusState.Programmatic);
+        }
         ScheduleChromeHide();
     }
 
@@ -3380,7 +3659,15 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     /// <summary>把当前外观偏好下发给 Win2D 画布。</summary>
     private void ApplyLyricsAppearance()
     {
-        _canvas.SetFontSize(Lyrics.FontSize);
+        var fullscreenStyle = IsFullscreenStyleActive;
+        var fontSize = fullscreenStyle
+            ? Math.Clamp(Lyrics.FontSize * Lyrics.FullscreenFontScale, LyricsSettings.MinimumFontSize, 112)
+            : Lyrics.FontSize;
+        var alignment = fullscreenStyle && Lyrics.FullscreenCenterLyrics
+            ? LyricsAlignment.Center
+            : Lyrics.Alignment;
+
+        _canvas.SetFontSize(fontSize);
         _canvas.SetFontFamily(Lyrics.FontFamily);
         _canvas.SetLineGap(Lyrics.LineGap);
         _canvas.SetSyncTranslationHighlight(Lyrics.SyncTranslationHighlight);
@@ -3388,19 +3675,30 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _canvas.SetTranslationLineGap(Lyrics.TranslationLineGap);
         _canvas.SetEdgeBlurRatio(Lyrics.EdgeBlurRatio);
         _canvas.SetInactiveLineOpacity(Lyrics.InactiveLineOpacity);
-        _canvas.SetAlignment(Lyrics.Alignment);
+        _canvas.SetAlignment(alignment);
         _canvas.SetHorizontalOffsetPercent(Lyrics.HorizontalOffsetPercent);
         _canvas.SetVerticalOffsetPercent(Lyrics.VerticalOffsetPercent);
         _canvas.SetHighlightColor(ToColor(Lyrics.HighlightColorArgb));
-        _canvas.SetActiveLineLift(Lyrics.PageLayout == LyricsPageLayout.AppleMusic);
+        _canvas.SetActiveLineLift(!fullscreenStyle && Lyrics.PageLayout == LyricsPageLayout.AppleMusic);
     }
 
     /// <summary>译文按钮与歌词外观都由 ViewModel 驱动，任一变化都要重画。</summary>
     private void OnLyricsChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(LyricsViewModel.PageLayout))
+        if (args.PropertyName is nameof(LyricsViewModel.PageLayout)
+            or nameof(LyricsViewModel.UseFullscreenStyle)
+            or nameof(LyricsViewModel.FullscreenShowLogo)
+            or nameof(LyricsViewModel.FullscreenKeepChromeVisible))
         {
             ApplyPageLayout();
+            if (_appearanceOpen) SyncAppearanceControls();
+            return;
+        }
+
+        if (args.PropertyName is nameof(LyricsViewModel.FullscreenCenterLyrics)
+            or nameof(LyricsViewModel.FullscreenFontScale))
+        {
+            ApplyLyricsAppearance();
             if (_appearanceOpen) SyncAppearanceControls();
             return;
         }
@@ -3501,7 +3799,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void OnPlayPauseInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (Comments.IsOpen || PositionSlider.FocusState == FocusState.Keyboard
-            || ApplePositionSlider.FocusState == FocusState.Keyboard || VolumeControl.IsPopupOpen) return;
+            || ApplePositionSlider.FocusState == FocusState.Keyboard
+            || VolumeControl.IsPopupOpen || FullscreenVolumeControl.IsPopupOpen) return;
         Player.TogglePlayPauseCommand.Execute(null);
         ShowChrome();
         args.Handled = true;

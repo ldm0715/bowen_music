@@ -277,6 +277,70 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>是否在沉浸全屏态启用专用样式。</summary>
+    public bool FullscreenLyricsStyleEnabled
+    {
+        get => Lyrics.UseFullscreenStyle;
+        set
+        {
+            if (_syncing) return;
+            Lyrics.SetUseFullscreenStyle(value);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>全屏专用样式左上角是否显示品牌标识。</summary>
+    public bool FullscreenShowLogo
+    {
+        get => Lyrics.FullscreenShowLogo;
+        set
+        {
+            if (_syncing) return;
+            Lyrics.SetFullscreenShowLogo(value);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>全屏专用样式静默时是否保持曲目与核心播控可见。</summary>
+    public bool FullscreenKeepChromeVisible
+    {
+        get => Lyrics.FullscreenKeepChromeVisible;
+        set
+        {
+            if (_syncing) return;
+            Lyrics.SetFullscreenKeepChromeVisible(value);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>全屏专用样式是否强制居中歌词。</summary>
+    public bool FullscreenCenterLyrics
+    {
+        get => Lyrics.FullscreenCenterLyrics;
+        set
+        {
+            if (_syncing) return;
+            Lyrics.SetFullscreenCenterLyrics(value);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>全屏专用样式字号倍率，滑条用百分比整数（85–140）。</summary>
+    public double FullscreenFontScalePercent
+    {
+        get => Math.Round(Lyrics.FullscreenFontScale * 100);
+        set
+        {
+            if (_syncing) return;
+            Lyrics.SetFullscreenFontScale(value / 100d);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FullscreenFontScaleLabel));
+        }
+    }
+
+    /// <summary>全屏字号倍率读数，例如 "115%"。</summary>
+    public string FullscreenFontScaleLabel => $"{Math.Round(Lyrics.FullscreenFontScale * 100):0}%";
+
     /// <summary>
     /// 列表 / 卡片，给下拉框用的下标。<b>0 = 行列表，1 = 封面卡片</b>（枚举顺序即下标）。
     /// </summary>
@@ -451,6 +515,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(QuickActionsLayoutIndex));
             OnPropertyChanged(nameof(DetailHeaderStyleIndex));
             OnPropertyChanged(nameof(LyricsPageLayoutIndex));
+            OnPropertyChanged(nameof(FullscreenLyricsStyleEnabled));
+            OnPropertyChanged(nameof(FullscreenShowLogo));
+            OnPropertyChanged(nameof(FullscreenKeepChromeVisible));
+            OnPropertyChanged(nameof(FullscreenCenterLyrics));
+            OnPropertyChanged(nameof(FullscreenFontScalePercent));
+            OnPropertyChanged(nameof(FullscreenFontScaleLabel));
             OnPropertyChanged(nameof(DefaultShowTranslation));
             OnPropertyChanged(nameof(DesktopLyricsRowsEnabled));
             OnPropertyChanged(nameof(DesktopLyricsAlignmentEnabled));

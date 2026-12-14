@@ -212,6 +212,15 @@ public sealed record LyricsSettings
     /// <summary>默认位置偏移百分比。</summary>
     public const double DefaultOffsetPercent = 0;
 
+    /// <summary>全屏专用样式字号倍率下限。</summary>
+    public const double MinimumFullscreenFontScale = 0.85;
+
+    /// <summary>全屏专用样式字号倍率上限。</summary>
+    public const double MaximumFullscreenFontScale = 1.40;
+
+    /// <summary>全屏专用样式默认字号倍率。</summary>
+    public const double DefaultFullscreenFontScale = 1.15;
+
     /// <summary>默认高亮色：不透明白色。</summary>
     public const uint DefaultHighlightColor = 0xFFFFFFFF;
 
@@ -286,6 +295,21 @@ public sealed record LyricsSettings
 
     /// <summary>全屏歌词页的整体布局样式；默认经典布局。</summary>
     public LyricsPageLayout PageLayout { get; set; } = LyricsPageLayout.Default;
+
+    /// <summary>全屏态是否启用独立的全屏专用样式；默认开启。</summary>
+    public bool UseFullscreenStyle { get; set; } = true;
+
+    /// <summary>全屏专用样式左上角是否显示应用品牌标识；默认开启。</summary>
+    public bool FullscreenShowLogo { get; set; } = true;
+
+    /// <summary>全屏专用样式在静默时是否保持曲目信息与核心播控常驻显示；默认关闭（3 秒淡出）。</summary>
+    public bool FullscreenKeepChromeVisible { get; set; }
+
+    /// <summary>全屏专用样式是否强制居中歌词；默认开启，关闭则跟随窗口态对齐设置。</summary>
+    public bool FullscreenCenterLyrics { get; set; } = true;
+
+    /// <summary>全屏专用样式下的字号倍率，0.85–1.40；默认 1.15。</summary>
+    public double FullscreenFontScale { get; set; } = DefaultFullscreenFontScale;
 
     /// <summary>全屏歌词页左侧封面的样式；默认方形封面。</summary>
     public LyricsCoverStyle CoverStyle { get; set; } = LyricsCoverStyle.Cover;
@@ -414,6 +438,9 @@ public sealed record LyricsSettings
 
         Alignment = Enum.IsDefined(Alignment) ? Alignment : LyricsAlignment.Left,
         PageLayout = Enum.IsDefined(PageLayout) ? PageLayout : LyricsPageLayout.Default,
+        FullscreenFontScale = double.IsFinite(FullscreenFontScale) && FullscreenFontScale > 0
+            ? Math.Clamp(FullscreenFontScale, MinimumFullscreenFontScale, MaximumFullscreenFontScale)
+            : DefaultFullscreenFontScale,
         CoverStyle = Enum.IsDefined(CoverStyle) ? CoverStyle : LyricsCoverStyle.Cover,
         BackgroundMode = Enum.IsDefined(BackgroundMode) ? BackgroundMode : LyricsBackgroundMode.CoverBlur,
 

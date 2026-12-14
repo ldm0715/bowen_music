@@ -94,6 +94,11 @@ public sealed partial class LyricsViewModel : ObservableObject
         EdgeBlurRatio = loaded.EdgeBlurRatio;
         InactiveLineOpacity = loaded.InactiveLineOpacity;
         PageLayout = loaded.PageLayout;
+        UseFullscreenStyle = loaded.UseFullscreenStyle;
+        FullscreenShowLogo = loaded.FullscreenShowLogo;
+        FullscreenKeepChromeVisible = loaded.FullscreenKeepChromeVisible;
+        FullscreenCenterLyrics = loaded.FullscreenCenterLyrics;
+        FullscreenFontScale = loaded.FullscreenFontScale;
         CoverStyle = loaded.CoverStyle;
         BackgroundMode = loaded.BackgroundMode;
         CoverBlurDim = loaded.CoverBlurDim;
@@ -205,6 +210,21 @@ public sealed partial class LyricsViewModel : ObservableObject
 
     /// <summary>全屏歌词页的整体布局样式。</summary>
     public LyricsPageLayout PageLayout { get; private set; } = LyricsPageLayout.Default;
+
+    /// <summary>全屏态是否启用独立的全屏专用样式。</summary>
+    public bool UseFullscreenStyle { get; private set; } = true;
+
+    /// <summary>全屏专用样式左上角是否显示品牌标识。</summary>
+    public bool FullscreenShowLogo { get; private set; } = true;
+
+    /// <summary>全屏专用样式静默时是否保持曲目信息与核心播控可见。</summary>
+    public bool FullscreenKeepChromeVisible { get; private set; }
+
+    /// <summary>全屏专用样式是否强制居中歌词。</summary>
+    public bool FullscreenCenterLyrics { get; private set; } = true;
+
+    /// <summary>全屏专用样式下的字号倍率。</summary>
+    public double FullscreenFontScale { get; private set; } = LyricsSettings.DefaultFullscreenFontScale;
 
     /// <summary>全屏歌词页左侧封面的样式。</summary>
     public LyricsCoverStyle CoverStyle { get; private set; } = LyricsCoverStyle.Cover;
@@ -509,6 +529,54 @@ public sealed partial class LyricsViewModel : ObservableObject
         Persist();
     }
 
+    /// <summary>开关全屏专用样式并落盘。</summary>
+    public void SetUseFullscreenStyle(bool enabled)
+    {
+        if (UseFullscreenStyle == enabled) return;
+        UseFullscreenStyle = enabled;
+        OnPropertyChanged(nameof(UseFullscreenStyle));
+        Persist();
+    }
+
+    /// <summary>开关全屏专用样式左上角品牌标识并落盘。</summary>
+    public void SetFullscreenShowLogo(bool show)
+    {
+        if (FullscreenShowLogo == show) return;
+        FullscreenShowLogo = show;
+        OnPropertyChanged(nameof(FullscreenShowLogo));
+        Persist();
+    }
+
+    /// <summary>开关全屏专用样式静默常驻曲目与播控并落盘。</summary>
+    public void SetFullscreenKeepChromeVisible(bool keep)
+    {
+        if (FullscreenKeepChromeVisible == keep) return;
+        FullscreenKeepChromeVisible = keep;
+        OnPropertyChanged(nameof(FullscreenKeepChromeVisible));
+        Persist();
+    }
+
+    /// <summary>开关全屏专用样式强制居中歌词并落盘。</summary>
+    public void SetFullscreenCenterLyrics(bool center)
+    {
+        if (FullscreenCenterLyrics == center) return;
+        FullscreenCenterLyrics = center;
+        OnPropertyChanged(nameof(FullscreenCenterLyrics));
+        Persist();
+    }
+
+    /// <summary>调整全屏专用样式字号倍率，夹取到合法范围后落盘。</summary>
+    public void SetFullscreenFontScale(double scale)
+    {
+        var clamped = double.IsFinite(scale)
+            ? Math.Round(Math.Clamp(scale, LyricsSettings.MinimumFullscreenFontScale, LyricsSettings.MaximumFullscreenFontScale), 2)
+            : LyricsSettings.DefaultFullscreenFontScale;
+        if (Math.Abs(FullscreenFontScale - clamped) < 0.001) return;
+        FullscreenFontScale = clamped;
+        OnPropertyChanged(nameof(FullscreenFontScale));
+        Persist();
+    }
+
     /// <summary>歌词页改封面样式：无效值退回方形封面后落盘。</summary>
     public void SetCoverStyle(LyricsCoverStyle style)
     {
@@ -791,6 +859,11 @@ public sealed partial class LyricsViewModel : ObservableObject
         EdgeBlurRatio = EdgeBlurRatio,
         InactiveLineOpacity = InactiveLineOpacity,
         PageLayout = PageLayout,
+        UseFullscreenStyle = UseFullscreenStyle,
+        FullscreenShowLogo = FullscreenShowLogo,
+        FullscreenKeepChromeVisible = FullscreenKeepChromeVisible,
+        FullscreenCenterLyrics = FullscreenCenterLyrics,
+        FullscreenFontScale = FullscreenFontScale,
         CoverStyle = CoverStyle,
         BackgroundMode = BackgroundMode,
         CoverBlurDim = CoverBlurDim,

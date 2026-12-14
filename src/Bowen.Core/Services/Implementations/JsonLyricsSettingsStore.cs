@@ -78,6 +78,11 @@ public sealed class JsonLyricsSettingsStore : ILyricsSettingsStore
                 BackgroundCustomColorArgb = Has("BackgroundCustomColorArgb") ? loaded.BackgroundCustomColorArgb : LyricsSettings.DefaultBackgroundColor,
                 BackgroundColorAuto = Has("BackgroundColorAuto") && loaded.BackgroundColorAuto,
                 MicaTintEnabled = Has("MicaTintEnabled") ? loaded.MicaTintEnabled : true,
+                UseFullscreenStyle = Has("UseFullscreenStyle") ? loaded.UseFullscreenStyle : true,
+                FullscreenShowLogo = Has("FullscreenShowLogo") ? loaded.FullscreenShowLogo : true,
+                FullscreenKeepChromeVisible = Has("FullscreenKeepChromeVisible") && loaded.FullscreenKeepChromeVisible,
+                FullscreenCenterLyrics = Has("FullscreenCenterLyrics") ? loaded.FullscreenCenterLyrics : true,
+                FullscreenFontScale = Has("FullscreenFontScale") ? loaded.FullscreenFontScale : LyricsSettings.DefaultFullscreenFontScale,
             };
 
             return loaded.Normalized();

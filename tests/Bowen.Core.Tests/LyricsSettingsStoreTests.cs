@@ -67,6 +67,11 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.False(loaded.BackgroundColorAuto);
         Assert.Equal(LyricsSettings.DefaultOffsetPercent, loaded.HorizontalOffsetPercent);
         Assert.Equal(LyricsSettings.DefaultOffsetPercent, loaded.VerticalOffsetPercent);
+        Assert.True(loaded.UseFullscreenStyle);
+        Assert.True(loaded.FullscreenShowLogo);
+        Assert.False(loaded.FullscreenKeepChromeVisible);
+        Assert.True(loaded.FullscreenCenterLyrics);
+        Assert.Equal(LyricsSettings.DefaultFullscreenFontScale, loaded.FullscreenFontScale);
     }
 
     [Fact]
@@ -102,6 +107,11 @@ public sealed class LyricsSettingsStoreTests : IDisposable
             BackgroundColorAuto = true,
             HorizontalOffsetPercent = 15,
             VerticalOffsetPercent = -10,
+            UseFullscreenStyle = false,
+            FullscreenShowLogo = false,
+            FullscreenKeepChromeVisible = true,
+            FullscreenCenterLyrics = false,
+            FullscreenFontScale = 1.3,
         });
 
         var loaded = NewStore().Load();
@@ -133,6 +143,11 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.True(loaded.BackgroundColorAuto);
         Assert.Equal(15d, loaded.HorizontalOffsetPercent);
         Assert.Equal(-10d, loaded.VerticalOffsetPercent);
+        Assert.False(loaded.UseFullscreenStyle);
+        Assert.False(loaded.FullscreenShowLogo);
+        Assert.True(loaded.FullscreenKeepChromeVisible);
+        Assert.False(loaded.FullscreenCenterLyrics);
+        Assert.Equal(1.3d, loaded.FullscreenFontScale);
     }
 
     /// <summary>写盘的字段名与其它设置一致：属性名原样，不转驼峰。</summary>
@@ -168,6 +183,11 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.Contains("\"BackgroundColorAuto\"", json, StringComparison.Ordinal);
         Assert.Contains("\"HorizontalOffsetPercent\"", json, StringComparison.Ordinal);
         Assert.Contains("\"VerticalOffsetPercent\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"UseFullscreenStyle\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"FullscreenShowLogo\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"FullscreenKeepChromeVisible\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"FullscreenCenterLyrics\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"FullscreenFontScale\"", json, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -212,6 +232,21 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.False(loaded.BackgroundColorAuto);
         Assert.Equal(LyricsSettings.DefaultOffsetPercent, loaded.HorizontalOffsetPercent);
         Assert.Equal(LyricsSettings.DefaultOffsetPercent, loaded.VerticalOffsetPercent);
+        Assert.True(loaded.UseFullscreenStyle);
+        Assert.True(loaded.FullscreenShowLogo);
+        Assert.False(loaded.FullscreenKeepChromeVisible);
+        Assert.True(loaded.FullscreenCenterLyrics);
+        Assert.Equal(LyricsSettings.DefaultFullscreenFontScale, loaded.FullscreenFontScale);
+    }
+
+    [Theory]
+    [InlineData(0.2, LyricsSettings.MinimumFullscreenFontScale)]
+    [InlineData(3.0, LyricsSettings.MaximumFullscreenFontScale)]
+    public void FullscreenFontScale_IsClamped(double stored, double expected)
+    {
+        NewStore().Save(new LyricsSettings { FullscreenFontScale = stored });
+
+        Assert.Equal(expected, NewStore().Load().FullscreenFontScale);
     }
 
     [Theory]

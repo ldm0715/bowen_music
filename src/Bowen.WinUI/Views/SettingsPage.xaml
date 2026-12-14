@@ -522,6 +522,88 @@
                             </StackPanel>
                         </Border>
 
+                        <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="全屏歌词样式" />
+                        <Border Style="{StaticResource BowenSettingsCard}">
+                            <StackPanel>
+                                <controls:SettingsRow Description="按 F11 或点击全屏按钮进入沉浸全屏时，切换为居中大歌词与四角浮层样式；关闭则沿用窗口态布局" Header="全屏专用样式">
+                                    <controls:SettingsRow.RightContent>
+                                        <ToggleSwitch
+                                            IsOn="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=TwoWay}"
+                                            MinWidth="0"
+                                            OffContent=""
+                                            OnContent="" />
+                                    </controls:SettingsRow.RightContent>
+                                </controls:SettingsRow>
+                                <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                <controls:SettingsRow
+                                    Description="在全屏左上角显示波纹音乐图标与名称，无操作 3 秒后自动淡出"
+                                    Header="显示品牌标识"
+                                    IsRowEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}">
+                                    <controls:SettingsRow.RightContent>
+                                        <ToggleSwitch
+                                            IsEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}"
+                                            IsOn="{x:Bind ViewModel.FullscreenShowLogo, Mode=TwoWay}"
+                                            MinWidth="0"
+                                            OffContent=""
+                                            OnContent="" />
+                                    </controls:SettingsRow.RightContent>
+                                </controls:SettingsRow>
+                                <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                <controls:SettingsRow
+                                    Description="开启后，左下角曲目信息与右下角播放控制不再随 3 秒计时淡出"
+                                    Header="静默时保持显示曲目与播控"
+                                    IsRowEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}">
+                                    <controls:SettingsRow.RightContent>
+                                        <ToggleSwitch
+                                            IsEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}"
+                                            IsOn="{x:Bind ViewModel.FullscreenKeepChromeVisible, Mode=TwoWay}"
+                                            MinWidth="0"
+                                            OffContent=""
+                                            OnContent="" />
+                                    </controls:SettingsRow.RightContent>
+                                </controls:SettingsRow>
+                                <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                <controls:SettingsRow
+                                    Description="进入全屏时自动将歌词居中排版，退出全屏后恢复原有对齐方式"
+                                    Header="全屏歌词居中"
+                                    IsRowEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}">
+                                    <controls:SettingsRow.RightContent>
+                                        <ToggleSwitch
+                                            IsEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}"
+                                            IsOn="{x:Bind ViewModel.FullscreenCenterLyrics, Mode=TwoWay}"
+                                            MinWidth="0"
+                                            OffContent=""
+                                            OnContent="" />
+                                    </controls:SettingsRow.RightContent>
+                                </controls:SettingsRow>
+                                <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                <controls:SettingsRow
+                                    Description="在当前歌词字号基础上按比例缩放全屏字号（85%–140%）"
+                                    Header="全屏字号倍率"
+                                    IsRowEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}">
+                                    <controls:SettingsRow.RightContent>
+                                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                            <TextBlock
+                                                MinWidth="40"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="{x:Bind ViewModel.FullscreenFontScaleLabel, Mode=OneWay}"
+                                                TextAlignment="Right"
+                                                VerticalAlignment="Center" />
+                                            <Slider
+                                                Width="140"
+                                                IsEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}"
+                                                IsThumbToolTipEnabled="False"
+                                                Maximum="140"
+                                                Minimum="85"
+                                                StepFrequency="5"
+                                                VerticalAlignment="Center"
+                                                Value="{x:Bind ViewModel.FullscreenFontScalePercent, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </controls:SettingsRow.RightContent>
+                                </controls:SettingsRow>
+                            </StackPanel>
+                        </Border>
+
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="小窗歌词" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <StackPanel>

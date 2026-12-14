@@ -343,7 +343,7 @@
             </Grid>
             <Grid x:Name="MainStage" Grid.Row="1" Margin="32,0,24,80" ColumnSpacing="28">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition x:Name="LeftStageColumn" Width="2*" />
                     <ColumnDefinition Width="3*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel x:Name="LeftStagePanel" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -1610,6 +1610,289 @@
                     <ResourceDictionary Source="ms-appx:///Themes/Styles/ImmersiveProgressSlider.xaml" />
                 </Slider.Resources>
             </Slider>
+
+            <!-- 全屏专用样式浮层：仅在沉浸全屏且开启全屏专用样式时显示。 -->
+            <Grid x:Name="FullscreenChromeLayer" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed">
+                <!-- 顶栏：左上品牌标识 + 右上外观/译文/退出 -->
+                <Grid x:Name="FullscreenTopBar" VerticalAlignment="Top" Height="112" Padding="48,32,44,0">
+                    <StackPanel x:Name="FullscreenLogoHost" Orientation="Horizontal" Spacing="14"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <Image x:Name="FullscreenLogoImage" Source="ms-appx:///Assets/RippleLight.png"
+                            Width="44" Height="44" Stretch="Uniform" />
+                        <TextBlock x:Name="FullscreenLogoText" Text="波纹音乐" FontSize="26" FontWeight="SemiBold"
+                            Foreground="#E6FFFFFF" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="FullscreenAppearanceButton" Click="OnAppearanceClick"
+                            Width="44" Height="44" CornerRadius="22"
+                            Style="{StaticResource PlayerRoundIconButtonStyle}"
+                            AutomationProperties.Name="歌词外观" ToolTipService.ToolTip="歌词外观">
+                            <TextBlock Text="A" FontSize="22" FontWeight="SemiBold"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Button>
+                        <Button x:Name="FullscreenTranslationButton" Click="OnTranslationClick"
+                            Width="44" Height="44" CornerRadius="22"
+                            Style="{StaticResource PlayerRoundIconButtonStyle}"
+                            IsEnabled="{x:Bind Lyrics.HasTranslation, Mode=OneWay}"
+                            Visibility="Collapsed"
+                            AutomationProperties.Name="显示译文">
+                            <Button.Resources>
+                                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                            </Button.Resources>
+                            <controls:Icon x:Name="FullscreenTranslationIcon" Data="{StaticResource IconTranslate}"
+                                Size="22" />
+                        </Button>
+                        <Button x:Name="FullscreenExitButton" Click="OnFullscreenClick"
+                            Width="44" Height="44" CornerRadius="22"
+                            Style="{StaticResource PlayerRoundIconButtonStyle}"
+                            AutomationProperties.Name="退出全屏" ToolTipService.ToolTip="退出全屏 (F11)">
+                            <controls:Icon Data="{StaticResource IconExitFullScreen}" Size="24" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 左下角：封面 + 曲名/歌手 + 喜欢 -->
+                <Grid x:Name="FullscreenBottomLeft" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                    Margin="48,0,0,46" ColumnSpacing="22"
+                    Visibility="{x:Bind local:Formats.Visible(Player.HasTrack), Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="FullscreenCoverFrame" Grid.Column="0" Width="108" Height="108"
+                        CornerRadius="12" Background="#1FFFFFFF">
+                        <Image Source="{x:Bind Player.CoverImage, Mode=OneWay}" Stretch="UniformToFill" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8" MaxWidth="520">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="FullscreenTitleText" Text="{x:Bind Player.Title, Mode=OneWay}"
+                                FontSize="26" FontWeight="SemiBold"
+                                Foreground="#F5FFFFFF" TextTrimming="CharacterEllipsis" MaxLines="1" MaxWidth="420"
+                                VerticalAlignment="Center" />
+                            <Border Padding="6,2" CornerRadius="5" VerticalAlignment="Center"
+                                Background="#24FFFFFF" BorderBrush="#35FFFFFF" BorderThickness="1"
+                                Visibility="{x:Bind local:Formats.Visible(Player.HasPayLabel), Mode=OneWay}">
+                                <TextBlock Text="{x:Bind Player.PayLabel, Mode=OneWay}" FontSize="12"
+                                    FontWeight="SemiBold" Foreground="#CCFFFFFF" />
+                            </Border>
+                            <TextBlock Text="试听" Foreground="#7AFFFFFF" FontSize="13" VerticalAlignment="Center"
+                                Visibility="{x:Bind local:Formats.Visible(Player.IsAudition), Mode=OneWay}" />
+                        </StackPanel>
+                        <TextBlock x:Name="FullscreenArtistText" Text="{x:Bind Player.ArtistText, Mode=OneWay}"
+                            FontSize="20" Foreground="#B3FFFFFF" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    </StackPanel>
+                    <Button x:Name="FullscreenFavoriteButton" Grid.Column="2" Width="44" Height="44" CornerRadius="22"
+                        MinWidth="0" MinHeight="0" Padding="0" Background="Transparent" BorderThickness="0"
+                        Foreground="#D9FFFFFF" VerticalAlignment="Center"
+                        IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                        Command="{x:Bind Player.ToggleFavoriteCommand}"
+                        AutomationProperties.Name="{x:Bind Player.Statistics.FavoriteAutomationName, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind Player.Statistics.FavoriteAutomationName, Mode=OneWay}">
+                        <Grid>
+                            <controls:Icon Data="{StaticResource IconHeart}" Size="22"
+                                Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.Statistics.IsFavorite), Mode=OneWay}" />
+                            <controls:Icon Data="{StaticResource IconHeartFilled}" Size="22"
+                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                Visibility="{x:Bind local:Formats.Visible(Player.Statistics.IsFavorite), Mode=OneWay}" />
+                        </Grid>
+                    </Button>
+                </Grid>
+
+                <!-- 右下角：核心播控（可常驻，与左下封面垂直居中对齐）+ 音量与扩展菜单（随 chrome 淡出） -->
+                <StackPanel x:Name="FullscreenBottomRightHost" Orientation="Horizontal" Spacing="20" Height="108"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,48,46">
+                    <StackPanel x:Name="FullscreenBottomRightTransport" Orientation="Horizontal" Spacing="26"
+                        VerticalAlignment="Center">
+                        <Button Width="48" Height="48" Style="{StaticResource PlayerBareIconButtonStyle}"
+                            Command="{x:Bind Player.PreviousCommand}"
+                            IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}"
+                            AutomationProperties.Name="上一首" ToolTipService.ToolTip="上一首">
+                            <controls:Icon x:Name="FullscreenPrevIcon" Data="{StaticResource IconPrevious}" Size="32" />
+                        </Button>
+                        <Button Style="{StaticResource PlayerBareIconButtonStyle}" Width="56" Height="56"
+                            Command="{x:Bind Player.TogglePlayPauseCommand}"
+                            IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                            AutomationProperties.Name="播放 / 暂停" ToolTipService.ToolTip="播放 / 暂停 (Space)">
+                            <Grid>
+                                <controls:Icon x:Name="FullscreenPlayIcon" Size="38" Data="{StaticResource IconPlay}"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.ShowPlayIcon), Mode=OneWay}" />
+                                <controls:Icon x:Name="FullscreenPauseIcon" Size="38" Data="{StaticResource IconPause}"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.ShowPauseIcon), Mode=OneWay}" />
+                                <ProgressRing Width="26" Height="26" Foreground="White"
+                                    IsActive="{x:Bind Player.IsLoading, Mode=OneWay}"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.IsLoading), Mode=OneWay}" />
+                            </Grid>
+                        </Button>
+                        <Button Width="48" Height="48" Style="{StaticResource PlayerBareIconButtonStyle}"
+                            Command="{x:Bind Player.NextCommand}"
+                            IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}"
+                            AutomationProperties.Name="下一首" ToolTipService.ToolTip="下一首">
+                            <controls:Icon x:Name="FullscreenNextIcon" Data="{StaticResource IconNext}" Size="32" />
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel x:Name="FullscreenBottomRightExtra" Orientation="Horizontal" Spacing="10"
+                        VerticalAlignment="Center">
+                        <controls:VolumeButton x:Name="FullscreenVolumeControl"
+                            ViewModel="{x:Bind Player, Mode=OneWay}" />
+                        <Button x:Name="FullscreenMoreButton" Width="44" Height="44" CornerRadius="22"
+                            Style="{StaticResource PlayerRoundIconButtonStyle}"
+                            AutomationProperties.Name="更多功能" ToolTipService.ToolTip="更多功能"
+                            Visibility="{x:Bind local:Formats.Visible(Player.HasTrack), Mode=OneWay}">
+                            <controls:Icon Data="{StaticResource IconMore}" Size="20" />
+                            <Button.Flyout>
+                                <Flyout x:Name="FullscreenMoreFlyout" Placement="Top"
+                                    Opening="OnFullscreenMoreFlyoutOpening"
+                                    Opened="OnFullscreenMoreFlyoutOpened"
+                                    Closed="OnFullscreenMoreFlyoutClosed">
+                                    <Flyout.FlyoutPresenterStyle>
+                                        <Style TargetType="FlyoutPresenter">
+                                            <Setter Property="MinWidth" Value="240" />
+                                            <Setter Property="Background" Value="{ThemeResource BowenAcrylicBrush}" />
+                                            <Setter Property="Padding" Value="6" />
+                                            <Setter Property="CornerRadius" Value="10" />
+                                        </Style>
+                                    </Flyout.FlyoutPresenterStyle>
+                                    <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Disabled"
+                                        VerticalScrollBarVisibility="Auto">
+                                        <StackPanel x:Name="FullscreenMorePanel" Spacing="2">
+                                            <Button Click="OnFullscreenPlayModeClick" Style="{StaticResource ShareMenuRowStyle}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid VerticalAlignment="Center">
+                                                        <controls:Icon Data="{StaticResource IconSequential}" Size="16"
+                                                            Visibility="{x:Bind local:Formats.Visible(Player.IsSequentialMode), Mode=OneWay}" />
+                                                        <controls:Icon Data="{StaticResource IconListLoop}" Size="16"
+                                                            Visibility="{x:Bind local:Formats.Visible(Player.IsListLoopMode), Mode=OneWay}" />
+                                                        <controls:Icon Data="{StaticResource IconSingleLoop}" Size="16"
+                                                            Visibility="{x:Bind local:Formats.Visible(Player.IsSingleLoopMode), Mode=OneWay}" />
+                                                        <controls:Icon Data="{StaticResource IconShuffle}" Size="16"
+                                                            Visibility="{x:Bind local:Formats.Visible(Player.IsShuffleMode), Mode=OneWay}" />
+                                                    </Grid>
+                                                    <TextBlock Grid.Column="1" Text="播放模式" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{x:Bind Player.PlayModeText, Mode=OneWay}"
+                                                        FontSize="12" Opacity="0.65" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Button Click="OnFullscreenQueueClick" Style="{StaticResource ShareMenuRowStyle}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <controls:Icon Data="{StaticResource IconQueue}" Size="16" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="播放列表" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Button Click="OnFullscreenCommentsClick" Style="{StaticResource ShareMenuRowStyle}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <controls:Icon Data="{StaticResource IconComment}" Size="16" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="评论" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{x:Bind Comments.BadgeText, Mode=OneWay}"
+                                                        FontSize="12" Opacity="0.65" VerticalAlignment="Center"
+                                                        Visibility="{x:Bind local:Formats.Visible(Comments.HasBadgeCount), Mode=OneWay}" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Button Click="OnFullscreenEffectsToggleClick" Style="{StaticResource ShareMenuRowStyle}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <controls:Icon Data="{StaticResource IconEqualizer}" Size="16" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="音效" VerticalAlignment="Center" />
+                                                    <controls:Icon x:Name="FullscreenEffectsChevron" Data="{StaticResource IconChevronDown}"
+                                                        Size="12" Opacity="0.65" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                            <Border x:Name="FullscreenEffectsHost" Padding="6,4" Visibility="Collapsed">
+                                                <controls:AudioEffectsPanel ViewModel="{x:Bind Effects}" />
+                                            </Border>
+
+                                            <Button Click="OnFullscreenQualityToggleClick" Style="{StaticResource ShareMenuRowStyle}"
+                                                IsEnabled="{x:Bind Player.CanChangeQuality, Mode=OneWay}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <controls:AudioQualityChip VerticalAlignment="Center"
+                                                        Label="{x:Bind Player.QualityLabel, Mode=OneWay}"
+                                                        Quality="{x:Bind Player.CurrentQuality, Mode=OneWay}" />
+                                                    <TextBlock Grid.Column="1" Text="音质" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{x:Bind Player.QualityText, Mode=OneWay}"
+                                                        FontSize="12" Opacity="0.65" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                            <Border x:Name="FullscreenQualityHost" Padding="4,2" Visibility="Collapsed">
+                                                <controls:AudioQualityPicker x:Name="FullscreenQualityPicker"
+                                                    ViewModel="{x:Bind Player}" SelectionRequested="OnFullscreenQualitySelected" />
+                                            </Border>
+
+                                            <Button Click="OnFullscreenCopyShareClick" Style="{StaticResource ShareMenuRowStyle}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <controls:Icon Data="{StaticResource IconShare}" Size="16" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="复制分享链接" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Button x:Name="FullscreenMakePosterButton" Click="OnFullscreenMakePosterClick"
+                                                Style="{StaticResource ShareMenuRowStyle}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <controls:Icon Data="{StaticResource IconNote}" Size="16" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="制作歌词海报" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Button Click="OnFullscreenMvClick" Style="{StaticResource ShareMenuRowStyle}"
+                                                Visibility="{x:Bind local:Formats.Visible(Player.HasMv), Mode=OneWay}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <controls:Icon Data="{StaticResource IconMv}" Size="16" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="播放 MV" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Border Height="1" Margin="8,4" Background="#1FFFFFFF" />
+
+                                            <controls:TrackActionsMenu x:Name="FullscreenMoreMenu"
+                                                CloseRequested="OnFullscreenMoreMenuCloseRequested"
+                                                Scope="Player" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
         </Grid>
         <!--
             歌词外观：与评论面板同一套浮层形态，从左侧滑出，盖住封面、让右侧歌词保持可见。
@@ -2191,6 +2474,87 @@
                                             ValueChanged="OnInactiveLineOpacityChanged" AutomationProperties.Name="未高亮歌词不透明度" />
                                         <TextBlock Grid.Column="2" Text="亮" Style="{StaticResource LyricsValueTextStyle}" />
                                     </Grid>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Spacing="10">
+                                <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="全屏专用样式" />
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="启用全屏专用样式" FontSize="{StaticResource FontSizeBody}"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                        <TextBlock Text="全屏时使用居中大歌词与四角浮层" FontSize="{StaticResource FontSizeCaption}"
+                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="FullscreenStyleToggle" Grid.Column="1"
+                                        MinWidth="0" OffContent="" OnContent=""
+                                        Toggled="OnFullscreenStyleToggled" AutomationProperties.Name="启用全屏专用样式" />
+                                </Grid>
+
+                                <StackPanel x:Name="FullscreenStyleOptionsPanel" Spacing="10">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="显示品牌标识" FontSize="{StaticResource FontSizeBody}"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <ToggleSwitch x:Name="FullscreenShowLogoToggle" Grid.Column="1"
+                                            MinWidth="0" OffContent="" OnContent=""
+                                            Toggled="OnFullscreenShowLogoToggled" AutomationProperties.Name="全屏显示品牌标识" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="静默保持曲目与播控" FontSize="{StaticResource FontSizeBody}"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <ToggleSwitch x:Name="FullscreenKeepChromeToggle" Grid.Column="1"
+                                            MinWidth="0" OffContent="" OnContent=""
+                                            Toggled="OnFullscreenKeepChromeToggled" AutomationProperties.Name="全屏静默保持曲目与播控" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="全屏歌词居中" FontSize="{StaticResource FontSizeBody}"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <ToggleSwitch x:Name="FullscreenCenterLyricsToggle" Grid.Column="1"
+                                            MinWidth="0" OffContent="" OnContent=""
+                                            Toggled="OnFullscreenCenterLyricsToggled" AutomationProperties.Name="全屏歌词居中" />
+                                    </Grid>
+                                    <StackPanel Spacing="6">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                <TextBlock Text="全屏字号倍率" FontSize="{StaticResource FontSizeBody}"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetFullscreenFontScaleClick"
+                                                    AutomationProperties.Name="恢复默认全屏字号倍率" ToolTipService.ToolTip="恢复默认">
+                                                    <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                </Button>
+                                            </StackPanel>
+                                            <TextBlock x:Name="FullscreenFontScaleValue" HorizontalAlignment="Right"
+                                                Style="{StaticResource LyricsValueTextStyle}" />
+                                        </Grid>
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="小" Style="{StaticResource LyricsValueTextStyle}" />
+                                            <Slider x:Name="FullscreenFontScaleSlider" Grid.Column="1" Minimum="85" Maximum="140"
+                                                StepFrequency="5" Style="{StaticResource LyricsSliderStyle}"
+                                                ValueChanged="OnFullscreenFontScaleChanged" AutomationProperties.Name="全屏字号倍率" />
+                                            <TextBlock Grid.Column="2" Text="大" Style="{StaticResource LyricsValueTextStyle}" />
+                                        </Grid>
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
