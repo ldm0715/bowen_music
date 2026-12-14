@@ -346,8 +346,9 @@
                     <ColumnDefinition Width="2*" />
                     <ColumnDefinition Width="3*" />
                 </Grid.ColumnDefinitions>
-                <Canvas x:Name="CoverDeck" Width="320" Height="320" HorizontalAlignment="Center" VerticalAlignment="Center"
+                <StackPanel x:Name="LeftStagePanel" HorizontalAlignment="Center" VerticalAlignment="Center"
                     Visibility="{x:Bind local:Formats.Visible(Player.HasTrack), Mode=OneWay}">
+                <Canvas x:Name="CoverDeck" Width="320" Height="320" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <controls:AlbumCoverReflection x:Name="ReflectionView" Width="320" Height="176" Canvas.Top="322"
                         Opacity="0.25" CoverUri="{x:Bind Player.CurrentCoverUri, Mode=OneWay}" />
                     <!--
@@ -1028,7 +1029,190 @@
                         <Ellipse x:Name="TonearmPivot" Width="18" Height="18" Fill="#F0F0F0" Tapped="OnTonearmTapped" />
                     </Canvas>
                 </Canvas>
-                <Grid Grid.Column="1" Margin="0,0,0,4">
+                <!-- Apple Music 样式左侧卡片的曲目信息、进度与核心播控区 -->
+                <StackPanel x:Name="AppleMusicCard" Width="320" Margin="0,20,0,0" Spacing="12"
+                    HorizontalAlignment="Center" Visibility="Collapsed">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <Grid HorizontalAlignment="Left" ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="AppleTitleText" Grid.Column="0"
+                                    Text="{x:Bind Player.Title, Mode=OneWay}"
+                                    FontSize="18" FontWeight="SemiBold" Foreground="#F5FFFFFF"
+                                    TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center" />
+                                <Border Grid.Column="1" Padding="5,1" CornerRadius="4" VerticalAlignment="Center"
+                                    Background="#24FFFFFF" BorderBrush="#35FFFFFF" BorderThickness="1"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.HasPayLabel), Mode=OneWay}">
+                                    <TextBlock Text="{x:Bind Player.PayLabel, Mode=OneWay}" FontSize="10"
+                                        FontWeight="SemiBold" Foreground="#CCFFFFFF" />
+                                </Border>
+                                <TextBlock Grid.Column="2" Text="试听" Foreground="#7AFFFFFF" FontSize="11"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.IsAudition), Mode=OneWay}" />
+                            </Grid>
+                            <TextBlock x:Name="AppleArtistText" Text="{x:Bind Player.ArtistText, Mode=OneWay}"
+                                FontSize="14" Foreground="#A6FFFFFF"
+                                TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button x:Name="AppleFavoriteButton" Width="32" Height="32" CornerRadius="16"
+                                MinWidth="0" MinHeight="0" Padding="0" Background="#1FFFFFFF" BorderThickness="0"
+                                Foreground="#E6FFFFFF"
+                                IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                                Command="{x:Bind Player.ToggleFavoriteCommand}"
+                                AutomationProperties.Name="{x:Bind Player.Statistics.FavoriteAutomationName, Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind Player.Statistics.FavoriteAutomationName, Mode=OneWay}">
+                                <Grid>
+                                    <controls:Icon x:Name="AppleFavoriteIcon" Data="{StaticResource IconHeart}" Size="15"
+                                        Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.Statistics.IsFavorite), Mode=OneWay}" />
+                                    <controls:Icon x:Name="AppleFavoriteFilledIcon" Data="{StaticResource IconHeartFilled}" Size="15"
+                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                        Visibility="{x:Bind local:Formats.Visible(Player.Statistics.IsFavorite), Mode=OneWay}" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="AppleMoreButton" Width="32" Height="32" CornerRadius="16"
+                                MinWidth="0" MinHeight="0" Padding="0" Background="#1FFFFFFF" BorderThickness="0"
+                                Foreground="#E6FFFFFF"
+                                IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                                AutomationProperties.Name="更多" ToolTipService.ToolTip="更多">
+                                <controls:Icon x:Name="AppleMoreIcon" Data="{StaticResource IconMore}" Size="14" />
+                                <Button.Flyout>
+                                    <Flyout
+                                        x:Name="AppleMoreFlyout"
+                                        Closed="OnAppleMoreFlyoutClosed"
+                                        Opened="OnAppleMoreFlyoutOpened"
+                                        Opening="OnAppleMoreFlyoutOpening"
+                                        Placement="Bottom">
+                                        <Flyout.FlyoutPresenterStyle>
+                                            <Style TargetType="FlyoutPresenter">
+                                                <Setter Property="MinWidth" Value="0" />
+                                                <Setter Property="Background" Value="{ThemeResource BowenAcrylicBrush}" />
+                                                <Setter Property="Padding" Value="6" />
+                                                <Setter Property="CornerRadius" Value="8" />
+                                            </Style>
+                                        </Flyout.FlyoutPresenterStyle>
+                                        <controls:TrackActionsMenu
+                                            x:Name="AppleMoreMenu"
+                                            CloseRequested="OnAppleMoreMenuCloseRequested"
+                                            Scope="Player" />
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 卡片进度条与时间 -->
+                    <StackPanel Spacing="2">
+                        <Slider x:Name="ApplePositionSlider" MinWidth="0" Height="20" Padding="0"
+                            Maximum="{x:Bind Player.ProgressMaximum, Mode=OneWay}"
+                            Value="{x:Bind Player.PositionSeconds, Mode=OneWay}"
+                            ValueChanged="OnAppleProgressValueChanged"
+                            IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                            IsThumbToolTipEnabled="False"
+                            AutomationProperties.Name="播放进度">
+                            <Slider.Resources>
+                                <SolidColorBrush x:Key="SliderTrackFill" Color="#3DFFFFFF" />
+                                <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#4DFFFFFF" />
+                                <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#4DFFFFFF" />
+                                <SolidColorBrush x:Key="SliderTrackValueFill" Color="#E6FFFFFF" />
+                                <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="White" />
+                                <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="White" />
+                                <SolidColorBrush x:Key="SliderThumbBackground" Color="White" />
+                                <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="White" />
+                                <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="White" />
+                                <SolidColorBrush x:Key="SliderInnerThumbBackground" Color="White" />
+                                <SolidColorBrush x:Key="SliderInnerThumbBackgroundPointerOver" Color="White" />
+                                <SolidColorBrush x:Key="SliderInnerThumbBackgroundPressed" Color="White" />
+                                <x:Double x:Key="SliderTrackThemeHeight">6</x:Double>
+                                <x:Double x:Key="SliderHorizontalHeight">20</x:Double>
+                                <x:Double x:Key="SliderPreContentMargin">7</x:Double>
+                                <x:Double x:Key="SliderPostContentMargin">7</x:Double>
+                                <x:Double x:Key="SliderHorizontalThumbWidth">14</x:Double>
+                                <x:Double x:Key="SliderHorizontalThumbHeight">14</x:Double>
+                                <x:Double x:Key="SliderInnerThumbWidth">10</x:Double>
+                                <x:Double x:Key="SliderInnerThumbHeight">10</x:Double>
+                            </Slider.Resources>
+                        </Slider>
+                        <Grid>
+                            <TextBlock x:Name="AppleElapsedText" Text="0:00" FontSize="11"
+                                Foreground="#80FFFFFF" FontFamily="Cascadia Mono" HorizontalAlignment="Left" />
+                            <TextBlock x:Name="AppleRemainingText" Text="-0:00" FontSize="11"
+                                Foreground="#80FFFFFF" FontFamily="Cascadia Mono" HorizontalAlignment="Right" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- 核心播控：播放模式 / 上一首 / 播放暂停 / 下一首 / 播放列表 -->
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" AutomationProperties.Name="播放模式"
+                            Command="{x:Bind Player.CyclePlayModeCommand}"
+                            Style="{StaticResource PlayerBareIconButtonStyle}" Foreground="#99FFFFFF"
+                            ToolTipService.ToolTip="{x:Bind Player.PlayModeText, Mode=OneWay}">
+                            <Grid>
+                                <controls:Icon x:Name="AppleSequentialIcon" Data="{StaticResource IconSequential}" Size="18"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.IsSequentialMode), Mode=OneWay}" />
+                                <controls:Icon x:Name="AppleListLoopIcon" Data="{StaticResource IconListLoop}" Size="18"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.IsListLoopMode), Mode=OneWay}" />
+                                <controls:Icon x:Name="AppleSingleLoopIcon" Data="{StaticResource IconSingleLoop}" Size="18"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.IsSingleLoopMode), Mode=OneWay}" />
+                                <controls:Icon x:Name="AppleShuffleIcon" Data="{StaticResource IconShuffle}" Size="18"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.IsShuffleMode), Mode=OneWay}" />
+                            </Grid>
+                        </Button>
+                        <Button Grid.Column="2" Style="{StaticResource PlayerBareIconButtonStyle}"
+                            Command="{x:Bind Player.PreviousCommand}"
+                            IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}"
+                            AutomationProperties.Name="上一首" ToolTipService.ToolTip="上一首">
+                            <controls:Icon x:Name="ApplePreviousIcon" Data="{StaticResource IconPrevious}" Size="26" />
+                        </Button>
+                        <Button x:Name="ApplePlayPauseButton" Grid.Column="4" Width="48" Height="48"
+                            Style="{StaticResource PlayerBareIconButtonStyle}"
+                            Command="{x:Bind Player.TogglePlayPauseCommand}"
+                            IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                            AutomationProperties.Name="播放 / 暂停" ToolTipService.ToolTip="播放 / 暂停 (Space)">
+                            <Grid>
+                                <controls:Icon x:Name="ApplePlayIcon" Size="32" Data="{StaticResource IconPlay}"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.ShowPlayIcon), Mode=OneWay}" />
+                                <controls:Icon x:Name="ApplePauseIcon" Size="32" Data="{StaticResource IconPause}"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.ShowPauseIcon), Mode=OneWay}" />
+                                <ProgressRing x:Name="AppleLoadingRing" Width="24" Height="24" Foreground="White"
+                                    IsActive="{x:Bind Player.IsLoading, Mode=OneWay}"
+                                    Visibility="{x:Bind local:Formats.Visible(Player.IsLoading), Mode=OneWay}" />
+                            </Grid>
+                        </Button>
+                        <Button Grid.Column="6" Style="{StaticResource PlayerBareIconButtonStyle}"
+                            Command="{x:Bind Player.NextCommand}"
+                            IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}"
+                            AutomationProperties.Name="下一首" ToolTipService.ToolTip="下一首">
+                            <controls:Icon x:Name="AppleNextIcon" Data="{StaticResource IconNext}" Size="26" />
+                        </Button>
+                        <Button Grid.Column="8" AutomationProperties.Name="播放列表" Click="OnQueueClick"
+                            Style="{StaticResource PlayerBareIconButtonStyle}" Foreground="#99FFFFFF"
+                            ToolTipService.ToolTip="播放列表">
+                            <controls:Icon x:Name="AppleQueueIcon" Data="{StaticResource IconQueue}" Size="18" />
+                        </Button>
+                    </Grid>
+                </StackPanel>
+                </StackPanel>
+                <Grid x:Name="LyricsColumnHost" Grid.Column="1" Margin="0,0,0,4">
                     <ContentControl x:Name="CanvasHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
                     <!--
                         译文开关。原本挂在标题栏右端、与全屏并排；搬到歌词区域右下角，是因为
@@ -1095,7 +1279,7 @@
                     外观按钮只在歌词页出现。右侧放一颗等宽的透明占位，
                     抵消左侧新增的按钮与间距，播放/暂停才能继续落在窗口水平中线。
                 -->
-                <Grid Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid x:Name="TransportGroup" Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -1154,7 +1338,7 @@
                     </StackPanel>
                     <Border Grid.Column="2" Width="36" Margin="24,0,0,0" IsHitTestVisible="False" />
                 </Grid>
-                <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="8">
+                <StackPanel x:Name="LeftStatsDeck" Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="8">
                     <controls:TrackStatisticButton x:Name="FavoriteButton" Data="{StaticResource IconHeart}" ActiveData="{StaticResource IconHeartFilled}"
                         Foreground="#CCFFFFFF"
                         IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
@@ -1395,6 +1579,21 @@
                         x:Name="VolumeControl"
                         ViewModel="{x:Bind Player, Mode=OneWay}" />
                 </StackPanel>
+                <!-- Apple Music 模式下的底部极简浮条：与 MainStage 保持 2* / 3* 列比例，居中落在右侧歌词区正下方，避免压到左侧播控键 -->
+                <Grid Grid.Row="0" Grid.RowSpan="2" ColumnSpacing="28">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="3*" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="AppleBottomPill" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Padding="14,6" CornerRadius="22" Background="#66141820" BorderBrush="#24FFFFFF" BorderThickness="1"
+                        RenderTransformOrigin="0.5,0.5" Visibility="Collapsed">
+                        <Border.RenderTransform>
+                            <ScaleTransform x:Name="AppleBottomPillScale" ScaleX="1" ScaleY="1" />
+                        </Border.RenderTransform>
+                        <StackPanel x:Name="AppleBottomBarContent" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
                 <!--
                     第 1 行（原来的提示文字）**空着**：提示条已经收到外壳里那一个浮层上了，
                     见 MainWindow 的 NotificationBar。留着这一行是为了不动传输组的纵向位置 ——
@@ -1467,6 +1666,22 @@
                                 <TextBlock Text="字体" Style="{StaticResource LyricsSectionTitleStyle}"
                                     VerticalAlignment="Center" />
                                 <controls:FontPicker x:Name="LyricsFontPicker" Grid.Column="1" />
+                            </Grid>
+
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="样式" Style="{StaticResource LyricsSectionTitleStyle}"
+                                    VerticalAlignment="Center" />
+                                <ComboBox x:Name="LyricsPageLayoutCombo" Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    SelectionChanged="OnLyricsPageLayoutSelectionChanged"
+                                    AutomationProperties.Name="歌词页样式">
+                                    <ComboBoxItem Content="经典" />
+                                    <ComboBoxItem Content="Apple Music" />
+                                </ComboBox>
                             </Grid>
 
                             <Grid ColumnSpacing="12">

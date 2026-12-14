@@ -156,6 +156,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private bool _windowVisible = true;
     private bool _progressSeeking;
     private bool _keyboardSeeking;
+    private bool _appleProgressSeeking;
+    private bool _appleKeyboardSeeking;
+    private bool _appleProgressPointerOver;
+    private FrameworkElement? _appleProgressThumb;
+    private bool _bottomBarInAppleMode;
     private bool _chromeVisible = true;
     private readonly List<DispatcherQueueTimer> _entranceTimers = [];
     private int _entranceVersion;
@@ -337,6 +342,17 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         PositionSlider.Loaded += OnProgressLoaded;
         PositionSlider.GotFocus += (_, _) => UpdateProgressAppearance();
         PositionSlider.LostFocus += (_, _) => UpdateProgressAppearance();
+        ApplePositionSlider.AddHandler(PointerPressedEvent, new PointerEventHandler(OnAppleProgressPressed), true);
+        ApplePositionSlider.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnAppleProgressReleased), true);
+        ApplePositionSlider.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnAppleProgressReleased), true);
+        ApplePositionSlider.AddHandler(PointerCanceledEvent, new PointerEventHandler(OnAppleProgressCanceled), true);
+        ApplePositionSlider.AddHandler(KeyDownEvent, new KeyEventHandler(OnAppleProgressKeyDown), true);
+        ApplePositionSlider.AddHandler(KeyUpEvent, new KeyEventHandler(OnAppleProgressKeyUp), true);
+        ApplePositionSlider.AddHandler(PointerEnteredEvent, new PointerEventHandler(OnAppleProgressPointerEntered), true);
+        ApplePositionSlider.AddHandler(PointerExitedEvent, new PointerEventHandler(OnAppleProgressPointerExited), true);
+        ApplePositionSlider.Loaded += OnAppleProgressLoaded;
+        ApplePositionSlider.GotFocus += (_, _) => UpdateAppleProgressAppearance();
+        ApplePositionSlider.LostFocus += (_, _) => UpdateAppleProgressAppearance();
         // 音量滑条在弹层里，由控件自己管；这里只要跟着开合把控制台钉住。
         VolumeControl.PopupStateChanged += OnVolumePopupChanged;
         Loaded += (_, _) => UpdateLayoutSizing();
@@ -395,7 +411,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _lastTitle = Player.Title ?? "";
         _lastArtist = Player.ArtistText ?? "";
         ApplyBackgroundMode();
-        ApplyCoverStyle();
+        ApplyPageLayout();
         if (Lyrics.BackgroundMode == LyricsBackgroundMode.SolidColor && Lyrics.BackgroundColorAuto)
         {
             _ = RefreshSolidColorAsync();
@@ -427,7 +443,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         AppMotion.Reset(AppearanceOverlay);
         foreach (var element in new FrameworkElement[]
         {
-            LyricsTitleBar, HeadingHost, ControlDeck, PositionSlider, SpectrumHost, CanvasHost, CoverDeck,
+            LyricsTitleBar, HeadingHost, ControlDeck, PositionSlider, SpectrumHost, CanvasHost, CoverDeck, AppleMusicCard, AppleBottomPill,
         })
         {
             AppMotion.Reset(element);
@@ -453,10 +469,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
         var version = ++_entranceVersion;
         _entranceActive = true;
-        foreach (var element in new FrameworkElement[]
-        {
-            LyricsTitleBar, HeadingHost, ControlDeck, PositionSlider, SpectrumHost, CanvasHost,
-        })
+        var apple = Lyrics.PageLayout == LyricsPageLayout.AppleMusic;
+        FrameworkElement[] entranceTargets = apple
+            ? [LyricsTitleBar, ControlDeck, CanvasHost, AppleMusicCard]
+            : [LyricsTitleBar, HeadingHost, ControlDeck, PositionSlider, SpectrumHost, CanvasHost];
+        foreach (var element in entranceTargets)
         {
             AppMotion.Hide(element);
         }
@@ -469,13 +486,20 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         RevealAfter(version, 234, () =>
         {
             FadeInFrom(LyricsTitleBar, -8);
-            FadeInFrom(HeadingHost, -8);
+            if (!apple) FadeInFrom(HeadingHost, -8);
         });
         RevealAfter(version, 312, () =>
         {
             FadeInFrom(ControlDeck, 14);
-            FadeInFrom(PositionSlider, 14);
-            FadeInFrom(SpectrumHost, 14);
+            if (apple)
+            {
+                FadeInFrom(AppleMusicCard, 14);
+            }
+            else
+            {
+                FadeInFrom(PositionSlider, 14);
+                FadeInFrom(SpectrumHost, 14);
+            }
         });
         RevealAfter(version, 416, () => FadeInFrom(CanvasHost, 12));
         RevealAfter(version, 560, () =>
@@ -591,8 +615,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _shareFlyoutOpen = false;
         CloseAppearance(restoreFocus: false, immediate: true);
         MoreFlyout.Hide();
+        AppleMoreFlyout.Hide();
         ShareFlyout.Hide();
         _progressSeeking = _keyboardSeeking = false;
+        _appleProgressSeeking = _appleKeyboardSeeking = false;
         Player.IsSeeking = false;
         Lyrics.IsOpen = false;
         // 只降档位、不重取图：重取时缓存未命中会让播放条封面空一截（见 PlayerViewModel 的说明）。
@@ -765,9 +791,24 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void UpdateLayoutSizing()
     {
         if (_window.IsRenderingSuspended || ActualWidth <= 0 || ActualHeight <= 0) return;
-        var availableHeight = Math.Max(140, MainStage.ActualHeight / 1.8);
-        var size = Math.Max(140, Math.Min(Math.Min(ActualHeight * 0.45, ActualWidth * 0.4 - 84), availableHeight));
-        size = Math.Min(size, 580);
+        double size;
+        if (Lyrics.PageLayout == LyricsPageLayout.AppleMusic)
+        {
+            // Apple Music 布局下左侧封面与下方操作区按窗口尺寸协同缩放，避免放大窗口后显得过小。
+            var stageHeight = Math.Max(MainStage.ActualHeight, ActualHeight - 72);
+            var maxByWidth = Math.Max(180, ActualWidth * 0.38 - 56);
+            var preliminary = Math.Clamp(Math.Min(maxByWidth, (stageHeight - 48) * 0.66), 180, 540);
+            var preliminaryScale = Math.Clamp(preliminary / 320.0, 0.9, 1.35);
+            var cardHeight = 188 * preliminaryScale;
+            size = Math.Clamp(Math.Min(maxByWidth, stageHeight - cardHeight - 56), 160, 540);
+            UpdateAppleMusicCardSizing(size);
+        }
+        else
+        {
+            var availableHeight = Math.Max(140, MainStage.ActualHeight / 1.8);
+            size = Math.Max(140, Math.Min(Math.Min(ActualHeight * 0.45, ActualWidth * 0.4 - 84), availableHeight));
+            size = Math.Min(size, 580);
+        }
         CoverDeck.Width = CoverDeck.Height = size;
         ReflectionView.Width = size;
         ReflectionView.Height = size * 0.55;
@@ -824,6 +865,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         {
             UpdateMp3Screen();
             UpdateCassetteTapeAmount();
+            UpdateAppleMusicTime();
         }
         if (args.PropertyName == nameof(PlayerViewModel.CurrentTrackId))
         {
@@ -832,6 +874,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             // 菜单里那一批动作要跟着曲目换。顺手把菜单收起来 ——
             // 留着它就会出现「菜单里的歌和正在播的歌对不上」。
             MoreFlyout.Hide();
+            AppleMoreFlyout.Hide();
             RebuildTrackMenu();
 
             if (Player.CurrentTrackId is > 0) _ = Comments.LoadBadgeAsync(Player.CurrentTrackId.Value);
@@ -957,6 +1000,102 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         if (sender is Button { Content: Microsoft.UI.Xaml.Shapes.Path path }) path.Fill = _mp3SectorBrush;
     }
 
+    /// <summary>切换歌词页整体布局：经典与 Apple Music 互斥，共用同一批底层控件与 Flyout。</summary>
+    private void ApplyPageLayout()
+    {
+        var apple = Lyrics.PageLayout == LyricsPageLayout.AppleMusic;
+        MoreFlyout.Hide();
+        AppleMoreFlyout.Hide();
+
+        HeadingHost.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        SpectrumHost.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        PositionSlider.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        AppleMusicCard.Visibility = apple ? Visibility.Visible : Visibility.Collapsed;
+
+        Grid.SetRowSpan(MainStage, apple ? 2 : 1);
+        MainStage.Margin = apple ? new Thickness(40, 0, 32, 0) : new Thickness(32, 0, 24, 80);
+        ControlDeck.Margin = apple ? new Thickness(24, 0, 24, 12) : new Thickness(24, 17, 24, 8);
+
+        TransportGroup.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        LeftStatsDeck.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        VolumeDeck.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        AppleBottomPill.Visibility = apple ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_bottomBarInAppleMode != apple)
+        {
+            if (apple)
+            {
+                TransportGroup.Children.Remove(AppearanceButton);
+                LyricsColumnHost.Children.Remove(TranslationButton);
+                LeftStatsDeck.Children.Remove(ShareButton);
+                VolumeDeck.Children.Remove(MvButton);
+                VolumeDeck.Children.Remove(CommentsButton);
+                VolumeDeck.Children.Remove(EffectsButton);
+                VolumeDeck.Children.Remove(QualityButton);
+                VolumeDeck.Children.Remove(VolumeControl);
+
+                AppearanceButton.Margin = new Thickness(0);
+                TranslationButton.HorizontalAlignment = HorizontalAlignment.Center;
+                TranslationButton.VerticalAlignment = VerticalAlignment.Center;
+                TranslationButton.Margin = new Thickness(0);
+                AppleBottomBarContent.Children.Add(AppearanceButton);
+                AppleBottomBarContent.Children.Add(TranslationButton);
+                AppleBottomBarContent.Children.Add(ShareButton);
+                AppleBottomBarContent.Children.Add(MvButton);
+                AppleBottomBarContent.Children.Add(CommentsButton);
+                AppleBottomBarContent.Children.Add(EffectsButton);
+                AppleBottomBarContent.Children.Add(QualityButton);
+                AppleBottomBarContent.Children.Add(VolumeControl);
+            }
+            else
+            {
+                AppleBottomBarContent.Children.Clear();
+
+                AppearanceButton.Margin = new Thickness(0, 0, 24, 0);
+                Grid.SetColumn(AppearanceButton, 0);
+                TransportGroup.Children.Insert(0, AppearanceButton);
+                TranslationButton.HorizontalAlignment = HorizontalAlignment.Right;
+                TranslationButton.VerticalAlignment = VerticalAlignment.Bottom;
+                TranslationButton.Margin = new Thickness(0, 0, 16, 0);
+                LyricsColumnHost.Children.Insert(1, TranslationButton);
+                LeftStatsDeck.Children.Insert(1, ShareButton);
+                VolumeDeck.Children.Add(MvButton);
+                VolumeDeck.Children.Add(CommentsButton);
+                VolumeDeck.Children.Add(EffectsButton);
+                VolumeDeck.Children.Add(QualityButton);
+                VolumeDeck.Children.Add(VolumeControl);
+            }
+            _bottomBarInAppleMode = apple;
+        }
+
+        ApplyCoverStyle();
+        SyncTranslationButtonVisibility();
+        _canvas.SetActiveLineLift(apple);
+        if (!_entranceActive)
+        {
+            if (apple)
+            {
+                AppMotion.Reset(AppleMusicCard);
+                AnimateAppleBottomPill(_chromeVisible);
+            }
+            else
+            {
+                AppMotion.Reset(AppleBottomPill);
+                AppleBottomPillScale.ScaleX = AppleBottomPillScale.ScaleY = 1;
+                ElementCompositionPreview.GetElementVisual(HeadingHost).Opacity = _chromeVisible ? 1f : 0f;
+                ElementCompositionPreview.GetElementVisual(PositionSlider).Opacity = _chromeVisible ? 1f : 0.25f;
+                ElementCompositionPreview.GetElementVisual(SpectrumHost).Opacity = _chromeVisible ? 1f : 0.25f;
+            }
+        }
+        else if (!apple)
+        {
+            AppMotion.Reset(AppleBottomPill);
+            AppleBottomPillScale.ScaleX = AppleBottomPillScale.ScaleY = 1;
+        }
+        UpdateLayoutSizing();
+        UpdateAppleMusicTime();
+    }
+
     /// <summary>切封面样式：方形卡片、黑胶唱片与随身听三者互斥，共用同一个 DetailCover。</summary>
     /// <remarks>
     /// 不换图片实例、不隐藏 DetailCover —— 共享封面动画靠这个元素测量起点与落点。
@@ -982,7 +1121,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         VinylDisc.Visibility = vinyl ? Visibility.Visible : Visibility.Collapsed;
         VinylSpindle.Visibility = vinyl ? Visibility.Visible : Visibility.Collapsed;
         TonearmHost.Visibility = vinyl ? Visibility.Visible : Visibility.Collapsed;
-        ReflectionView.Visibility = vinyl || mp3 || cassette ? Visibility.Collapsed : Visibility.Visible;
+        var hideReflection = vinyl || mp3 || cassette || Lyrics.PageLayout == LyricsPageLayout.AppleMusic;
+        ReflectionView.Visibility = hideReflection ? Visibility.Collapsed : Visibility.Visible;
         Mp3DeviceBack.Visibility = mp3 ? Visibility.Visible : Visibility.Collapsed;
         CassetteDeviceBack.Visibility = cassette ? Visibility.Visible : Visibility.Collapsed;
         CassetteDeviceFront.Visibility = cassette ? Visibility.Visible : Visibility.Collapsed;
@@ -1737,9 +1877,16 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         {
             var visual = ElementCompositionPreview.GetElementVisual(element);
             using var animation = visual.Compositor.CreateScalarKeyFrameAnimation();
-            animation.InsertKeyFrame(1, visible ? 1 : 0);
-            animation.Duration = TimeSpan.FromMilliseconds(280);
+            using var easing = visual.Compositor.CreateCubicBezierEasingFunction(
+                visible ? new Vector2(0.16f, 1f) : new Vector2(0.4f, 0f),
+                visible ? new Vector2(0.3f, 1f) : new Vector2(1f, 1f));
+            animation.InsertKeyFrame(1, visible ? 1 : 0, easing);
+            animation.Duration = TimeSpan.FromMilliseconds(visible ? 300 : 240);
             visual.StartAnimation("Opacity", animation);
+        }
+        if (Lyrics.PageLayout == LyricsPageLayout.AppleMusic)
+        {
+            AnimateAppleBottomPill(visible);
         }
         foreach (var element in new FrameworkElement[] { PositionSlider, SpectrumHost })
         {
@@ -1908,7 +2055,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     /// 复用它只会带来「菜单还挂着上一首」这类问题。装配点与曲目行那颗是同一个。
     /// </remarks>
     private void RebuildTrackMenu()
-        => MoreMenu.ViewModel = Player.CurrentTrack is { } track ? _trackActions.Create(track) : null;
+    {
+        var track = Player.CurrentTrack;
+        MoreMenu.ViewModel = track is not null ? _trackActions.Create(track) : null;
+        AppleMoreMenu.ViewModel = track is not null ? _trackActions.Create(track) : null;
+    }
 
     /// <remarks>
     /// ★ <b>Flyout 是 popup，不受 <c>SetChromeVisibility</c> 管</b> —— 不把它算进
@@ -1945,6 +2096,24 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         MoreMenu.Reset();
         ScheduleChromeHide();
     }
+
+    private void OnAppleMoreFlyoutOpening(object? sender, object e)
+    {
+        _moreFlyoutOpen = true;
+        AppleMoreMenu.Initialize();
+        ApplyFlyoutTheme(AppleMoreMenu);
+    }
+
+    private void OnAppleMoreFlyoutOpened(object? sender, object e) => ApplyFlyoutTheme(AppleMoreMenu);
+
+    private void OnAppleMoreFlyoutClosed(object? sender, object e)
+    {
+        _moreFlyoutOpen = false;
+        AppleMoreMenu.Reset();
+        ScheduleChromeHide();
+    }
+
+    private void OnAppleMoreMenuCloseRequested(object? sender, EventArgs e) => AppleMoreFlyout.Hide();
 
     /// <remarks>
     /// 与「更多」同一套 popup 守卫：面板开着时控制台不能自己淡出，
@@ -2107,9 +2276,12 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     /// </para>
     /// </remarks>
     private void SyncTranslationButtonVisibility()
-        => TranslationButton.Visibility = _chromeVisible && !_window.IsLyricsFullscreen && Lyrics.HasTranslation
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+    {
+        var visible = Lyrics.PageLayout == LyricsPageLayout.AppleMusic
+            ? Lyrics.HasTranslation
+            : _chromeVisible && !_window.IsLyricsFullscreen && Lyrics.HasTranslation;
+        TranslationButton.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     // ── 歌词外观面板 ────────────────────────────────────────────────────────
 
@@ -2651,6 +2823,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         try
         {
             LyricsFontPicker.SelectedIndex = FontIndexOf(Lyrics.FontFamily);
+            LyricsPageLayoutCombo.SelectedIndex = Lyrics.PageLayout == LyricsPageLayout.AppleMusic ? 1 : 0;
             TranslationSettingsPanel.Visibility = Lyrics.HasTranslation
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -2735,6 +2908,14 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     {
         if (_syncingAppearance || !_appearanceOpen) return;
         Lyrics.SetFontFamily(FontNameAt(LyricsFontPicker.SelectedIndex));
+    }
+
+    private void OnLyricsPageLayoutSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetPageLayout(LyricsPageLayoutCombo.SelectedIndex == 1
+            ? LyricsPageLayout.AppleMusic
+            : LyricsPageLayout.Default);
     }
 
     private void OnLyricsCoverStyleSelectionChanged(object sender, SelectionChangedEventArgs args)
@@ -3211,11 +3392,19 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _canvas.SetHorizontalOffsetPercent(Lyrics.HorizontalOffsetPercent);
         _canvas.SetVerticalOffsetPercent(Lyrics.VerticalOffsetPercent);
         _canvas.SetHighlightColor(ToColor(Lyrics.HighlightColorArgb));
+        _canvas.SetActiveLineLift(Lyrics.PageLayout == LyricsPageLayout.AppleMusic);
     }
 
     /// <summary>译文按钮与歌词外观都由 ViewModel 驱动，任一变化都要重画。</summary>
     private void OnLyricsChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(LyricsViewModel.PageLayout))
+        {
+            ApplyPageLayout();
+            if (_appearanceOpen) SyncAppearanceControls();
+            return;
+        }
+
         if (args.PropertyName is nameof(LyricsViewModel.HasTranslation) or nameof(LyricsViewModel.ShowTranslation))
         {
             SyncTranslation();
@@ -3311,7 +3500,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     }
     private void OnPlayPauseInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (Comments.IsOpen || PositionSlider.FocusState == FocusState.Keyboard || VolumeControl.IsPopupOpen) return;
+        if (Comments.IsOpen || PositionSlider.FocusState == FocusState.Keyboard
+            || ApplePositionSlider.FocusState == FocusState.Keyboard || VolumeControl.IsPopupOpen) return;
         Player.TogglePlayPauseCommand.Execute(null);
         ShowChrome();
         args.Handled = true;
@@ -3439,5 +3629,164 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             8, Math.Max(8, XamlRoot.Size.Width - size.Width - 8)) - hostOrigin.X;
         ProgressTimePopup.VerticalOffset = Math.Max(0, origin.Y - size.Height - 8) - hostOrigin.Y;
         ProgressTimePopup.IsOpen = true;
+    }
+
+    private void OnAppleProgressPressed(object sender, PointerRoutedEventArgs args)
+    {
+        if (!args.GetCurrentPoint(ApplePositionSlider).Properties.IsLeftButtonPressed) return;
+        _appleProgressSeeking = true;
+        Player.IsSeeking = true;
+        UpdateAppleProgressAppearance();
+        UpdateAppleMusicTime();
+    }
+
+    private void OnAppleProgressReleased(object sender, PointerRoutedEventArgs args)
+    {
+        if (!_appleProgressSeeking) return;
+        _appleProgressSeeking = false;
+        _ = Player.SeekToAsync(ApplePositionSlider.Value);
+        UpdateAppleProgressAppearance();
+        UpdateAppleMusicTime();
+    }
+
+    private void OnAppleProgressCanceled(object sender, PointerRoutedEventArgs args)
+    {
+        _appleProgressSeeking = false;
+        Player.IsSeeking = false;
+        UpdateAppleProgressAppearance();
+        UpdateAppleMusicTime();
+    }
+
+    private void OnAppleProgressKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key is VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down
+            or VirtualKey.Home or VirtualKey.End or VirtualKey.PageUp or VirtualKey.PageDown)
+        {
+            _appleKeyboardSeeking = true;
+            Player.IsSeeking = true;
+            UpdateAppleProgressAppearance();
+            UpdateAppleMusicTime();
+        }
+    }
+
+    private void OnAppleProgressKeyUp(object sender, KeyRoutedEventArgs args)
+    {
+        if (!_appleKeyboardSeeking) return;
+        _appleKeyboardSeeking = false;
+        _ = Player.SeekToAsync(ApplePositionSlider.Value);
+        UpdateAppleProgressAppearance();
+        UpdateAppleMusicTime();
+    }
+
+    private void OnAppleProgressLoaded(object sender, RoutedEventArgs args)
+    {
+        ApplePositionSlider.ApplyTemplate();
+        _appleProgressThumb = FindTemplatePart<FrameworkElement>(ApplePositionSlider, "HorizontalThumb");
+        UpdateAppleProgressAppearance();
+    }
+
+    private void OnAppleProgressPointerEntered(object sender, PointerRoutedEventArgs args)
+    {
+        _appleProgressPointerOver = true;
+        UpdateAppleProgressAppearance();
+    }
+
+    private void OnAppleProgressPointerExited(object sender, PointerRoutedEventArgs args)
+    {
+        _appleProgressPointerOver = false;
+        UpdateAppleProgressAppearance();
+    }
+
+    private void OnAppleProgressValueChanged(object sender, RangeBaseValueChangedEventArgs args)
+    {
+        if (_chromeTimer is null) return;
+        if (_appleProgressSeeking || _appleKeyboardSeeking) UpdateAppleMusicTime();
+    }
+
+    private void UpdateAppleProgressAppearance()
+    {
+        if (_appleProgressThumb is null) return;
+        var active = _appleProgressPointerOver || _appleProgressSeeking || _appleKeyboardSeeking
+            || ApplePositionSlider.FocusState == FocusState.Keyboard;
+        _appleProgressThumb.Opacity = active ? 1 : 0;
+    }
+
+    private void UpdateAppleMusicCardSizing(double coverSize)
+    {
+        var scale = Math.Clamp(coverSize / 320.0, 0.9, 1.35);
+        AppleMusicCard.Width = coverSize;
+        AppleMusicCard.Margin = new Thickness(0, Math.Round(20 * scale), 0, 0);
+        AppleMusicCard.Spacing = Math.Round(12 * scale);
+
+        AppleTitleText.FontSize = Math.Round(18 * scale);
+        AppleArtistText.FontSize = Math.Round(14 * scale);
+
+        var actionButtonSize = Math.Round(32 * scale);
+        var actionCorner = new CornerRadius(actionButtonSize / 2);
+        AppleFavoriteButton.Width = AppleFavoriteButton.Height = actionButtonSize;
+        AppleFavoriteButton.CornerRadius = actionCorner;
+        AppleMoreButton.Width = AppleMoreButton.Height = actionButtonSize;
+        AppleMoreButton.CornerRadius = actionCorner;
+
+        var favoriteIconSize = Math.Round(15 * scale);
+        AppleFavoriteIcon.Size = AppleFavoriteFilledIcon.Size = favoriteIconSize;
+        AppleMoreIcon.Size = Math.Round(14 * scale);
+
+        var timeFontSize = Math.Round(11 * scale);
+        AppleElapsedText.FontSize = AppleRemainingText.FontSize = timeFontSize;
+
+        var minorIconSize = Math.Round(18 * scale);
+        AppleSequentialIcon.Size = AppleListLoopIcon.Size = AppleSingleLoopIcon.Size = AppleShuffleIcon.Size = minorIconSize;
+        AppleQueueIcon.Size = minorIconSize;
+
+        var skipIconSize = Math.Round(26 * scale);
+        ApplePreviousIcon.Size = AppleNextIcon.Size = skipIconSize;
+
+        var playButtonSize = Math.Round(48 * scale);
+        ApplePlayPauseButton.Width = ApplePlayPauseButton.Height = playButtonSize;
+        var playIconSize = Math.Round(32 * scale);
+        ApplePlayIcon.Size = ApplePauseIcon.Size = playIconSize;
+        AppleLoadingRing.Width = AppleLoadingRing.Height = Math.Round(24 * scale);
+
+        var pillScale = Math.Clamp(0.95 + (scale - 0.9) * 0.6, 0.95, 1.22);
+        AppleBottomPillScale.ScaleX = AppleBottomPillScale.ScaleY = pillScale;
+        var padX = Math.Round(14 * pillScale);
+        var padY = Math.Round(6 * pillScale);
+        AppleBottomPill.Padding = new Thickness(padX, padY, padX, padY);
+        AppleBottomBarContent.Spacing = Math.Round(12 * pillScale);
+    }
+
+    private void AnimateAppleBottomPill(bool visible)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(AppleBottomPill, true);
+        var visual = ElementCompositionPreview.GetElementVisual(AppleBottomPill);
+        var target = visible ? Vector3.Zero : new Vector3(0, 20, 0);
+        if (!AppMotion.IsEnabled)
+        {
+            visual.StopAnimation("Translation");
+            visual.Properties.InsertVector3("Translation", target);
+            return;
+        }
+
+        using var animation = visual.Compositor.CreateVector3KeyFrameAnimation();
+        using var easing = visual.Compositor.CreateCubicBezierEasingFunction(
+            visible ? new Vector2(0.16f, 1f) : new Vector2(0.4f, 0f),
+            visible ? new Vector2(0.3f, 1f) : new Vector2(1f, 1f));
+        animation.InsertKeyFrame(1, target, easing);
+        animation.Duration = TimeSpan.FromMilliseconds(visible ? 300 : 240);
+        visual.StartAnimation("Translation", animation);
+    }
+
+    private void UpdateAppleMusicTime()
+    {
+        if (Lyrics.PageLayout != LyricsPageLayout.AppleMusic) return;
+        var duration = Math.Max(0, Player.DurationSeconds);
+        var current = _appleProgressSeeking || _appleKeyboardSeeking
+            ? ApplePositionSlider.Value
+            : Player.PositionSeconds;
+        var elapsed = Math.Clamp(current, 0, duration > 0 ? duration : Math.Max(0, current));
+        var remaining = Math.Max(0, duration - elapsed);
+        AppleElapsedText.Text = Formats.Seconds(elapsed);
+        AppleRemainingText.Text = $"-{Formats.Seconds(remaining)}";
     }
 }

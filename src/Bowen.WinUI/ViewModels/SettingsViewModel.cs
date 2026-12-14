@@ -98,6 +98,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         PlayModeOptions = [.. PlayModes.Select(mode => mode.DisplayName())];
         ColorOptions = [.. DesktopLyricsSettings.Palette.Select(entry => entry.Name)];
         AlignmentOptions = ["两句都居中", "上行居左 · 下行居右"];
+        LyricsPageLayoutOptions = ["经典", "Apple Music"];
 
         // 选项本身按「读起来就是当前状态」写，不再用「列表显示方式」这种带默认暗示的开关文案。
         ListDisplayOptions = ["行列表", "封面卡片"];
@@ -152,6 +153,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<string> ColorOptions { get; }
 
     public IReadOnlyList<string> AlignmentOptions { get; }
+
+    public IReadOnlyList<string> LyricsPageLayoutOptions { get; }
 
     public IReadOnlyList<string> ListDisplayOptions { get; }
 
@@ -257,6 +260,22 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial int DesktopLyricsFontIndex { get; set; }
+
+    /// <summary>全屏歌词页整体布局样式，给下拉框用的下标。0 = 经典，1 = Apple Music。</summary>
+    public int LyricsPageLayoutIndex
+    {
+        get => (int)Lyrics.PageLayout;
+        set
+        {
+            if (_syncing)
+            {
+                return;
+            }
+
+            Lyrics.SetPageLayout((LyricsPageLayout)value);
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// 列表 / 卡片，给下拉框用的下标。<b>0 = 行列表，1 = 封面卡片</b>（枚举顺序即下标）。
@@ -431,6 +450,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(ListDisplayIndex));
             OnPropertyChanged(nameof(QuickActionsLayoutIndex));
             OnPropertyChanged(nameof(DetailHeaderStyleIndex));
+            OnPropertyChanged(nameof(LyricsPageLayoutIndex));
             OnPropertyChanged(nameof(DefaultShowTranslation));
             OnPropertyChanged(nameof(DesktopLyricsRowsEnabled));
             OnPropertyChanged(nameof(DesktopLyricsAlignmentEnabled));

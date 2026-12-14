@@ -494,6 +494,14 @@
                         <TextBlock Style="{StaticResource BowenSettingsGroupTitle}" Text="歌词" />
                         <Border Style="{StaticResource BowenSettingsCard}">
                             <StackPanel>
+                                <controls:SettingsRow Description="全屏歌词页的布局与高亮风格，在歌词外观面板里也可随时切换" Header="歌词页样式">
+                                    <controls:SettingsRow.RightContent>
+                                        <ComboBox
+                                            ItemsSource="{x:Bind ViewModel.LyricsPageLayoutOptions}"
+                                            SelectedIndex="{x:Bind ViewModel.LyricsPageLayoutIndex, Mode=TwoWay}" />
+                                    </controls:SettingsRow.RightContent>
+                                </controls:SettingsRow>
+                                <Border Style="{StaticResource BowenSettingsRowDivider}" />
                                 <controls:SettingsRow Description="歌词带译文时默认一起显示，歌词页那颗按钮仍可临时改" Header="默认显示译文">
                                     <controls:SettingsRow.RightContent>
                                         <ToggleSwitch

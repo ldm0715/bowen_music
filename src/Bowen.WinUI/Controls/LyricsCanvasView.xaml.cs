@@ -37,6 +37,7 @@ public sealed partial class LyricsCanvasView : UserControl
     private string _fontFamily = "";
     private double _lineGap = LyricsSettings.DefaultLineGap;
     private bool _syncTranslationHighlight = true;
+    private bool _activeLineLift;
     private double _translationFontScale = LyricsSettings.DefaultTranslationFontScale;
     private double _translationLineGap = LyricsSettings.DefaultTranslationLineGap;
     private double _edgeBlurRatio = LyricsSettings.DefaultEdgeBlurRatio;
@@ -159,6 +160,14 @@ public sealed partial class LyricsCanvasView : UserControl
         if (_syncTranslationHighlight == enabled) return;
         _syncTranslationHighlight = enabled;
         _renderLoop?.Send(renderer => renderer.SetSyncTranslationHighlight(enabled));
+    }
+
+    /// <summary>切换当前行高亮浮起与柔和辉光。只改绘制方式，不重排。</summary>
+    public void SetActiveLineLift(bool enabled)
+    {
+        if (_activeLineLift == enabled) return;
+        _activeLineLift = enabled;
+        _renderLoop?.Send(renderer => renderer.SetActiveLineLift(enabled));
     }
 
     /// <summary>切换译文大小。渲染线程收到后整份文档重排。</summary>
@@ -320,6 +329,7 @@ public sealed partial class LyricsCanvasView : UserControl
         loop.Send(renderer => renderer.SetFontFamily(_fontFamily));
         loop.Send(renderer => renderer.SetLineGap(_lineGap));
         loop.Send(renderer => renderer.SetSyncTranslationHighlight(_syncTranslationHighlight));
+        loop.Send(renderer => renderer.SetActiveLineLift(_activeLineLift));
         loop.Send(renderer => renderer.SetTranslationFontScale(_translationFontScale));
         loop.Send(renderer => renderer.SetTranslationLineGap(_translationLineGap));
         loop.Send(renderer => renderer.SetEdgeBlurRatio(_edgeBlurRatio));

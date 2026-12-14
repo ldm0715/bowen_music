@@ -70,4 +70,11 @@ public sealed record LyricsRenderSettings
     public double LongSyllableScale { get; init; } = 1.08;
     public double LongSyllableGlowRatio { get; init; } = 0.14;
     public double FloatRatio { get; init; } = 0.055;
+
+    /// <summary>当前行高亮浮起开关：Apple Music 样式下开启，提供整行微放大、上浮与柔和辉光。</summary>
+    public bool ActiveLineLiftEnabled { get; set; }
+    public double ActiveLineLiftScale { get; init; } = 1.03;
+    public double ActiveLineLiftPixels { get; init; } = 2.5;
+    public double ActiveLineGlowRatio { get; init; } = 0.10;
+    public float ActiveLineGlowOpacity { get; init; } = 0.26f;
 }

@@ -44,6 +44,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.Equal(string.Empty, loaded.MiniPlayerFontFamily);
         Assert.Equal(LyricsSettings.DefaultFontSize, loaded.FontSize);
         Assert.Equal(LyricsAlignment.Left, loaded.Alignment);
+        Assert.Equal(LyricsPageLayout.Default, loaded.PageLayout);
         Assert.Equal(LyricsSettings.DefaultHighlightColor, loaded.HighlightColorArgb);
         Assert.Equal(LyricsSettings.DefaultLineGap, loaded.LineGap);
         Assert.True(loaded.SyncTranslationHighlight);
@@ -78,6 +79,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
             MiniPlayerFontFamily = "SimSun",
             FontSize = 56,
             Alignment = LyricsAlignment.Center,
+            PageLayout = LyricsPageLayout.AppleMusic,
             HighlightColorArgb = 0xFF4D9CFF,
             LineGap = 0,
             SyncTranslationHighlight = false,
@@ -108,6 +110,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.Equal("SimSun", loaded.MiniPlayerFontFamily);
         Assert.Equal(56d, loaded.FontSize);
         Assert.Equal(LyricsAlignment.Center, loaded.Alignment);
+        Assert.Equal(LyricsPageLayout.AppleMusic, loaded.PageLayout);
         Assert.Equal(0xFF4D9CFFu, loaded.HighlightColorArgb);
         Assert.Equal(0d, loaded.LineGap);
         Assert.False(loaded.SyncTranslationHighlight);
@@ -143,6 +146,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.Contains("\"MiniPlayerFontFamily\"", json, StringComparison.Ordinal);
         Assert.Contains("\"FontSize\"", json, StringComparison.Ordinal);
         Assert.Contains("\"Alignment\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"PageLayout\"", json, StringComparison.Ordinal);
         Assert.Contains("\"HighlightColorArgb\"", json, StringComparison.Ordinal);
         Assert.Contains("\"LineGap\"", json, StringComparison.Ordinal);
         Assert.Contains("\"SyncTranslationHighlight\"", json, StringComparison.Ordinal);
@@ -185,6 +189,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
 
         Assert.Equal(LyricsSettings.DefaultFontSize, loaded.FontSize);
         Assert.Equal(LyricsAlignment.Left, loaded.Alignment);
+        Assert.Equal(LyricsPageLayout.Default, loaded.PageLayout);
         Assert.Equal(LyricsSettings.DefaultHighlightColor, loaded.HighlightColorArgb);
         Assert.Equal(LyricsSettings.DefaultLineGap, loaded.LineGap);
         Assert.True(loaded.SyncTranslationHighlight);
@@ -380,6 +385,14 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         NewStore().Save(new LyricsSettings { HighlightColorArgb = 0x10FF00FF });
 
         Assert.Equal(0xFFFF00FFu, NewStore().Load().HighlightColorArgb);
+    }
+
+    [Fact]
+    public void InvalidPageLayout_FallsBackToDefault()
+    {
+        WriteRaw("""{"PageLayout": "UnknownLayout"}""");
+
+        Assert.Equal(LyricsPageLayout.Default, NewStore().Load().PageLayout);
     }
 
     [Fact]

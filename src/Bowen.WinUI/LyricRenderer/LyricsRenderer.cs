@@ -157,6 +157,17 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         settings.SyncTranslationHighlight = enabled;
     }
 
+    /// <summary>切换当前行高亮浮起与柔和辉光。释放活动层缓存，不重排文档。</summary>
+    public void SetActiveLineLift(bool enabled)
+    {
+        if (settings.ActiveLineLiftEnabled == enabled) return;
+        settings.ActiveLineLiftEnabled = enabled;
+        if (_device?.Snapshot is { } snapshot)
+        {
+            foreach (var line in snapshot.Lines) line.ReleaseActiveResources();
+        }
+    }
+
     /// <summary>改视口边缘模糊范围。只影响绘制，不重排。</summary>
     public void SetEdgeBlurRatio(double ratio)
     {
@@ -343,11 +354,12 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             : current;
         var rects = _nextHitRects;
         _scaleAnimating = false;
+        var activeScale = settings.ActiveLineLiftEnabled ? settings.ActiveLineLiftScale : settings.CurrentLineScale;
         for (var i = 0; i < snapshot.Count; i++)
         {
             // 浏览时不放大任何行：焦点只归鼠标，行本身不再承担强调。
             var active = !IsBrowsing && i == current && _position >= snapshot.Document.Lines[i].Start;
-            var scaleTarget = active ? settings.CurrentLineScale : settings.InactiveLineScale;
+            var scaleTarget = active ? activeScale : settings.InactiveLineScale;
             var previousScale = _scales[i];
             (_scales[i], _scaleVelocities[i]) = LyricMotionMath.AdvanceSpring(
                 _scales[i], _scaleVelocities[i], scaleTarget, stepSeconds, 16, 1);
@@ -435,8 +447,22 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
                     && settings.SyncTranslationHighlight
                     && snapshot.Document.Lines[index].IsTranslation
                     && snapshot.SourceOfLine[index] == CurrentIndex;
-                var center = new Vector2(0, (float)(top + line.Height / 2));
-                session.Transform = Matrix3x2.CreateTranslation(originX, (float)top)
+                var layoutWidth = Math.Max(0, _width - 28);
+                var scaleOriginX = settings.Alignment switch
+                {
+                    LyricsAlignment.Center => originX + (float)(layoutWidth / 2),
+                    LyricsAlignment.Right => originX + (float)layoutWidth,
+                    _ => originX,
+                };
+                var center = new Vector2(scaleOriginX, (float)(top + line.Height / 2));
+                var liftY = 0f;
+                if (settings.ActiveLineLiftEnabled && _scales[index] > settings.InactiveLineScale)
+                {
+                    var span = Math.Max(0.001, settings.ActiveLineLiftScale - settings.InactiveLineScale);
+                    var liftFactor = Math.Clamp((_scales[index] - settings.InactiveLineScale) / span, 0, 1);
+                    liftY = (float)(settings.ActiveLineLiftPixels * liftFactor);
+                }
+                session.Transform = Matrix3x2.CreateTranslation(originX, (float)top - liftY)
                     * Matrix3x2.CreateScale((float)_scales[index], center) * previousTransform;
                 // 每句只铺一次底，覆盖单元内所有行；即使单元第一行被视口裁掉也照样铺。
                 if (!pillDrawn && selectedUnit >= 0 && lineUnit == selectedUnit)

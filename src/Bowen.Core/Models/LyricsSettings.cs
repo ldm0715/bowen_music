@@ -17,6 +17,17 @@ public enum LyricsAlignment
     Right = 2,
 }
 
+/// <summary>全屏歌词页的整体布局样式。</summary>
+[JsonConverter(typeof(TolerantEnumConverter<LyricsPageLayout>))]
+public enum LyricsPageLayout
+{
+    /// <summary>经典布局：顶部标题 + 左侧封面 + 右侧歌词 + 底部控制栏。</summary>
+    Default = 0,
+
+    /// <summary>Apple Music 风格：左侧集成封面与核心播控卡片，右侧通栏歌词。</summary>
+    AppleMusic = 1,
+}
+
 /// <summary>全屏歌词页左侧封面的呈现样式。</summary>
 [JsonConverter(typeof(TolerantEnumConverter<LyricsCoverStyle>))]
 public enum LyricsCoverStyle
@@ -273,6 +284,9 @@ public sealed record LyricsSettings
     /// </remarks>
     public double EdgeBlurRatio { get; set; } = DefaultEdgeBlurRatio;
 
+    /// <summary>全屏歌词页的整体布局样式；默认经典布局。</summary>
+    public LyricsPageLayout PageLayout { get; set; } = LyricsPageLayout.Default;
+
     /// <summary>全屏歌词页左侧封面的样式；默认方形封面。</summary>
     public LyricsCoverStyle CoverStyle { get; set; } = LyricsCoverStyle.Cover;
 
@@ -399,6 +413,7 @@ public sealed record LyricsSettings
             : DefaultOffsetPercent,
 
         Alignment = Enum.IsDefined(Alignment) ? Alignment : LyricsAlignment.Left,
+        PageLayout = Enum.IsDefined(PageLayout) ? PageLayout : LyricsPageLayout.Default,
         CoverStyle = Enum.IsDefined(CoverStyle) ? CoverStyle : LyricsCoverStyle.Cover,
         BackgroundMode = Enum.IsDefined(BackgroundMode) ? BackgroundMode : LyricsBackgroundMode.CoverBlur,
 

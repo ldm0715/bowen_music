@@ -13,6 +13,8 @@ internal sealed class LyricsActiveLineImage : IDisposable
 {
     private readonly CanvasRenderTarget _mask, _colors, _result;
     private readonly AlphaMaskEffect _image;
+    private readonly GaussianBlurEffect? _lineGlow;
+    private readonly Rect _lineGlowBounds;
     private readonly CanvasLinearGradientBrush[] _brushes;
     private readonly double[] _progress;
     private readonly List<(int Glyph, CanvasRenderTarget Image, GaussianBlurEffect Glow, Rect Bounds,
@@ -40,6 +42,16 @@ internal sealed class LyricsActiveLineImage : IDisposable
         _colors = mask.CreateTarget();
         _result = mask.CreateTarget();
         _image = new AlphaMaskEffect { Source = _colors, AlphaMask = _mask };
+        if (settings.ActiveLineLiftEnabled && settings.ActiveLineGlowOpacity > 0.01f)
+        {
+            _lineGlow = new GaussianBlurEffect
+            {
+                Source = _result,
+                BlurAmount = (float)(settings.BaseFontSize * settings.ActiveLineGlowRatio),
+                BorderMode = EffectBorderMode.Soft,
+            };
+            _lineGlowBounds = _lineGlow.GetBounds(device, Matrix3x2.Identity);
+        }
         // 译文没有逐字时间，按整行宽度扫色；这里预存行内字形范围。
         var lineLeft = double.PositiveInfinity;
         var lineRight = double.NegativeInfinity;
@@ -164,6 +176,16 @@ internal sealed class LyricsActiveLineImage : IDisposable
                 session.DrawImage(glow, (float)region.X, (float)region.Y);
             session.Transform = previous;
         }
+        if (_lineGlow is not null)
+        {
+            var glowLayerBounds = new Rect(
+                _bounds.X + _lineGlowBounds.X,
+                _bounds.Y + _lineGlowBounds.Y,
+                Math.Max(1, _lineGlowBounds.Width),
+                Math.Max(1, _lineGlowBounds.Height));
+            using (session.CreateLayer(_settings.ActiveLineGlowOpacity, glowLayerBounds))
+                session.DrawImage(_lineGlow, (float)_bounds.X, (float)_bounds.Y);
+        }
         session.DrawImage(_result, (float)_bounds.X, (float)_bounds.Y);
         foreach (var (glyphIndex, _, _, _, syllable) in _glows)
         {
@@ -209,6 +231,7 @@ internal sealed class LyricsActiveLineImage : IDisposable
             image.Dispose();
         }
         foreach (var brush in _brushes) brush.Dispose();
+        _lineGlow?.Dispose();
         _image.Dispose();
         _colors.Dispose();
         _result.Dispose();

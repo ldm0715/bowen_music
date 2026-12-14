@@ -93,6 +93,7 @@ public sealed partial class LyricsViewModel : ObservableObject
         TranslationLineGap = loaded.TranslationLineGap;
         EdgeBlurRatio = loaded.EdgeBlurRatio;
         InactiveLineOpacity = loaded.InactiveLineOpacity;
+        PageLayout = loaded.PageLayout;
         CoverStyle = loaded.CoverStyle;
         BackgroundMode = loaded.BackgroundMode;
         CoverBlurDim = loaded.CoverBlurDim;
@@ -201,6 +202,9 @@ public sealed partial class LyricsViewModel : ObservableObject
 
     /// <summary>未高亮歌词的不透明度，对所有背景模式生效。</summary>
     public double InactiveLineOpacity { get; private set; } = LyricsSettings.DefaultInactiveLineOpacity;
+
+    /// <summary>全屏歌词页的整体布局样式。</summary>
+    public LyricsPageLayout PageLayout { get; private set; } = LyricsPageLayout.Default;
 
     /// <summary>全屏歌词页左侧封面的样式。</summary>
     public LyricsCoverStyle CoverStyle { get; private set; } = LyricsCoverStyle.Cover;
@@ -491,6 +495,20 @@ public sealed partial class LyricsViewModel : ObservableObject
         Persist();
     }
 
+    /// <summary>歌词页改整体布局样式：无效值退回经典布局后落盘。</summary>
+    public void SetPageLayout(LyricsPageLayout layout)
+    {
+        if (!Enum.IsDefined(layout)) layout = LyricsPageLayout.Default;
+        if (PageLayout == layout)
+        {
+            return;
+        }
+
+        PageLayout = layout;
+        OnPropertyChanged(nameof(PageLayout));
+        Persist();
+    }
+
     /// <summary>歌词页改封面样式：无效值退回方形封面后落盘。</summary>
     public void SetCoverStyle(LyricsCoverStyle style)
     {
@@ -772,6 +790,7 @@ public sealed partial class LyricsViewModel : ObservableObject
         TranslationLineGap = TranslationLineGap,
         EdgeBlurRatio = EdgeBlurRatio,
         InactiveLineOpacity = InactiveLineOpacity,
+        PageLayout = PageLayout,
         CoverStyle = CoverStyle,
         BackgroundMode = BackgroundMode,
         CoverBlurDim = CoverBlurDim,
