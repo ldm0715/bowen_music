@@ -70,6 +70,9 @@ public sealed record AppSettings
     /// <summary>主窗口、桌面歌词条、小窗的位置与大小。</summary>
     public WindowSettings Windows { get; set; } = new();
 
+    /// <summary>侧栏顶部自定义快捷入口。</summary>
+    public SidebarSettings Sidebar { get; set; } = new();
+
     /// <summary>
     /// 默认配置。**每次返回新实例** —— 这些属性是可变对象，
     /// 共享一个静态实例会让一个 store 的修改污染另一个。
@@ -102,6 +105,7 @@ public sealed record AppSettings
         Proxy = (Proxy ?? new()).WithKnownMode(),
         InputMethod = InputMethod ?? new(),
         Windows = (Windows ?? new()).Normalized(),
+        Sidebar = (Sidebar ?? new()).Normalized(),
     };
 }
 

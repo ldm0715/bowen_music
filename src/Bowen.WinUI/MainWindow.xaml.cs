@@ -66,8 +66,11 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// <summary>紧凑栏里那颗「创建的歌单」图标。点它弹歌单列表，不换页。</summary>
     private const string PlaylistsRailTag = "playlists-rail";
 
-    /// <summary>侧栏里的歌单都是账号自建歌单，<c>source = 5</c>。</summary>
+    /// <summary>自建歌单详情使用的 source。</summary>
     private const int SidebarPlaylistSource = 5;
+
+    /// <summary>收藏歌单详情在 sourceType 缺失时的兜底 source。</summary>
+    private const int CollectedPlaylistSource = 4;
 
     /// <summary>页脚行自身的下边距（模板里 FooterContentBorder 的 Margin 0,0,0,4）。</summary>
     private const double PaneFooterBottomMargin = 4;
@@ -106,12 +109,15 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private readonly LoginViewModel _loginViewModel;
 
     private readonly SidebarViewModel _sidebar;
+    private readonly SidebarShortcutsViewModel _sidebarShortcuts;
     private readonly IPlaylistImportService _playlistImport;
     private readonly ShellBackgroundViewModel _shellBackground;
     private readonly IWindowPlacementStore _placement;
     private readonly WindowRenderActivity _renderActivity;
     private readonly Func<Playlist, int, PlaylistDetailPage> _playlistDetailFactory;
+    private readonly Func<Artist, ArtistDetailPage> _artistFactory;
     private PlayQueuePanel? _queuePanel;
+    private bool _sidebarCustomizeOpen;
 
     /// <summary>
     /// 上一次算高度时的两个输入。**没有它就会死循环**：见 <see cref="SyncPlaylistSectionHeight"/>。
@@ -231,6 +237,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         PlayQueueViewModel queueViewModel,
         AccountViewModel account,
         SidebarViewModel sidebar,
+        SidebarShortcutsViewModel sidebarShortcuts,
         IPlaylistImportService playlistImport,
         SearchViewModel search,
         ThemeViewModel theme,
@@ -238,6 +245,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         IShortcutService shortcuts,
         IWindowPlacementStore placement,
         Func<Playlist, int, PlaylistDetailPage> playlistDetailFactory,
+        Func<Artist, ArtistDetailPage> artistFactory,
         Func<Track, MvPage> mvFactory,
         TrackActionsService trackActions,
         NotificationViewModel notifications,
@@ -255,12 +263,14 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         ArgumentNullException.ThrowIfNull(queueViewModel);
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(sidebar);
+        ArgumentNullException.ThrowIfNull(sidebarShortcuts);
         ArgumentNullException.ThrowIfNull(playlistImport);
         ArgumentNullException.ThrowIfNull(search);
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(shellBackground);
         ArgumentNullException.ThrowIfNull(placement);
         ArgumentNullException.ThrowIfNull(playlistDetailFactory);
+        ArgumentNullException.ThrowIfNull(artistFactory);
         ArgumentNullException.ThrowIfNull(trackActions);
         ArgumentNullException.ThrowIfNull(notifications);
         ArgumentNullException.ThrowIfNull(updates);
@@ -271,10 +281,12 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         _login = login;
         _loginViewModel = loginViewModel;
         _sidebar = sidebar;
+        _sidebarShortcuts = sidebarShortcuts;
         _playlistImport = playlistImport;
         _placement = placement;
         _shortcuts = shortcuts;
         _playlistDetailFactory = playlistDetailFactory;
+        _artistFactory = artistFactory;
 
         Player = playerViewModel;
         Notifications = notifications;
@@ -288,6 +300,22 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         _shellBackground = shellBackground;
 
         InitializeComponent();
+
+        ShortcutBar.Bind(_sidebarShortcuts);
+        _sidebarShortcuts.ShortcutsChanged += (_, _) =>
+        {
+            SyncSelection();
+            SyncPlaylistSectionHeight();
+        };
+        _sidebar.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(SidebarViewModel.ActiveTab) or nameof(SidebarViewModel.ActiveError))
+            {
+                SyncPlaylistTabStyles();
+                PaneErrorView.Visibility = _sidebar.ActiveError is null ? Visibility.Collapsed : Visibility.Visible;
+            }
+        };
+        SyncPlaylistTabStyles();
 
         // 通知条的显隐由代码播动画，不走 Visibility 绑定（见 ShowNotificationBarAsync / HideNotificationBarAsync）。
         Notifications.PropertyChanged += OnNotificationChanged;
@@ -2078,7 +2106,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
     /// <summary>这一页是不是「没登录就没意义」的那几页。</summary>
     private static bool IsAccountOnlyPage(Page? page) =>
-        page is FavoritesPage or CollectedAlbumsPage or CollectedPlaylistsPage or FollowedArtistsPage;
+        page is FavoritesPage or CollectedAlbumsPage or CollectedPlaylistsPage or FollowedArtistsPage or AudioMemoryPage;
 
     /// <summary>
     /// 打开登录框：<b>浮在当前页面之上</b>，既不是宿主页也不进导航栈。
@@ -2128,9 +2156,10 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private void AfterSidebarChanged()
     {
         UpdateSidebarPaneMode();
+        SyncPlaylistTabStyles();
 
         // 浮层里复用 PlaylistListView，自己的错误视图单独控制显隐。
-        PaneErrorView.Visibility = _sidebar.Error is null ? Visibility.Collapsed : Visibility.Visible;
+        PaneErrorView.Visibility = _sidebar.ActiveError is null ? Visibility.Collapsed : Visibility.Visible;
 
         // 列表换了，原来那一行可能已经不在里面。
         SyncSelection();
@@ -2169,16 +2198,12 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         PlaylistSection.Visibility = signedIn && !compact ? Visibility.Visible : Visibility.Collapsed;
         CompactPlaylistsItem.Visibility = signedIn && compact ? Visibility.Visible : Visibility.Collapsed;
 
-        // 登录才有意义的那几项：未登录时整个藏掉。
-        // 它们点进去只会是空的，或者显示「登录后可查看」—— 那不如不给入口。
-        // 「最近播放」不在此列：它读的是本地数据，匿名下照样有内容。
-        var accountItems = signedIn ? Visibility.Visible : Visibility.Collapsed;
-        MyMusicHeader.Visibility = accountItems;
-        FavoritesItem.Visibility = accountItems;
-        CollectedAlbumsItem.Visibility = accountItems;
-        CollectedPlaylistsItem.Visibility = accountItems;
-        FollowedArtistsItem.Visibility = accountItems;
-        AudioMemoryItem.Visibility = accountItems;
+        // 顶部快捷区同步收起态与登录可见性。
+        ShortcutBar.IsCompact = compact;
+        _sidebarShortcuts.RefreshVisibility();
+
+        // 中部仅保留高频两项：「我喜欢的」需登录，「最近播放」始终可见。
+        FavoritesItem.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
 
         // 标题栏左侧那块 Logo 占位要和栏宽对齐，否则收起后搜索框与返回键还停在 200px 处，
         // 中间空出一段被压住的侧栏。宽度直接问 Nav 要，不另抄一份常量 ——
@@ -2246,10 +2271,132 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private async void OnImportPlaylistClick(object sender, RoutedEventArgs e)
         => await ShowImportPlaylistDialogAsync();
 
-    /// <summary>
-    /// 两颗「刷新」。与失败重试（<see cref="OnPlaylistsRetryRequested"/>）是同一个动作。
-    /// </summary>
-    private void OnRefreshPlaylistsClick(object sender, RoutedEventArgs e) => _ = LoadSidebarAsync();
+    /// <summary>刷新当前激活的底部歌单页签（自建或收藏）。</summary>
+    private void OnRefreshPlaylistsClick(object sender, RoutedEventArgs e) => _ = RefreshActiveSidebarPlaylistsAsync();
+
+    private void OnCreatedTabClick(object sender, RoutedEventArgs e) => _ = SwitchSidebarPlaylistTabAsync(SidebarPlaylistTab.Created);
+
+    private void OnCollectedTabClick(object sender, RoutedEventArgs e) => _ = SwitchSidebarPlaylistTabAsync(SidebarPlaylistTab.Collected);
+
+    private async Task SwitchSidebarPlaylistTabAsync(SidebarPlaylistTab tab)
+    {
+        await _sidebar.SwitchTabAsync(tab).ConfigureAwait(true);
+        AfterSidebarChanged();
+    }
+
+    private async Task RefreshActiveSidebarPlaylistsAsync()
+    {
+        await _sidebar.RefreshActiveAsync().ConfigureAwait(true);
+        AfterSidebarChanged();
+    }
+
+    private void SyncPlaylistTabStyles()
+    {
+        var active = (Style)ShellRoot.Resources["SidebarTabActiveButtonStyle"];
+        var inactive = (Style)ShellRoot.Resources["SidebarTabInactiveButtonStyle"];
+
+        CreatedTabButton.Style = _sidebar.IsCreatedTab ? active : inactive;
+        CollectedTabButton.Style = _sidebar.IsCollectedTab ? active : inactive;
+        PaneCreatedTabButton.Style = _sidebar.IsCreatedTab ? active : inactive;
+        PaneCollectedTabButton.Style = _sidebar.IsCollectedTab ? active : inactive;
+    }
+
+    private int ResolveSidebarPlaylistSource(Playlist playlist) =>
+        _sidebar.IsCreatedTab
+            ? SidebarPlaylistSource
+            : (playlist.SourceType > 0 ? playlist.SourceType : CollectedPlaylistSource);
+
+    private void OnShortcutInvoked(object? sender, SidebarShortcutItem item)
+    {
+        if (item.IsFeature && item.FeatureKey is { Length: > 0 } key)
+        {
+            NavigateToTag(key);
+            return;
+        }
+
+        if (item.IsArtist && item.ArtistId is { } artistId)
+        {
+            _navigation.NavigateRoot(_artistFactory(new Artist
+            {
+                Id = artistId,
+                Name = item.DisplayName,
+                CoverImage = item.AvatarUri,
+            }));
+        }
+    }
+
+    private async void OnCustomizeSidebarRequested(object? sender, EventArgs e)
+    {
+        if (_sidebarCustomizeOpen)
+        {
+            return;
+        }
+
+        _sidebarCustomizeOpen = true;
+        HidePlaylistsPane();
+
+        try
+        {
+            var dialog = AppDialogs.Create("自定义侧栏", ShellRoot.XamlRoot, Theme.RequestedTheme, maxWidth: 560);
+            dialog.CloseButtonText = "完成";
+
+            var content = new SidebarCustomizeDialogContent(_sidebarShortcuts);
+            string? pendingFeatureKey = null;
+            Artist? pendingArtist = null;
+
+            content.FeatureNavigateRequested += (_, key) =>
+            {
+                pendingFeatureKey = key;
+                dialog.Hide();
+            };
+            content.ArtistNavigateRequested += (_, artist) =>
+            {
+                pendingArtist = artist;
+                dialog.Hide();
+            };
+
+            dialog.Content = content;
+            try
+            {
+                await dialog.ShowAsync();
+            }
+            finally
+            {
+                content.DisposePending();
+            }
+
+            if (!string.IsNullOrEmpty(pendingFeatureKey))
+            {
+                NavigateToTag(pendingFeatureKey);
+            }
+            else if (pendingArtist is not null)
+            {
+                _navigation.NavigateRoot(_artistFactory(pendingArtist));
+            }
+        }
+        finally
+        {
+            _sidebarCustomizeOpen = false;
+        }
+    }
+
+    private void OnAccountFollowedArtistsClick(object sender, RoutedEventArgs e)
+    {
+        AccountButton.Flyout?.Hide();
+        _navigation.Navigate<FollowedArtistsPage>();
+    }
+
+    private void OnAccountAudioMemoryClick(object sender, RoutedEventArgs e)
+    {
+        AccountButton.Flyout?.Hide();
+        _navigation.Navigate<AudioMemoryPage>();
+    }
+
+    private void OnAccountCollectedAlbumsClick(object sender, RoutedEventArgs e)
+    {
+        AccountButton.Flyout?.Hide();
+        _navigation.Navigate<CollectedAlbumsPage>();
+    }
 
     /// <summary>
     /// 详情页删掉了一个自建歌单：把侧栏那一行摘掉，并离开那一页。
@@ -2621,7 +2768,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private void OnPanePlaylistInvoked(object? sender, Playlist playlist)
     {
         HidePlaylistsPane();
-        _navigation.NavigateRoot(_playlistDetailFactory(playlist, SidebarPlaylistSource));
+        _navigation.NavigateRoot(_playlistDetailFactory(playlist, ResolveSidebarPlaylistSource(playlist)));
     }
 
     /// <summary>
@@ -2811,11 +2958,11 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         }
     }
 
-    /// <summary>面板底部那份列表里点了某个歌单。侧栏里的都是账号自建歌单，<c>source = 5</c>。</summary>
+    /// <summary>面板底部歌单列表点击：按当前页签决定自建（source = 5）或收藏（source = 4）。</summary>
     private void OnSidebarPlaylistInvoked(object? sender, Playlist playlist) =>
-        _navigation.NavigateRoot(_playlistDetailFactory(playlist, SidebarPlaylistSource));
+        _navigation.NavigateRoot(_playlistDetailFactory(playlist, ResolveSidebarPlaylistSource(playlist)));
 
-    private void OnPlaylistsRetryRequested(object? sender, EventArgs e) => _ = LoadSidebarAsync();
+    private void OnPlaylistsRetryRequested(object? sender, EventArgs e) => _ = RefreshActiveSidebarPlaylistsAsync();
 
     public event EventHandler? RenderingStateChanged;
     private bool _windowVisible = true;
@@ -3525,41 +3672,35 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         page.LayoutUpdated += OnLayoutUpdated;
     }
 
-    /// <summary>当前根页对应的侧栏项。没有对应项的根页（搜索页、歌单详情）是 <c>null</c>。</summary>
+    /// <summary>中部固定导航区对应的侧栏项。</summary>
     private NavigationViewItem? CurrentNavItem => _navigation.Root switch
     {
-        DiscoverPage => DiscoverItem,
-        BangListPage => BangsItem,
-        LibraryPage => LibraryItem,
         FavoritesPage => FavoritesItem,
         RecentPage => RecentItem,
-        CollectedAlbumsPage => CollectedAlbumsItem,
-        CollectedPlaylistsPage => CollectedPlaylistsItem,
-        FollowedArtistsPage => FollowedArtistsItem,
-        AudioMemoryPage => AudioMemoryItem,
+        _ => null,
+    };
+
+    /// <summary>当前根页对应的顶部功能键；非顶部候选页返回 null。</summary>
+    private string? CurrentRootFeatureKey => _navigation.Root switch
+    {
+        DiscoverPage => DiscoverTag,
+        BangListPage => BangsTag,
+        LibraryPage => LibraryTag,
+        CollectedAlbumsPage => CollectedAlbumsTag,
+        FollowedArtistsPage => FollowedArtistsTag,
+        AudioMemoryPage => AudioMemoryTag,
         _ => null,
     };
 
     /// <summary>
-    /// 把侧栏高亮同步到当前**根页**。
+    /// 把侧栏高亮同步到当前根页，顶部快捷区 / 中部固定区 / 底部歌单区三者严格互斥。
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// 没有对应项的根页（搜索页）会让侧栏全不高亮 —— 那比错误高亮一项好，
-    /// 用户能看出「我当前不在侧栏列出的任何一段里」。
-    /// </para>
-    /// <para>
-    /// 歌单详情同样不进 <c>Nav.SelectedItem</c>：它的高亮画在「创建的歌单」列表里，
-    /// 侧栏本体保持全不高亮。两个实例（页脚那份与弹层那份）都要推，否则从轨上点进来的
-    /// 那次会只剩一边亮着。
-    /// </para>
-    /// </remarks>
     private void SyncSelection()
     {
-        Nav.SelectedItem = CurrentNavItem;
+        var rootArtistId = (_navigation.Root as ArtistDetailPage)?.ViewModel.Artist.Id;
+        var matchedTop = _sidebarShortcuts.SetActiveSelection(CurrentRootFeatureKey, rootArtistId);
 
-        // 只推面板底部那一份：收起态浮层里用的是 PlaylistListView，它不支持选中态
-        // （那是一个「挑一个就走」的浮层，不留高亮）。
-        FooterPlaylistList.SelectPlaylist((_navigation.Root as PlaylistDetailPage)?.ViewModel.Playlist.Id);
+        Nav.SelectedItem = matchedTop ? null : CurrentNavItem;
+        FooterPlaylistList.SelectPlaylist(matchedTop ? null : (_navigation.Root as PlaylistDetailPage)?.ViewModel.Playlist.Id);
     }
 }

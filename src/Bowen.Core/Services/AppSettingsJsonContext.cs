@@ -45,4 +45,5 @@ namespace Bowen.Core.Services;
 [JsonSerializable(typeof(InputMethodSettings))]
 [JsonSerializable(typeof(WindowSettings))]
 [JsonSerializable(typeof(WindowPlacement))]
+[JsonSerializable(typeof(SidebarSettings))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;

@@ -225,6 +225,7 @@ public sealed class JsonAppSettingsStore : ISettingsStore, IDisposable
             Proxy = ReadSection(root, "proxy", AppSettingsJsonContext.Default.ProxySettings, new()),
             InputMethod = ReadSection(root, "inputMethod", AppSettingsJsonContext.Default.InputMethodSettings, new()),
             Windows = ReadSection(root, "windows", AppSettingsJsonContext.Default.WindowSettings, new()),
+            Sidebar = ReadSection(root, "sidebar", AppSettingsJsonContext.Default.SidebarSettings, new()),
         };
 
         usedSectionFallback = true;

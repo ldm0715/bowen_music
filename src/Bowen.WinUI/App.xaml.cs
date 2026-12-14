@@ -281,6 +281,7 @@ public partial class App : Application
         builder.Services.AddSingleton<RestoreQueueSettingsViewModel>();
         builder.Services.AddSingleton<AccountViewModel>();
         builder.Services.AddSingleton<SidebarViewModel>();
+        builder.Services.AddSingleton<SidebarShortcutsViewModel>();
         builder.Services.AddSingleton<ISearchHistoryStore>(sp => new JsonSearchHistoryStore(
             logger: sp.GetRequiredService<ILogger<JsonSearchHistoryStore>>(),
             account: sp.GetRequiredService<ICurrentAccount>()));

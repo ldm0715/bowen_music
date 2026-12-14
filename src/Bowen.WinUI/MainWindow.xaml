@@ -249,6 +249,31 @@
                 <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
             </Style>
 
+            <!-- 侧栏底部「自建 / 收藏」页签按钮的激活态与未激活态样式（用 ThemeResource 保证切换主题自动更新）。 -->
+            <Style x:Key="SidebarTabActiveButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="4,2" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+            </Style>
+
+            <Style x:Key="SidebarTabInactiveButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Padding" Value="4,2" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+            </Style>
+
         </Grid.Resources>
 
         <Grid.RowDefinitions>
@@ -512,7 +537,7 @@
                                     Flyout 套 Flyout 或弹 ContentDialog —— 前者行为很难收拾，后者对
                                     「点一下就切」这种动作太重。
                                 -->
-                                <Grid x:Name="AccountFlyoutRoot" MinWidth="200">
+                                <Grid x:Name="AccountFlyoutRoot" MinWidth="248">
                                     <!--
                                         这一屏只在**已登录**时出现（判据见 AccountPanelVisibility）：
                                         未登录时没有账号卡片可看，弹层直接是账号列表那一屏。
@@ -628,37 +653,107 @@
                                             </StackPanel>
                                         </StackPanel>
 
-                                        <!--
-                                            账号统计：关注数 / 听歌总时长。两条接口各自独立，谁先回来谁先显示；
-                                            两个都拿不到时整块收掉，不留一行「—  —」。
-                                        -->
-                                        <Grid ColumnSpacing="16" Visibility="{x:Bind Account.StatsVisibility, Mode=OneWay}">
+                                        <!-- 账号统计：关注数 / 听歌总时长，点击直达对应页面。 -->
+                                        <Grid ColumnSpacing="8" Visibility="{x:Bind Account.StatsVisibility, Mode=OneWay}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
 
-                                            <StackPanel Grid.Column="0" Spacing="2">
-                                                <TextBlock
-                                                    FontSize="16"
-                                                    FontWeight="SemiBold"
-                                                    Text="{x:Bind Account.FollowedArtistCountText, Mode=OneWay}" />
-                                                <TextBlock
-                                                    FontSize="11"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    Text="关注歌手" />
-                                            </StackPanel>
+                                            <Button
+                                                Grid.Column="0"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="8,6"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Click="OnAccountFollowedArtistsClick"
+                                                CornerRadius="6"
+                                                ToolTipService.ToolTip="查看关注的歌手">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock
+                                                        FontSize="16"
+                                                        FontWeight="SemiBold"
+                                                        Text="{x:Bind Account.FollowedArtistCountText, Mode=OneWay}" />
+                                                    <TextBlock
+                                                        FontSize="11"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        Text="关注歌手" />
+                                                </StackPanel>
+                                            </Button>
 
-                                            <StackPanel Grid.Column="1" Spacing="2">
-                                                <TextBlock
-                                                    FontSize="16"
-                                                    FontWeight="SemiBold"
-                                                    Text="{x:Bind Account.ListenTimeText, Mode=OneWay}" />
-                                                <TextBlock
-                                                    FontSize="11"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    Text="听歌时长" />
-                                            </StackPanel>
+                                            <Button
+                                                Grid.Column="1"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="8,6"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Click="OnAccountAudioMemoryClick"
+                                                CornerRadius="6"
+                                                ToolTipService.ToolTip="查看音波回忆与听歌统计">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock
+                                                        FontSize="16"
+                                                        FontWeight="SemiBold"
+                                                        Text="{x:Bind Account.ListenTimeText, Mode=OneWay}" />
+                                                    <TextBlock
+                                                        FontSize="11"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        Text="听歌时长" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+
+                                        <!-- 常驻个人入口：不依赖统计接口成败，作为侧栏精简后的稳定兜底入口。 -->
+                                        <Grid ColumnSpacing="6" Visibility="{x:Bind Account.SignedInVisibility, Mode=OneWay}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <Button
+                                                Grid.Column="0"
+                                                HorizontalAlignment="Stretch"
+                                                MinWidth="0"
+                                                Padding="8,8"
+                                                Click="OnAccountCollectedAlbumsClick"
+                                                CornerRadius="6"
+                                                ToolTipService.ToolTip="收藏的专辑">
+                                                <StackPanel HorizontalAlignment="Center" Spacing="5">
+                                                    <controls:Icon HorizontalAlignment="Center" Size="16" Data="{StaticResource IconDisc}" />
+                                                    <TextBlock HorizontalAlignment="Center" FontSize="11" Text="收藏专辑" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button
+                                                Grid.Column="1"
+                                                HorizontalAlignment="Stretch"
+                                                MinWidth="0"
+                                                Padding="8,8"
+                                                Click="OnAccountFollowedArtistsClick"
+                                                CornerRadius="6"
+                                                ToolTipService.ToolTip="关注的歌手">
+                                                <StackPanel HorizontalAlignment="Center" Spacing="5">
+                                                    <controls:Icon HorizontalAlignment="Center" Size="16" Data="{StaticResource IconPerson}" />
+                                                    <TextBlock HorizontalAlignment="Center" FontSize="11" Text="关注歌手" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button
+                                                Grid.Column="2"
+                                                HorizontalAlignment="Stretch"
+                                                MinWidth="0"
+                                                Padding="8,8"
+                                                Click="OnAccountAudioMemoryClick"
+                                                CornerRadius="6"
+                                                ToolTipService.ToolTip="音波回忆">
+                                                <StackPanel HorizontalAlignment="Center" Spacing="5">
+                                                    <controls:Icon HorizontalAlignment="Center" Size="16" Data="{StaticResource IconTimeout}" />
+                                                    <TextBlock HorizontalAlignment="Center" FontSize="11" Text="音波回忆" />
+                                                </StackPanel>
+                                            </Button>
                                         </Grid>
 
                                         <Grid ColumnSpacing="8" Visibility="{x:Bind Account.SignedInVisibility, Mode=OneWay}">
@@ -1030,40 +1125,15 @@
             </ResourceDictionary>
         </NavigationView.Resources>
 
+        <!-- 顶部自定义快捷区：放在 PaneCustomContent 而非 PaneHeader，既不与折叠按钮争宽，收起态也不会被模板隐藏。 -->
+        <NavigationView.PaneCustomContent>
+            <controls:SidebarShortcutBar
+                x:Name="ShortcutBar"
+                CustomizeRequested="OnCustomizeSidebarRequested"
+                ShortcutInvoked="OnShortcutInvoked" />
+        </NavigationView.PaneCustomContent>
+
         <NavigationView.MenuItems>
-            <NavigationViewItem
-                x:Name="DiscoverItem"
-                Content="发现"
-                Tag="discover">
-                <NavigationViewItem.Icon>
-                    <SymbolIcon Symbol="Library" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-
-            <NavigationViewItem
-                x:Name="BangsItem"
-                Content="排行榜"
-                Tag="bangs">
-                <NavigationViewItem.Icon>
-                    <SymbolIcon Symbol="Sort" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-
-            <NavigationViewItem
-                x:Name="LibraryItem"
-                Content="乐库与歌手"
-                Tag="library">
-                <NavigationViewItem.Icon>
-                    <SymbolIcon Symbol="List" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-
-            <!--
-                分组头要跟着下面那几项一起显隐：未登录时它们全收起来，
-                只留这个标题会变成一句吊在半空的孤儿话。
-            -->
-            <NavigationViewItemHeader x:Name="MyMusicHeader" Content="我的音乐" />
-
             <NavigationViewItem
                 x:Name="FavoritesItem"
                 Content="我喜欢的"
@@ -1082,70 +1152,15 @@
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
 
-            <NavigationViewItem
-                x:Name="CollectedAlbumsItem"
-                Content="收藏的专辑"
-                Tag="collected-albums">
-                <NavigationViewItem.Icon>
-                    <SymbolIcon Symbol="Audio" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-
-            <!-- 收藏的歌单。与「收藏的专辑」是两回事（同一端点的另一半元素） -->
-            <NavigationViewItem
-                x:Name="CollectedPlaylistsItem"
-                Content="收藏的歌单"
-                Tag="collected-playlists">
-                <NavigationViewItem.Icon>
-                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xEB51;" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-
-            <!-- 关注的歌手。一次全量返回，没有分页（service/collect/7/list，source = 7） -->
-            <NavigationViewItem
-                x:Name="FollowedArtistsItem"
-                Content="关注的歌手"
-                Tag="followed-artists">
-                <NavigationViewItem.Icon>
-                    <SymbolIcon Symbol="People" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-
-            <!-- 音波回忆：本周最爱 / 听歌月报，两条都跟账号绑定 -->
-            <NavigationViewItem
-                x:Name="AudioMemoryItem"
-                Content="音波回忆"
-                Tag="audio-memory">
-                <NavigationViewItem.Icon>
-                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE81C;" />
-                </NavigationViewItem.Icon>
-            </NavigationViewItem>
-
-            <!--
-                紧凑栏（48px 图标轨）里的「创建的歌单」入口。
-
-                ★ 判据是 IsPaneOpen，**不是 DisplayMode** —— PaneDisplayMode=Left 时
-                  DisplayMode 恒为 Expanded（WinUI 源码 UpdateAdaptiveLayout 里写死），
-                  收起态是 IsPaneOpen=false + SplitView 的 ClosedCompact。
-                  见 UpdateSidebarPaneMode。
-
-                ★ SelectsOnInvoked=False：否则点一下这颗图标会被选成高亮，
-                  而且 Nav.SelectedItem 会指到它，跟 SyncSelection 打架。
-
-                ★ 展开时整项收起。用 Visibility 而不是增删 MenuItems：菜单内容的高度喂给
-                  SyncPlaylistSectionHeight，增删单项会让那次计算在两态之间摆动。
-
-                ★ 点它不弹 Flyout，而是开关下面那个自绘浮层（PlaylistsOverlay）：
-                  Flyout 只能贴在触发元素旁边，做不到「贴窗口左边缘、铺满侧栏高、压住收起栏」。
-            -->
+            <!-- 收起态（48 DIP 图标轨）的歌单浮层入口，展开时隐藏。 -->
             <NavigationViewItem
                 x:Name="CompactPlaylistsItem"
                 AutomationProperties.AutomationId="PlaylistsRailItem"
-                AutomationProperties.Name="创建的歌单"
-                Content="创建的歌单"
+                AutomationProperties.Name="歌单"
+                Content="歌单"
                 SelectsOnInvoked="False"
                 Tag="playlists-rail"
-                ToolTipService.ToolTip="创建的歌单"
+                ToolTipService.ToolTip="自建与收藏歌单"
                 Visibility="Collapsed">
                 <NavigationViewItem.Icon>
                     <SymbolIcon Symbol="MusicInfo" />
@@ -1153,50 +1168,46 @@
             </NavigationViewItem>
         </NavigationView.MenuItems>
 
-        <!--
-            「创建的歌单」整段放在面板页脚里。
-
-            ★ 为什么放这里：PaneFooter 对应模板里的 FooterContentBorder，它在
-              ItemsContainerGrid 的第 2 行（Auto），**不在 MenuItemsScrollViewer 里**
-              （WinUI 模板 generic.xaml 的 ItemsContainerGrid 四行 = *(菜单,可滚) /
-              Auto(分隔线) / Auto(页脚) / Auto(页脚项)）。固定导航项留在 MenuItems，
-              所以滚的只有歌单列表，侧栏整体不出滚动条 —— 这就是本次要的形态。
-
-            ★ 高度由代码给（SyncPlaylistSectionHeight）：页脚这一行是 Auto，内容多高就多高，
-              NavigationView 不会替我们算上限。按自然高度排版的话，歌单一多这段会把菜单区顶掉、
-              自己溢出面板底部被裁掉。代码给的高度 =「菜单内容之下到面板底」，
-              于是歌单少时这段紧跟在固定项下方（脚下留白），歌单多时列表在段内滚动。
-
-            ★ 紧凑栏下这段会被压进 48px 并裁切（上游 issue #10415 未修），
-              所以由 UpdateSidebarPaneMode 在收起时整段藏起来，换成轨上那颗图标。
-        -->
+        <!-- 底部歌单区：自建与收藏双页签切换，独立内滚。 -->
         <NavigationView.PaneFooter>
             <Grid x:Name="PlaylistSection" Visibility="Collapsed">
                 <Grid.RowDefinitions>
-                    <!-- 标题 -->
                     <RowDefinition Height="Auto" />
-                    <!-- 列表：吃剩下的高度，自己滚 -->
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!--
-                    分组头沿用菜单区那两个的样式：NavigationViewItemHeader 是按类型挂的隐式样式，
-                    搬到这里观感、缩进与「我的音乐」完全一致。
-                -->
-                <Grid Margin="0,0,8,0">
+                <Grid Margin="10,4,8,4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <NavigationViewItemHeader x:Name="CreatedHeader" Content="创建的歌单" />
+                    <StackPanel
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                        <Button
+                            x:Name="CreatedTabButton"
+                            AutomationProperties.Name="自建歌单"
+                            Click="OnCreatedTabClick"
+                            Content="自建"
+                            Style="{StaticResource SidebarTabActiveButtonStyle}" />
 
-                    <!--
-                        刷新与新建。样式跟浮层那颗 ✕ 是同一套（28×28、透明底、无边框）。
-                        刷新在前、新建在后：次要动作靠里，主要动作靠外。
+                        <Border
+                            Width="1"
+                            Height="11"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
-                        ★ 宽度交给 Grid 的 * 列，不写死：标题长了两颗按钮也不会被挤掉。
-                    -->
+                        <Button
+                            x:Name="CollectedTabButton"
+                            AutomationProperties.Name="收藏歌单"
+                            Click="OnCollectedTabClick"
+                            Content="收藏"
+                            Style="{StaticResource SidebarTabInactiveButtonStyle}" />
+                    </StackPanel>
+
                     <StackPanel
                         Grid.Column="1"
                         VerticalAlignment="Center"
@@ -1204,8 +1215,8 @@
                         Spacing="2">
                         <Button
                             x:Name="RefreshPlaylistsButton"
-                            Width="28"
-                            Height="28"
+                            Width="24"
+                            Height="24"
                             MinWidth="0"
                             MinHeight="0"
                             Padding="0"
@@ -1214,15 +1225,15 @@
                             BorderThickness="0"
                             Click="OnRefreshPlaylistsClick"
                             CornerRadius="{StaticResource RadiusSm}"
-                            IsEnabled="{x:Bind _sidebar.CanRefresh, Mode=OneWay}"
+                            IsEnabled="{x:Bind _sidebar.CanRefreshActive, Mode=OneWay}"
                             ToolTipService.ToolTip="刷新">
                             <controls:Icon Size="12" Data="{StaticResource IconRefresh}" />
                         </Button>
 
                         <Button
                             x:Name="ImportPlaylistButton"
-                            Width="28"
-                            Height="28"
+                            Width="24"
+                            Height="24"
                             MinWidth="0"
                             MinHeight="0"
                             Padding="0"
@@ -1231,14 +1242,15 @@
                             BorderThickness="0"
                             Click="OnImportPlaylistClick"
                             CornerRadius="{StaticResource RadiusSm}"
-                            ToolTipService.ToolTip="导入歌单（波点 / 酷我 / QQ音乐）">
+                            ToolTipService.ToolTip="导入歌单（波点 / 酷我 / QQ音乐）"
+                            Visibility="{x:Bind _sidebar.CreatedActionsVisibility, Mode=OneWay}">
                             <controls:Icon Size="12" Data="{StaticResource IconImport}" />
                         </Button>
 
                         <Button
                             x:Name="CreatePlaylistButton"
-                            Width="28"
-                            Height="28"
+                            Width="24"
+                            Height="24"
                             MinWidth="0"
                             MinHeight="0"
                             Padding="0"
@@ -1247,7 +1259,8 @@
                             BorderThickness="0"
                             Click="OnCreatePlaylistClick"
                             CornerRadius="{StaticResource RadiusSm}"
-                            ToolTipService.ToolTip="新建歌单">
+                            ToolTipService.ToolTip="新建歌单"
+                            Visibility="{x:Bind _sidebar.CreatedActionsVisibility, Mode=OneWay}">
                             <controls:Icon Size="12" Data="{StaticResource IconAdd}" />
                         </Button>
                     </StackPanel>
@@ -1257,10 +1270,12 @@
                     x:Name="FooterPlaylistList"
                     Grid.Row="1"
                     AutomationProperties.AutomationId="SidebarPlaylistList"
-                    AutomationProperties.Name="创建的歌单"
-                    Error="{x:Bind _sidebar.Error, Mode=OneWay}"
-                    IsLoading="{x:Bind _sidebar.ShowInitialLoading, Mode=OneWay}"
-                    ItemsSource="{x:Bind _sidebar.Playlists, Mode=OneWay}"
+                    AutomationProperties.Name="歌单列表"
+                    Error="{x:Bind _sidebar.ActiveError, Mode=OneWay}"
+                    HasMore="{x:Bind _sidebar.ActiveHasMore, Mode=OneWay}"
+                    IsLoading="{x:Bind _sidebar.ShowActiveInitialLoading, Mode=OneWay}"
+                    ItemsSource="{x:Bind _sidebar.ActivePlaylists, Mode=OneWay}"
+                    LoadMoreCommand="{x:Bind _sidebar.ActiveLoadMoreCommand, Mode=OneWay}"
                     PlaylistInvoked="OnSidebarPlaylistInvoked"
                     RetryRequested="OnPlaylistsRetryRequested" />
             </Grid>
@@ -1375,18 +1390,38 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Grid Margin="0,0,8,0">
+                    <Grid Margin="12,8,8,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <NavigationViewItemHeader Content="创建的歌单" />
+                        <StackPanel
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                            <Button
+                                x:Name="PaneCreatedTabButton"
+                                AutomationProperties.Name="自建歌单"
+                                Click="OnCreatedTabClick"
+                                Content="自建歌单"
+                                Style="{StaticResource SidebarTabActiveButtonStyle}" />
 
-                        <!--
-                            与展开态标题行同一组按钮，顺序也一致（刷新 · 新建 · 收起）。
-                            三颗 28 宽加间距约 88，浮层 380 宽放得下。
-                        -->
+                            <Border
+                                Width="1"
+                                Height="12"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                            <Button
+                                x:Name="PaneCollectedTabButton"
+                                AutomationProperties.Name="收藏歌单"
+                                Click="OnCollectedTabClick"
+                                Content="收藏歌单"
+                                Style="{StaticResource SidebarTabInactiveButtonStyle}" />
+                        </StackPanel>
+
                         <StackPanel
                             Grid.Column="1"
                             VerticalAlignment="Center"
@@ -1404,7 +1439,7 @@
                                 BorderThickness="0"
                                 Click="OnRefreshPlaylistsClick"
                                 CornerRadius="{StaticResource RadiusSm}"
-                                IsEnabled="{x:Bind _sidebar.CanRefresh, Mode=OneWay}"
+                                IsEnabled="{x:Bind _sidebar.CanRefreshActive, Mode=OneWay}"
                                 ToolTipService.ToolTip="刷新">
                                 <controls:Icon Size="12" Data="{StaticResource IconRefresh}" />
                             </Button>
@@ -1421,7 +1456,8 @@
                                 BorderThickness="0"
                                 Click="OnImportPlaylistClick"
                                 CornerRadius="{StaticResource RadiusSm}"
-                                ToolTipService.ToolTip="导入歌单（波点 / 酷我 / QQ音乐）">
+                                ToolTipService.ToolTip="导入歌单（波点 / 酷我 / QQ音乐）"
+                                Visibility="{x:Bind _sidebar.CreatedActionsVisibility, Mode=OneWay}">
                                 <controls:Icon Size="12" Data="{StaticResource IconImport}" />
                             </Button>
 
@@ -1437,15 +1473,11 @@
                                 BorderThickness="0"
                                 Click="OnCreatePlaylistClick"
                                 CornerRadius="{StaticResource RadiusSm}"
-                                ToolTipService.ToolTip="新建歌单">
+                                ToolTipService.ToolTip="新建歌单"
+                                Visibility="{x:Bind _sidebar.CreatedActionsVisibility, Mode=OneWay}">
                                 <controls:Icon Size="12" Data="{StaticResource IconAdd}" />
                             </Button>
 
-                            <!--
-                                收起按钮。与播放队列抽屉那颗同一种写法。
-                                ★ 必须有：外面的透明遮罩只铺第 1 行，点播放条或标题栏是收不掉的，
-                                  没有这颗按钮就只剩 Esc 与再点一次图标两条路，太难发现。
-                            -->
                             <Button
                                 Width="28"
                                 Height="28"
@@ -1472,7 +1504,7 @@
                         <controls:LoadErrorView
                             x:Name="PaneErrorView"
                             Grid.Row="0"
-                            Error="{x:Bind _sidebar.Error, Mode=OneWay}"
+                            Error="{x:Bind _sidebar.ActiveError, Mode=OneWay}"
                             IsCompact="True"
                             RetryRequested="OnPlaylistsRetryRequested"
                             Visibility="Collapsed" />
@@ -1480,13 +1512,15 @@
                         <controls:PlaylistListView
                             x:Name="PanePlaylistList"
                             Grid.Row="1"
-                            ItemsSource="{x:Bind _sidebar.Playlists, Mode=OneWay}"
+                            HasMore="{x:Bind _sidebar.ActiveHasMore, Mode=OneWay}"
+                            ItemsSource="{x:Bind _sidebar.ActivePlaylists, Mode=OneWay}"
+                            LoadMoreCommand="{x:Bind _sidebar.ActiveLoadMoreCommand, Mode=OneWay}"
                             PlaylistInvoked="OnPanePlaylistInvoked" />
 
                         <controls:LoadingView
                             Grid.Row="1"
                             IsCompact="True"
-                            IsLoading="{x:Bind _sidebar.ShowInitialLoading, Mode=OneWay}" />
+                            IsLoading="{x:Bind _sidebar.ShowActiveInitialLoading, Mode=OneWay}" />
                     </Grid>
                 </Grid>
             </Border>

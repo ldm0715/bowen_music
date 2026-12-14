@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Bowen.WinUI.Controls.SidebarShortcutBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bowen.WinUI.Controls">
+
+    <UserControl.Resources>
+        <Style x:Key="ShortcutIdleBgStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Opacity" Value="0.55" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+
+        <Style x:Key="ShortcutSelectedBgStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SelectionPillBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+
+        <Style x:Key="ShortcutAvatarHostStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- 展开态：2 列宫格 + 虚线自定义入口 -->
+        <StackPanel
+            x:Name="ExpandedPanel"
+            Margin="8,6,8,6"
+            Spacing="6">
+            <Grid
+                x:Name="TileGrid"
+                ColumnSpacing="6"
+                RowSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <Grid Height="30">
+                <Rectangle
+                    IsHitTestVisible="False"
+                    RadiusX="6"
+                    RadiusY="6"
+                    Stroke="{ThemeResource ControlStrokeColorSecondaryBrush}"
+                    StrokeDashArray="3,2"
+                    StrokeThickness="1" />
+                <Button
+                    x:Name="CustomizeButton"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    MinWidth="0"
+                    MinHeight="0"
+                    Padding="8,0"
+                    AutomationProperties.Name="自定义侧栏快捷入口"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnCustomizeClick"
+                    CornerRadius="6"
+                    ToolTipService.ToolTip="自定义侧栏顶部快捷入口（最多 6 项）">
+                    <StackPanel
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="5">
+                        <controls:Icon
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Size="11"
+                            Data="{StaticResource IconAdd}" />
+                        <TextBlock
+                            x:Name="CustomizeLabel"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="自定义快捷" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </StackPanel>
+
+        <!-- 收起态（48 DIP 图标轨）：单列图标 + 底部加号 -->
+        <StackPanel
+            x:Name="CompactPanel"
+            Margin="4,6,4,4"
+            Spacing="4"
+            Visibility="Collapsed">
+            <StackPanel x:Name="CompactList" Spacing="4" />
+
+            <Button
+                Width="40"
+                Height="32"
+                MinWidth="0"
+                MinHeight="0"
+                Padding="0"
+                HorizontalAlignment="Center"
+                AutomationProperties.Name="自定义侧栏快捷入口"
+                Background="Transparent"
+                BorderThickness="0"
+                Click="OnCustomizeClick"
+                CornerRadius="{StaticResource ControlCornerRadius}"
+                ToolTipService.ToolTip="自定义侧栏快捷入口">
+                <controls:Icon
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Size="14"
+                    Data="{StaticResource IconAdd}" />
+            </Button>
+        </StackPanel>
+    </Grid>
+</UserControl>

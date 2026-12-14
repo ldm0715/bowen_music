@@ -30,8 +30,17 @@ public sealed record PlayHistoryEntry
     /// <summary>曲名快照。</summary>
     public required string Title { get; init; }
 
+    private TrackArtist[] _artists = [];
+
     /// <summary>展示用的艺人串快照。</summary>
     public string ArtistText { get; init; } = "";
+
+    /// <summary>艺人明细快照，供常听歌手聚合与歌手页直达。旧历史文件缺此字段时为空数组。</summary>
+    public TrackArtist[] Artists
+    {
+        get => _artists;
+        init => _artists = value ?? [];
+    }
 
     public string? AlbumName { get; init; }
 
@@ -88,6 +97,10 @@ public sealed record PlayHistoryEntry
             PlayedAt = playedAt,
             Title = track.Title,
             ArtistText = track.ArtistText,
+            Artists = track.Artists
+                .Where(a => a is not null && a.Id > 0 && !string.IsNullOrWhiteSpace(a.Name))
+                .DistinctBy(a => a.Id)
+                .ToArray(),
             AlbumName = track.AlbumName,
             AlbumId = track.AlbumId,
             CoverImage = track.CoverImage,
@@ -113,12 +126,15 @@ public sealed record PlayHistoryEntry
         Id = MusicId,
         Title = Title,
         ArtistText = ArtistText,
+        Artists = Artists
+            .Where(a => a is not null && a.Id > 0 && !string.IsNullOrWhiteSpace(a.Name))
+            .ToArray(),
         AlbumName = AlbumName,
         AlbumId = AlbumId,
         CoverImage = CoverImage,
         Duration = TimeSpan.FromSeconds(DurationSeconds),
-        AvailableQualities = AvailableQualities.Where(q => Enum.IsDefined(q)).Distinct().OrderDescending().ToArray(),
-        AudioVariants = AudioVariants.Where(AudioQualityTable.IsSupportedVariant).ToArray(),
+        AvailableQualities = (AvailableQualities ?? []).Where(q => Enum.IsDefined(q)).Distinct().OrderDescending().ToArray(),
+        AudioVariants = (AudioVariants ?? []).Where(AudioQualityTable.IsSupportedVariant).ToArray(),
         RequiresVip = RequiresVip,
         RequiresPurchase = RequiresPurchase,
         HasMv = HasMv,

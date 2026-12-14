@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Bowen.Core.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.WinUI.Services;
@@ -45,6 +46,22 @@ public sealed partial class SidebarPlaylistList : UserControl
             typeof(SidebarPlaylistList),
             new PropertyMetadata(null, OnErrorChanged));
 
+    /// <summary>是否还有下一页。转发给内部列表的 AutoPaging。</summary>
+    public static readonly DependencyProperty HasMoreProperty =
+        DependencyProperty.Register(
+            nameof(HasMore),
+            typeof(bool),
+            typeof(SidebarPlaylistList),
+            new PropertyMetadata(false));
+
+    /// <summary>滚底加载下一页命令。</summary>
+    public static readonly DependencyProperty LoadMoreCommandProperty =
+        DependencyProperty.Register(
+            nameof(LoadMoreCommand),
+            typeof(ICommand),
+            typeof(SidebarPlaylistList),
+            new PropertyMetadata(null));
+
     public SidebarPlaylistList()
     {
         InitializeComponent();
@@ -72,6 +89,18 @@ public sealed partial class SidebarPlaylistList : UserControl
     {
         get => (LoadErrorInfo?)GetValue(ErrorProperty);
         set => SetValue(ErrorProperty, value);
+    }
+
+    public bool HasMore
+    {
+        get => (bool)GetValue(HasMoreProperty);
+        set => SetValue(HasMoreProperty, value);
+    }
+
+    public ICommand? LoadMoreCommand
+    {
+        get => (ICommand?)GetValue(LoadMoreCommandProperty);
+        set => SetValue(LoadMoreCommandProperty, value);
     }
 
     /// <summary>

@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Bowen.WinUI.Controls.SidebarCustomizeDialogContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bowen.WinUI.Controls">
+
+    <UserControl.Resources>
+        <Style x:Key="CardBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+
+        <Style x:Key="PinnedChipBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,4,4,4" />
+        </Style>
+
+        <Style x:Key="AvatarBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+        </Style>
+
+        <Style x:Key="BadgeButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+        </Style>
+
+        <Style x:Key="MiniIconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <Style x:Key="SecondaryCaptionStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Width="496" MaxHeight="520">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 顶栏摘要 + 恢复默认 -->
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                <TextBlock
+                    x:Name="CountText"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="已固定 0 / 6" />
+                <TextBlock
+                    x:Name="LimitHintText"
+                    FontSize="12"
+                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    Text="已达上限，请先移除一项"
+                    Visibility="Collapsed" />
+            </StackPanel>
+
+            <Button
+                Grid.Column="1"
+                Padding="10,4"
+                Click="OnResetDefaultClick"
+                Content="恢复默认"
+                FontSize="12" />
+        </Grid>
+
+        <!-- 滚动条外推 14 DIP 至弹窗右侧留白通道，内容区右缘与顶栏对齐且不被滚动条遮挡。 -->
+        <ScrollViewer
+            Grid.Row="1"
+            Margin="0,0,-14,0"
+            HorizontalScrollBarVisibility="Disabled"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="0,0,14,4" Spacing="16">
+                <!-- 已固定排序区 -->
+                <StackPanel Spacing="8">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="已固定（可调整顺序）" />
+                    <controls:WrapPanel
+                        x:Name="PinnedPanel"
+                        HorizontalSpacing="6"
+                        VerticalSpacing="6" />
+                    <TextBlock
+                        x:Name="PinnedEmptyText"
+                        Style="{StaticResource SecondaryCaptionStyle}"
+                        Text="暂未固定任何快捷入口，可从下方选择添加。"
+                        Visibility="Collapsed" />
+                </StackPanel>
+
+                <!-- 常用功能 -->
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock FontSize="13" FontWeight="SemiBold" Text="常用功能" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="11"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="点击名称可直接打开页面" />
+                    </StackPanel>
+
+                    <Grid
+                        x:Name="FeaturesGrid"
+                        ColumnSpacing="8"
+                        RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                </StackPanel>
+
+                <!-- 关注的歌手（仅已登录展示，始终最多显示 6 位，支持本地搜索筛选） -->
+                <StackPanel x:Name="FollowedSection" Spacing="8">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="6">
+                            <TextBlock FontSize="13" FontWeight="SemiBold" Text="关注的歌手" />
+                            <TextBlock
+                                x:Name="FollowedCountHint"
+                                VerticalAlignment="Center"
+                                FontSize="11"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+
+                        <TextBox
+                            x:Name="FollowedSearchBox"
+                            Grid.Column="1"
+                            Width="168"
+                            MinHeight="28"
+                            Padding="8,4,8,4"
+                            FontSize="12"
+                            PlaceholderText="搜索关注歌手"
+                            TextChanged="OnFollowedSearchChanged"
+                            Visibility="Collapsed" />
+                    </Grid>
+
+                    <StackPanel
+                        x:Name="FollowedLoadingPanel"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        Visibility="Collapsed">
+                        <ProgressRing Width="16" Height="16" IsActive="True" />
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource SecondaryCaptionStyle}" Text="正在加载关注歌手…" />
+                    </StackPanel>
+
+                    <StackPanel
+                        x:Name="FollowedErrorPanel"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Name="FollowedErrorText"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource SecondaryCaptionStyle}" />
+                        <HyperlinkButton
+                            Padding="0"
+                            Click="OnRetryCandidatesClick"
+                            Content="重试"
+                            FontSize="12" />
+                    </StackPanel>
+
+                    <TextBlock
+                        x:Name="FollowedEmptyText"
+                        Style="{StaticResource SecondaryCaptionStyle}"
+                        Text="还没有关注的歌手。"
+                        Visibility="Collapsed" />
+
+                    <Grid
+                        x:Name="FollowedGrid"
+                        ColumnSpacing="8"
+                        RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                </StackPanel>
+
+                <!-- 最近常听歌手 -->
+                <StackPanel Spacing="8">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="最近常听" />
+
+                    <TextBlock
+                        x:Name="FrequentEmptyText"
+                        Style="{StaticResource SecondaryCaptionStyle}"
+                        Text="多听几首歌后，这里会出现常听歌手。"
+                        Visibility="Collapsed" />
+
+                    <Grid
+                        x:Name="FrequentGrid"
+                        ColumnSpacing="8"
+                        RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
