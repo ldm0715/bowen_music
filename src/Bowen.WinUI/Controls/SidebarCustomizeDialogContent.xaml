@@ -18,7 +18,20 @@
             <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Padding" Value="8,4,4,4" />
+            <Setter Property="Padding" Value="6,4,4,4" />
+        </Style>
+
+        <Style x:Key="PinnedChipPlaceholderStyle" TargetType="Border" BasedOn="{StaticResource PinnedChipBorderStyle}">
+            <Setter Property="Opacity" Value="0.32" />
+            <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        </Style>
+
+        <Style x:Key="PinnedDragGhostStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource ControlSolidFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="6,4,4,4" />
         </Style>
 
         <Style x:Key="AvatarBorderStyle" TargetType="Border">
@@ -53,7 +66,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Width="496" MaxHeight="520">
+    <Grid x:Name="RootGrid" Width="496" MaxHeight="520">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -98,7 +111,11 @@
             <StackPanel Padding="0,0,14,4" Spacing="16">
                 <!-- 已固定排序区 -->
                 <StackPanel Spacing="8">
-                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="已固定（可调整顺序）" />
+                    <TextBlock
+                        x:Name="PinnedHeaderText"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Text="已固定（拖动调整顺序）" />
                     <controls:WrapPanel
                         x:Name="PinnedPanel"
                         HorizontalSpacing="6"
@@ -228,5 +245,19 @@
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- 拖动排序时跟随指针的浮起芯片，置顶于内容之上避免被遮挡。 -->
+        <Border
+            x:Name="DragGhost"
+            Grid.RowSpan="2"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            IsHitTestVisible="False"
+            Style="{StaticResource PinnedDragGhostStyle}"
+            Visibility="Collapsed">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="DragGhostShift" />
+            </Border.RenderTransform>
+        </Border>
     </Grid>
 </UserControl>
