@@ -26,7 +26,7 @@ public sealed partial class SidebarShortcutItem : ObservableObject
         IconResourceKey = iconResourceKey;
     }
 
-    public SidebarShortcut Shortcut { get; }
+    public SidebarShortcut Shortcut { get; private set; }
 
     public SidebarShortcutKind Kind => Shortcut.Kind;
 
@@ -40,9 +40,9 @@ public sealed partial class SidebarShortcutItem : ObservableObject
 
     public long? ArtistId => Shortcut.TryGetArtistId(out var id) ? id : null;
 
-    public string DisplayName { get; }
+    public string DisplayName { get; private set; }
 
-    public string ToolTipText { get; }
+    public string ToolTipText { get; private set; }
 
     public string IconResourceKey { get; }
 
@@ -57,6 +57,29 @@ public sealed partial class SidebarShortcutItem : ObservableObject
     public partial bool IsSelected { get; set; }
 
     public Visibility SelectedVisibility => IsSelected ? Visibility.Visible : Visibility.Collapsed;
+
+    internal void UpdateArtistMetadata(SidebarShortcut updatedShortcut)
+    {
+        var nameChanged = !string.Equals(DisplayName, updatedShortcut.Name, StringComparison.Ordinal);
+        var avatarChanged = !string.Equals(Shortcut.AvatarUrl, updatedShortcut.AvatarUrl, StringComparison.Ordinal);
+
+        Shortcut = updatedShortcut;
+        DisplayName = updatedShortcut.Name;
+        ToolTipText = updatedShortcut.Name;
+
+        if (nameChanged)
+        {
+            OnPropertyChanged(nameof(DisplayName));
+            OnPropertyChanged(nameof(ToolTipText));
+        }
+
+        if (avatarChanged)
+        {
+            OnPropertyChanged(nameof(AvatarUri));
+            OnPropertyChanged(nameof(AvatarSource));
+            OnPropertyChanged(nameof(HasAvatar));
+        }
+    }
 }
 
 /// <summary>自定义管理面板加载出来的歌手候选结果。</summary>
@@ -239,7 +262,7 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
             var updatedAvatar = detail.CoverImage.AbsoluteUri;
             void Apply()
             {
-                var changed = false;
+                SidebarShortcut? updatedShortcut = null;
                 var next = new List<SidebarShortcut>(_configured.Count);
 
                 foreach (var item in _configured)
@@ -247,8 +270,12 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
                     if (item.TryGetArtistId(out var id) && id == artistId &&
                         !string.Equals(item.AvatarUrl, updatedAvatar, StringComparison.Ordinal))
                     {
-                        next.Add(item with { AvatarUrl = updatedAvatar, Name = string.IsNullOrWhiteSpace(detail.Name) ? item.Name : detail.Name });
-                        changed = true;
+                        updatedShortcut = item with
+                        {
+                            AvatarUrl = updatedAvatar,
+                            Name = string.IsNullOrWhiteSpace(detail.Name) ? item.Name : detail.Name,
+                        };
+                        next.Add(updatedShortcut);
                     }
                     else
                     {
@@ -256,9 +283,27 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
                     }
                 }
 
-                if (changed)
+                if (updatedShortcut is null)
                 {
-                    SaveShortcuts(next);
+                    return;
+                }
+
+                // 原地更新头像与名称并落盘，避免整栏重建打断弹窗关闭动画。
+                var normalized = new SidebarSettings { Shortcuts = next.ToArray() }.Normalized();
+                _configured = normalized.Shortcuts ?? [];
+
+                _settings.Update(current =>
+                {
+                    var existingWidth = current.Sidebar?.Width;
+                    current.Sidebar = (normalized with { Width = existingWidth }).Normalized();
+                });
+
+                foreach (var visible in _visibleShortcuts)
+                {
+                    if (visible.IsArtist && visible.ArtistId == artistId)
+                    {
+                        visible.UpdateArtistMetadata(updatedShortcut);
+                    }
                 }
             }
 

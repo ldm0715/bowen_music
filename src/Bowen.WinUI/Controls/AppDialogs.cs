@@ -103,6 +103,8 @@ internal static class AppDialogs
         private readonly ContentDialog? _dialog;
         private readonly FrameworkElement? _host;
         private readonly Action<Size> _onSizeChanged;
+        private Size? _lastViewport;
+        private bool _closing;
         private bool _disposed;
 
         public ViewportResizeSubscription(XamlRoot xamlRoot, ContentDialog? dialog, Action<Size> onSizeChanged)
@@ -120,19 +122,31 @@ internal static class AppDialogs
             if (_dialog is not null)
             {
                 _dialog.SizeChanged += OnDialogSizeChanged;
+                _dialog.Closing += OnDialogClosing;
             }
         }
 
         private void Notify(Size size)
         {
-            if (_disposed)
+            if (_disposed || _closing)
             {
                 return;
             }
 
+            if (_lastViewport is { } last
+                && Math.Abs(last.Width - size.Width) < 0.5
+                && Math.Abs(last.Height - size.Height) < 0.5)
+            {
+                return;
+            }
+
+            _lastViewport = size;
             _onSizeChanged(size);
             _dialog?.InvalidateMeasure();
         }
+
+        private void OnDialogClosing(ContentDialog sender, ContentDialogClosingEventArgs args) =>
+            _closing = true;
 
         private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) =>
             Notify(GetViewportSize(_xamlRoot));
@@ -164,6 +178,7 @@ internal static class AppDialogs
             if (_dialog is not null)
             {
                 _dialog.SizeChanged -= OnDialogSizeChanged;
+                _dialog.Closing -= OnDialogClosing;
             }
         }
     }

@@ -155,10 +155,18 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     {
         var maxWidthByViewport = Math.Max(320, viewport.Width - 96);
         var targetWidth = Math.Clamp(viewport.Width * 0.58 - 48, 440, 1080);
-        RootGrid.Width = Math.Round(Math.Min(targetWidth, maxWidthByViewport));
+        var nextWidth = Math.Round(Math.Min(targetWidth, maxWidthByViewport));
 
         var maxHeight = Math.Clamp(viewport.Height * 0.80 - 136, 340, 1080);
-        RootGrid.MaxHeight = Math.Round(Math.Min(maxHeight, Math.Max(260, viewport.Height - 160)));
+        var nextMaxHeight = Math.Round(Math.Min(maxHeight, Math.Max(260, viewport.Height - 160)));
+
+        if (Math.Abs(RootGrid.Width - nextWidth) < 0.5 && Math.Abs(RootGrid.MaxHeight - nextMaxHeight) < 0.5)
+        {
+            return;
+        }
+
+        RootGrid.Width = nextWidth;
+        RootGrid.MaxHeight = nextMaxHeight;
         RootGrid.InvalidateMeasure();
         InvalidateMeasure();
     }

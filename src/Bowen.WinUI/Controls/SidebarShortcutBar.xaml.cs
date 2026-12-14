@@ -27,6 +27,8 @@ public sealed partial class SidebarShortcutBar : UserControl
     private bool _compactDirty = true;
     private bool _rebuildScheduled;
     private readonly List<SidebarShortcutItem> _subscribedItems = [];
+    private readonly List<TileRefs> _expandedTiles = [];
+    private readonly List<TileRefs> _compactTiles = [];
 
     public SidebarShortcutBar()
     {
@@ -157,6 +159,21 @@ public sealed partial class SidebarShortcutBar : UserControl
         if (e.PropertyName == nameof(SidebarShortcutItem.IsSelected))
         {
             SyncSelectionVisuals();
+            return;
+        }
+
+        if (sender is not SidebarShortcutItem item)
+        {
+            return;
+        }
+
+        if (e.PropertyName == nameof(SidebarShortcutItem.DisplayName))
+        {
+            SyncItemTextVisuals(item);
+        }
+        else if (e.PropertyName == nameof(SidebarShortcutItem.AvatarSource))
+        {
+            SyncItemAvatarVisuals(item);
         }
     }
 
@@ -176,7 +193,8 @@ public sealed partial class SidebarShortcutBar : UserControl
         if (DispatcherQueue is { } queue)
         {
             _rebuildScheduled = true;
-            if (!queue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            // 用 Normal 优先级合并同帧更新，确保改动在弹窗仍打开时立即落地，不积压到关闭动画期间。
+            if (!queue.TryEnqueue(DispatcherQueuePriority.Normal, () =>
             {
                 if (!_rebuildScheduled)
                 {
@@ -228,6 +246,7 @@ public sealed partial class SidebarShortcutBar : UserControl
     {
         TileGrid.Children.Clear();
         TileGrid.RowDefinitions.Clear();
+        _expandedTiles.Clear();
         _expandedDirty = false;
 
         if (_viewModel is null)
@@ -247,18 +266,20 @@ public sealed partial class SidebarShortcutBar : UserControl
 
         for (var i = 0; i < items.Count; i++)
         {
-            var tile = BuildExpandedTile(items[i]);
+            var tile = BuildExpandedTile(items[i], out var refs);
             Grid.SetRow(tile, i / 2);
             Grid.SetColumn(tile, i % 2);
             TileGrid.Children.Add(tile);
+            _expandedTiles.Add(refs);
         }
 
-        SyncPanelSelection(TileGrid.Children);
+        SyncPanelSelection(_expandedTiles);
     }
 
     private void RebuildCompactPanel()
     {
         CompactList.Children.Clear();
+        _compactTiles.Clear();
         _compactDirty = false;
 
         if (_viewModel is null)
@@ -268,13 +289,14 @@ public sealed partial class SidebarShortcutBar : UserControl
 
         foreach (var item in _viewModel.VisibleShortcuts)
         {
-            CompactList.Children.Add(BuildCompactTile(item));
+            CompactList.Children.Add(BuildCompactTile(item, out var refs));
+            _compactTiles.Add(refs);
         }
 
-        SyncPanelSelection(CompactList.Children);
+        SyncPanelSelection(_compactTiles);
     }
 
-    private Grid BuildExpandedTile(SidebarShortcutItem item)
+    private Grid BuildExpandedTile(SidebarShortcutItem item, out TileRefs refs)
     {
         var host = new Grid { Tag = item };
 
@@ -297,7 +319,7 @@ public sealed partial class SidebarShortcutBar : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        var visual = BuildLeadingVisual(item, iconSize: 16, avatarSize: 20);
+        var visual = BuildLeadingVisual(item, iconSize: 16, avatarSize: 20, out var avatarHost);
         visual.VerticalAlignment = VerticalAlignment.Center;
         content.Children.Add(visual);
 
@@ -331,10 +353,11 @@ public sealed partial class SidebarShortcutBar : UserControl
         button.Click += OnTileClick;
         host.Children.Add(button);
 
+        refs = new TileRefs(item, selectedBg, button, avatarHost, label, IconSize: 16);
         return host;
     }
 
-    private Grid BuildCompactTile(SidebarShortcutItem item)
+    private Grid BuildCompactTile(SidebarShortcutItem item, out TileRefs refs)
     {
         var host = new Grid
         {
@@ -362,17 +385,22 @@ public sealed partial class SidebarShortcutBar : UserControl
             Background = _transparentBrush,
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(6),
-            Content = BuildLeadingVisual(item, iconSize: 16, avatarSize: 22),
+            Content = BuildLeadingVisual(item, iconSize: 16, avatarSize: 22, out var avatarHost),
             Tag = item,
         };
         ToolTipService.SetToolTip(button, item.ToolTipText);
         button.Click += OnTileClick;
         host.Children.Add(button);
 
+        refs = new TileRefs(item, selectedBg, button, avatarHost, LabelText: null, IconSize: 16);
         return host;
     }
 
-    private FrameworkElement BuildLeadingVisual(SidebarShortcutItem item, double iconSize, double avatarSize)
+    private FrameworkElement BuildLeadingVisual(
+        SidebarShortcutItem item,
+        double iconSize,
+        double avatarSize,
+        out Border? avatarHost)
     {
         if (item.IsArtist)
         {
@@ -384,31 +412,44 @@ public sealed partial class SidebarShortcutBar : UserControl
                 CornerRadius = new CornerRadius(avatarSize / 2),
             };
 
-            if (item.HasAvatar && item.AvatarSource is not null)
-            {
-                container.Child = new Image
-                {
-                    Source = item.AvatarSource,
-                    Stretch = Stretch.UniformToFill,
-                };
-            }
-            else
-            {
-                container.Child = new Icon
-                {
-                    Size = iconSize - 2,
-                    Data = ResolveIconData("IconPerson"),
-                };
-            }
-
+            ApplyAvatarContent(container, item, iconSize);
+            avatarHost = container;
             return container;
         }
 
+        avatarHost = null;
         return new Icon
         {
             Size = iconSize,
             Data = ResolveIconData(item.IconResourceKey),
         };
+    }
+
+    private static void ApplyAvatarContent(Border container, SidebarShortcutItem item, double iconSize)
+    {
+        if (item.HasAvatar && item.AvatarSource is { } source)
+        {
+            if (container.Child is Image image)
+            {
+                image.Source = source;
+            }
+            else
+            {
+                container.Child = new Image
+                {
+                    Source = source,
+                    Stretch = Stretch.UniformToFill,
+                };
+            }
+        }
+        else
+        {
+            container.Child = new Icon
+            {
+                Size = iconSize - 2,
+                Data = ResolveIconData("IconPerson"),
+            };
+        }
     }
 
     private static string ResolveIconData(string resourceKey) =>
@@ -420,28 +461,74 @@ public sealed partial class SidebarShortcutBar : UserControl
     {
         if (!_expandedDirty)
         {
-            SyncPanelSelection(TileGrid.Children);
+            SyncPanelSelection(_expandedTiles);
         }
 
         if (!_compactDirty)
         {
-            SyncPanelSelection(CompactList.Children);
+            SyncPanelSelection(_compactTiles);
         }
     }
 
-    private static void SyncPanelSelection(UIElementCollection children)
+    private static void SyncPanelSelection(List<TileRefs> tiles)
     {
-        foreach (var child in children)
+        foreach (var tile in tiles)
         {
-            if (child is Grid { Tag: SidebarShortcutItem item } host)
+            tile.SelectedBg.Visibility = tile.Item.SelectedVisibility;
+        }
+    }
+
+    private void SyncItemTextVisuals(SidebarShortcutItem target)
+    {
+        if (!_expandedDirty)
+        {
+            SyncPanelItemText(_expandedTiles, target);
+        }
+
+        if (!_compactDirty)
+        {
+            SyncPanelItemText(_compactTiles, target);
+        }
+    }
+
+    private static void SyncPanelItemText(List<TileRefs> tiles, SidebarShortcutItem target)
+    {
+        foreach (var tile in tiles)
+        {
+            if (!ReferenceEquals(tile.Item, target))
             {
-                foreach (var inner in host.Children)
-                {
-                    if (inner is Border { Name: "SelectedBg" } bg)
-                    {
-                        bg.Visibility = item.SelectedVisibility;
-                    }
-                }
+                continue;
+            }
+
+            if (tile.LabelText is not null)
+            {
+                tile.LabelText.Text = target.DisplayName;
+            }
+
+            ToolTipService.SetToolTip(tile.Button, target.ToolTipText);
+        }
+    }
+
+    private void SyncItemAvatarVisuals(SidebarShortcutItem target)
+    {
+        if (!_expandedDirty)
+        {
+            SyncPanelItemAvatar(_expandedTiles, target);
+        }
+
+        if (!_compactDirty)
+        {
+            SyncPanelItemAvatar(_compactTiles, target);
+        }
+    }
+
+    private static void SyncPanelItemAvatar(List<TileRefs> tiles, SidebarShortcutItem target)
+    {
+        foreach (var tile in tiles)
+        {
+            if (ReferenceEquals(tile.Item, target) && tile.AvatarHost is not null)
+            {
+                ApplyAvatarContent(tile.AvatarHost, target, tile.IconSize);
             }
         }
     }
@@ -456,4 +543,12 @@ public sealed partial class SidebarShortcutBar : UserControl
 
     private void OnCustomizeClick(object sender, RoutedEventArgs e) =>
         CustomizeRequested?.Invoke(this, EventArgs.Empty);
+
+    private readonly record struct TileRefs(
+        SidebarShortcutItem Item,
+        Border SelectedBg,
+        Button Button,
+        Border? AvatarHost,
+        TextBlock? LabelText,
+        double IconSize);
 }
