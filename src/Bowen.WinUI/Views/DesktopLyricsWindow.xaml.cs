@@ -58,9 +58,12 @@ public sealed partial class DesktopLyricsWindow : Window
     private static readonly Color ToolbarActiveColor = Color.FromArgb(0xFF, 0x00, 0xE5, 0xBF);
     private static readonly Color ToolbarActiveBackground = Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF);
 
+    private enum ResizeSide { Left, Right }
+
     private readonly DesktopLyricsViewModel _settings;
     private readonly DesktopLyricsCanvasView _canvas;
-    private readonly DesktopLyricsResizeCursor _resizeCursor;
+    private readonly DesktopLyricsResizeCursor _leftResizeCursor;
+    private readonly DesktopLyricsResizeCursor _rightResizeCursor;
     private readonly IDesktopLyricsPlacementStore _placement;
     private readonly ILogger _logger;
 
@@ -83,6 +86,7 @@ public sealed partial class DesktopLyricsWindow : Window
     private bool _adjustingFontSize;
     private bool _dragging;
     private bool _resizing;
+    private ResizeSide _resizeSide;
     private bool _toolbarSubscribed;
     private bool _pointerRefresh = true;
     private NativeMethods.NativePoint? _lastCursor;
@@ -120,7 +124,16 @@ public sealed partial class DesktopLyricsWindow : Window
         _scale = NativeMethods.GetDpiForWindow(_handle) / 96.0;
 
         ConfigureWindowForm();
-        _resizeCursor = new DesktopLyricsResizeCursor(_handle, BeginNativeResize, ContinueGesture, EndGesture);
+        _leftResizeCursor = new DesktopLyricsResizeCursor(
+            _handle,
+            () => BeginNativeResize(ResizeSide.Left),
+            ContinueGesture,
+            EndGesture);
+        _rightResizeCursor = new DesktopLyricsResizeCursor(
+            _handle,
+            () => BeginNativeResize(ResizeSide.Right),
+            ContinueGesture,
+            EndGesture);
         AppWindow.Changed += (_, _) => { _pointerRefresh = true; UpdateResizeEdge(); };
         ApplyPlacement();
         BuildColorPalette();
@@ -149,7 +162,8 @@ public sealed partial class DesktopLyricsWindow : Window
     public void HideWindow()
     {
         _windowVisible = false;
-        _resizeCursor.Update(default, false);
+        _leftResizeCursor.Update(default, false);
+        _rightResizeCursor.Update(default, false);
         _canvas.IsPaused = true;
         _canvas.IsResourceSuspended = true;
         Bindings.StopTracking();
@@ -561,7 +575,8 @@ public sealed partial class DesktopLyricsWindow : Window
     /// </remarks>
     private void UpdatePointerState()
     {
-        _resizeCursor.PollResize();
+        _leftResizeCursor.PollResize();
+        _rightResizeCursor.PollResize();
         if (_adjustingFontSize || _dragging || _resizing)
         {
             _toolbarHideTimer?.Stop();
@@ -611,8 +626,9 @@ public sealed partial class DesktopLyricsWindow : Window
         var width = (int)Math.Ceiling(ResizeBandDip * _scale);
         var position = AppWindow.Position;
         var size = AppWindow.Size;
-        _resizeCursor?.Update(new RectInt32(position.X + size.Width - width, position.Y, width, size.Height),
-            _windowVisible && _settings.IsEnabled && !_settings.Locked && !_settingsOpen);
+        var visible = _windowVisible && _settings.IsEnabled && !_settings.Locked && !_settingsOpen;
+        _leftResizeCursor?.Update(new RectInt32(position.X, position.Y, width, size.Height), visible);
+        _rightResizeCursor?.Update(new RectInt32(position.X + size.Width - width, position.Y, width, size.Height), visible);
     }
 
     private bool IsInResizeBand(NativeMethods.NativePoint cursor)
@@ -620,9 +636,11 @@ public sealed partial class DesktopLyricsWindow : Window
         if (_settings.Locked || _settingsOpen) return false;
         var position = AppWindow.Position;
         var size = AppWindow.Size;
+        if (cursor.Y < position.Y || cursor.Y >= position.Y + size.Height) return false;
+        var band = (int)Math.Ceiling(ResizeBandDip * _scale);
         var right = position.X + size.Width;
-        return cursor.X >= right - (int)Math.Ceiling(ResizeBandDip * _scale) && cursor.X < right
-            && cursor.Y >= position.Y && cursor.Y < position.Y + size.Height;
+        return (cursor.X >= position.X && cursor.X < position.X + band)
+            || (cursor.X >= right - band && cursor.X < right);
     }
 
     private bool IsOverToolbarButton(NativeMethods.NativePoint cursor)
@@ -736,11 +754,17 @@ public sealed partial class DesktopLyricsWindow : Window
         else
         {
             var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            var resized = DesktopLyricsWindowGeometry.ResizeFromRight(
-                new WindowPlacement(_gestureWindowOrigin.X, _gestureWindowOrigin.Y, _gestureWindowSize.Width, _gestureWindowSize.Height),
-                cursor.X - _gestureCursorOrigin.X,
-                (int)Math.Ceiling(MinimumWidthDip * _scale), (int)Math.Floor(MaximumWidthDip * _scale),
-                new WindowPlacement(work.X, work.Y, work.Width, work.Height), (int)Math.Round(SnapDistanceDip * _scale));
+            var origin = new WindowPlacement(
+                _gestureWindowOrigin.X, _gestureWindowOrigin.Y,
+                _gestureWindowSize.Width, _gestureWindowSize.Height);
+            var deltaX = cursor.X - _gestureCursorOrigin.X;
+            var minimumWidth = (int)Math.Ceiling(MinimumWidthDip * _scale);
+            var maximumWidth = (int)Math.Floor(MaximumWidthDip * _scale);
+            var workArea = new WindowPlacement(work.X, work.Y, work.Width, work.Height);
+            var snapDistance = (int)Math.Round(SnapDistanceDip * _scale);
+            var resized = _resizeSide == ResizeSide.Left
+                ? DesktopLyricsWindowGeometry.ResizeFromLeft(origin, deltaX, minimumWidth, maximumWidth, workArea, snapDistance)
+                : DesktopLyricsWindowGeometry.ResizeFromRight(origin, deltaX, minimumWidth, maximumWidth, workArea, snapDistance);
             ApplyBounds(new RectInt32(resized.X, resized.Y, resized.Width, resized.Height), work);
         }
     }
@@ -755,13 +779,14 @@ public sealed partial class DesktopLyricsWindow : Window
         EndGesture();
     }
 
-    private bool BeginNativeResize()
+    private bool BeginNativeResize(ResizeSide side)
     {
-        if (!_windowVisible || _settings.Locked || _settingsOpen
+        if (!_windowVisible || _settings.Locked || _settingsOpen || _dragging || _resizing
             || !NativeMethods.GetCursorPos(out _gestureCursorOrigin)) return false;
         _scale = NativeMethods.GetDpiForWindow(_handle) / 96.0;
         _gestureWindowOrigin = AppWindow.Position;
         _gestureWindowSize = AppWindow.Size;
+        _resizeSide = side;
         _resizing = true;
         _toolbarHideTimer?.Stop();
         SetToolbarVisible(true);
@@ -831,7 +856,8 @@ public sealed partial class DesktopLyricsWindow : Window
     private void TearDown()
     {
         _windowVisible = false;
-        _resizeCursor.Dispose();
+        _leftResizeCursor.Dispose();
+        _rightResizeCursor.Dispose();
         SavePlacement();
         _canvas.IsPaused = true;
         StopTimers();

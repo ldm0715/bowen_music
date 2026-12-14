@@ -124,4 +124,65 @@ public sealed class DesktopLyricsWindowGeometryTests
         Assert.Equal(origin with { Width = 860 }, resized);
     }
 
+    [Theory]
+    [InlineData(-1, 99, 764)]
+    [InlineData(0, 100, 763)]
+    [InlineData(1, 101, 762)]
+    [InlineData(-127, -27, 890)]
+    public void ResizeFromLeft_UsesExactPhysicalPixelsAndKeepsRightAnchor(int pointerDelta, int expectedX, int expectedWidth)
+    {
+        var origin = new WindowPlacement(100, 100, 763, 248);
+        var resized = DesktopLyricsWindowGeometry.ResizeFromLeft(origin, pointerDelta, 525, 1250,
+            new WindowPlacement(-500, 0, 2420, 1040));
+
+        Assert.Equal(origin with { X = expectedX, Width = expectedWidth }, resized);
+        Assert.Equal(origin.X + origin.Width, resized.X + resized.Width);
+    }
+
+    [Theory]
+    [InlineData(500, 535, 525)]
+    [InlineData(-900, 60, 1000)]
+    public void ResizeFromLeft_ClampsWidthWithoutMovingRightEdge(int delta, int expectedX, int expectedWidth)
+    {
+        var origin = new WindowPlacement(300, 120, 760, 240);
+        var resized = DesktopLyricsWindowGeometry.ResizeFromLeft(origin, delta, 525, 1000,
+            new WindowPlacement(0, 0, 1920, 1040));
+
+        Assert.Equal(origin with { X = expectedX, Width = expectedWidth }, resized);
+        Assert.Equal(origin.X + origin.Width, resized.X + resized.Width);
+    }
+
+    [Fact]
+    public void ResizeFromLeft_GrowThenShrinkRestoresExactWindow()
+    {
+        var origin = new WindowPlacement(400, 100, 763, 248);
+        var work = new WindowPlacement(0, 0, 1920, 1040);
+        var grown = DesktopLyricsWindowGeometry.ResizeFromLeft(origin, -200, 525, 1250, work);
+        var restored = DesktopLyricsWindowGeometry.ResizeFromLeft(grown, 200, 525, 1250, work);
+
+        Assert.Equal(origin, restored);
+    }
+
+    [Fact]
+    public void ResizeFromLeft_SnapsScreenEdgeThenAllowsMovingBack()
+    {
+        var origin = new WindowPlacement(120, 120, 600, 240);
+        var work = new WindowPlacement(0, 0, 1920, 1040);
+        var snapped = DesktopLyricsWindowGeometry.ResizeFromLeft(origin, -110, 525, 1250, work, 20);
+        var pulledBack = DesktopLyricsWindowGeometry.ResizeFromLeft(origin, -50, 525, 1250, work, 20);
+
+        Assert.Equal(new WindowPlacement(0, 120, 720, 240), snapped);
+        Assert.Equal(new WindowPlacement(70, 120, 650, 240), pulledBack);
+    }
+
+    [Fact]
+    public void ResizeFromLeft_NegativeMonitorCoordinatesKeepHeightAndRightAnchor()
+    {
+        var origin = new WindowPlacement(-1200, 100, 760, 248);
+        var resized = DesktopLyricsWindowGeometry.ResizeFromLeft(origin, -100, 525, 1250,
+            new WindowPlacement(-1920, 0, 1920, 1040));
+
+        Assert.Equal(new WindowPlacement(-1300, 100, 860, 248), resized);
+    }
+
 }

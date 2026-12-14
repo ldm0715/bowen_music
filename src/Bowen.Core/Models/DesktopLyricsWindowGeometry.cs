@@ -32,4 +32,19 @@ public static class DesktopLyricsWindowGeometry
         return bounded with { Width = width };
     }
 
+    /// <summary>从按下时的左边缘拉伸；距离为物理像素，右边缘和高度保持固定。</summary>
+    public static WindowPlacement ResizeFromLeft(WindowPlacement origin, int pointerDeltaX,
+        int minimumWidth, int maximumWidth, WindowPlacement workArea, int snapDistance = 0)
+    {
+        var bounded = Constrain(origin, workArea);
+        var anchorRight = (long)bounded.X + bounded.Width;
+        var available = (int)Math.Max(1, anchorRight - workArea.X);
+        var minimum = Math.Clamp(minimumWidth, 1, available);
+        var maximum = Math.Clamp(maximumWidth, minimum, available);
+        var width = (int)Math.Clamp((long)bounded.Width - pointerDeltaX, minimum, maximum);
+        if (available <= maximum && available - width <= Math.Max(0, snapDistance)) width = available;
+        var x = (int)(anchorRight - width);
+        return bounded with { X = x, Width = width };
+    }
+
 }
