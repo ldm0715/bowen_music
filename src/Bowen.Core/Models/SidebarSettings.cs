@@ -123,6 +123,9 @@ public sealed record SidebarShortcut
 public sealed record SidebarSettings
 {
     public const int MaxShortcuts = 6;
+    public const double DefaultWidth = 228;
+    public const double MinWidth = 200;
+    public const double MaxWidth = 320;
 
     /// <summary>
     /// 顶部快捷入口列表。
@@ -130,22 +133,50 @@ public sealed record SidebarSettings
     /// </summary>
     public SidebarShortcut[]? Shortcuts { get; set; }
 
+    /// <summary>
+    /// 侧栏展开宽度（逻辑像素）。null 表示使用默认宽度。
+    /// </summary>
+    public double? Width { get; set; }
+
     public static SidebarSettings Default => new()
     {
         Shortcuts = CreateDefaultShortcuts(),
+        Width = null,
     };
 
     public static SidebarShortcut[] CreateDefaultShortcuts() =>
         SidebarFeatures.DefaultKeys.Select(SidebarShortcut.Feature).ToArray();
 
     /// <summary>
-    /// 规范化配置：未设置时回落默认 3 项，过滤非法项，按类型与键去重，并限制上限 6 项。
+    /// 规范化侧栏展开宽度：无效值回落默认宽度，有效值夹紧到 [MinWidth, MaxWidth] 并取整。
+    /// </summary>
+    public static double NormalizeWidth(double? raw)
+    {
+        if (raw is not { } value || double.IsNaN(value) || double.IsInfinity(value))
+        {
+            return DefaultWidth;
+        }
+
+        return Math.Round(Math.Clamp(value, MinWidth, MaxWidth));
+    }
+
+    /// <summary>
+    /// 规范化配置：未设置时回落默认 3 项，过滤非法项，按类型与键去重，并限制上限 6 项；
+    /// 宽度夹紧到合法范围。
     /// </summary>
     public SidebarSettings Normalized()
     {
+        double? normalizedWidth = Width is { } rawWidth && !double.IsNaN(rawWidth) && !double.IsInfinity(rawWidth)
+            ? Math.Round(Math.Clamp(rawWidth, MinWidth, MaxWidth))
+            : null;
+
         if (Shortcuts is null)
         {
-            return Default;
+            return new SidebarSettings
+            {
+                Shortcuts = CreateDefaultShortcuts(),
+                Width = normalizedWidth,
+            };
         }
 
         var result = new List<SidebarShortcut>(Math.Min(Shortcuts.Length, MaxShortcuts));
@@ -202,6 +233,10 @@ public sealed record SidebarSettings
             }
         }
 
-        return this with { Shortcuts = result.ToArray() };
+        return this with
+        {
+            Shortcuts = result.ToArray(),
+            Width = normalizedWidth,
+        };
     }
 }

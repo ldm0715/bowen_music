@@ -224,6 +224,12 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private int _immersiveMotionVersion;
     private float _immersiveEntryY;
     private bool _backFocusPending;
+    private double _preferredSidebarWidth;
+    private double _sidebarResizeStartWidth;
+    private bool _sidebarResizing;
+
+    /// <summary>侧栏拖拽调宽时至少为右侧主内容区保留的逻辑像素宽度。</summary>
+    private const double MinContentWidthForSidebarResize = 480;
 
     public MainWindow(
         INavigationService navigation,
@@ -328,6 +334,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         {
             if (SearchPanel.Visibility == Visibility.Visible) PositionSearchPanel();
             QueuePane.Width = Math.Max(0, Math.Min(QueuePaneWidth, ShellRoot.ActualWidth - 32));
+            ApplySidebarWidth(_preferredSidebarWidth, persist: false, recomputeDragRegions: false);
 
             // 换到别的缩放档的显示器时窗口尺寸会变，这里顺带重量一次右侧留白。
             UpdateTitleBarRightInsetCompensation();
@@ -455,6 +462,15 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         _updates.ExitRequested += OnUpdateExitRequested;
 
         PageHost.Loaded += OnHostLoaded;
+
+        // 首帧直接恢复已保存的侧栏展开宽度，避免打开后先以默认值渲染再跳宽。
+        _preferredSidebarWidth = _sidebarShortcuts.GetSidebarWidth();
+        ApplySidebarWidth(_preferredSidebarWidth, persist: false, recomputeDragRegions: false);
+
+        SidebarResizer.ResizeStarted += OnSidebarResizeStarted;
+        SidebarResizer.ResizeDelta += OnSidebarResizeDelta;
+        SidebarResizer.ResizeCompleted += OnSidebarResizeCompleted;
+        SidebarResizer.ResetRequested += OnSidebarResizeResetRequested;
 
         // 收起 / 展开侧栏时，「创建的歌单」在「面板里的列表」与「轨上一颗图标」之间切换。
         Nav.RegisterPropertyChangedCallback(
@@ -2297,6 +2313,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         // 留 24 的话图标会被顶到轨道右缘，与下面那排图标对不齐。
         LogoLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         LogoHost.Padding = compact ? new Thickness(12, 0, 12, 0) : new Thickness(24, 0, 0, 0);
+        UpdateSidebarResizerVisual();
 
         // 拖拽区按子元素边界算，而 AutoRefreshDragRegions 是关掉的，宽度变了要重算一次。
         // 以低优先级排到队列尾，避免与侧栏收起/展开首帧抢占 UI 线程。
@@ -2313,6 +2330,122 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         // 展开之后页脚才量得到高度。
         SyncPlaylistSectionHeight();
+    }
+
+    private void OnSidebarResizeStarted(object? sender, EventArgs e)
+    {
+        if (!Nav.IsPaneOpen)
+        {
+            return;
+        }
+
+        _sidebarResizing = true;
+        _sidebarResizeStartWidth = Nav.OpenPaneLength;
+    }
+
+    private void OnSidebarResizeDelta(object? sender, double deltaX)
+    {
+        if (!_sidebarResizing || !Nav.IsPaneOpen)
+        {
+            return;
+        }
+
+        var next = ClampSidebarWidthForViewport(_sidebarResizeStartWidth + deltaX);
+        _preferredSidebarWidth = next;
+        ApplySidebarWidth(next, persist: false, recomputeDragRegions: false);
+    }
+
+    private void OnSidebarResizeCompleted(object? sender, EventArgs e)
+    {
+        if (!_sidebarResizing)
+        {
+            return;
+        }
+
+        _sidebarResizing = false;
+        _preferredSidebarWidth = SidebarSettings.NormalizeWidth(Nav.OpenPaneLength);
+        ApplySidebarWidth(_preferredSidebarWidth, persist: true, recomputeDragRegions: true);
+    }
+
+    private void OnSidebarResizeResetRequested(object? sender, EventArgs e)
+    {
+        if (!Nav.IsPaneOpen)
+        {
+            return;
+        }
+
+        _sidebarResizing = false;
+        _preferredSidebarWidth = SidebarSettings.DefaultWidth;
+        ApplySidebarWidth(_preferredSidebarWidth, persist: true, recomputeDragRegions: true);
+    }
+
+    /// <summary>
+    /// 按全局上下限与当前窗口可用宽度夹紧侧栏宽度，确保右侧主内容区不被压扁。
+    /// </summary>
+    private double ClampSidebarWidthForViewport(double rawWidth)
+    {
+        var maxByViewport = SidebarSettings.MaxWidth;
+        if (ShellRoot.ActualWidth > 0)
+        {
+            maxByViewport = Math.Clamp(
+                ShellRoot.ActualWidth - MinContentWidthForSidebarResize,
+                SidebarSettings.MinWidth,
+                SidebarSettings.MaxWidth);
+        }
+
+        return Math.Round(Math.Clamp(rawWidth, SidebarSettings.MinWidth, maxByViewport));
+    }
+
+    /// <summary>
+    /// 同步侧栏展开宽度到 NavigationView、标题栏 Logo 占位、高亮裁切层与拖拽手柄。
+    /// </summary>
+    private void ApplySidebarWidth(double targetWidth, bool persist, bool recomputeDragRegions)
+    {
+        var effectiveWidth = ClampSidebarWidthForViewport(targetWidth);
+
+        if (Math.Abs(Nav.OpenPaneLength - effectiveWidth) >= 0.5)
+        {
+            Nav.OpenPaneLength = effectiveWidth;
+        }
+
+        if (Math.Abs(SidebarIndicatorLayer.Width - effectiveWidth) >= 0.5)
+        {
+            SidebarIndicatorLayer.Width = effectiveWidth;
+        }
+
+        if (Nav.IsPaneOpen && Math.Abs(LogoHost.Width - effectiveWidth) >= 0.5)
+        {
+            LogoHost.Width = effectiveWidth;
+        }
+
+        UpdateSidebarResizerVisual();
+
+        if (persist)
+        {
+            _sidebarShortcuts.SaveSidebarWidth(_preferredSidebarWidth);
+        }
+
+        if (recomputeDragRegions)
+        {
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!_closed && !_immersiveVisible && !IsMinimized)
+                {
+                    AppTitleBar.RecomputeDragRegions();
+                }
+            });
+        }
+    }
+
+    private void UpdateSidebarResizerVisual()
+    {
+        var visible = Nav.Visibility == Visibility.Visible && Nav.IsPaneOpen;
+        SidebarResizer.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        SidebarResizer.Margin = new Thickness(
+            Math.Max(0, Nav.OpenPaneLength - SidebarResizeHandle.HitWidth / 2),
+            0,
+            0,
+            0);
     }
 
     /// <summary>收起态：轨道上那颗图标点一下开、再点一下关。</summary>
@@ -3642,6 +3775,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         Nav.Visibility = visibility;
         SidebarIndicatorLayer.Visibility = visibility; // 高亮块画在 Nav 底下，跟着外壳一起藏
         PlayerHost.Visibility = visibility;
+        UpdateSidebarResizerVisual();
 
         if (visible)
         {

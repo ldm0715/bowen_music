@@ -24,8 +24,8 @@
     <x:Double x:Key="SizeSidebarMin">192</x:Double>
     <x:Double x:Key="SizeSidebarMax">360</x:Double>
 
-    <!-- 侧栏展开宽度。NavigationView 的默认是 320，这里收到 200 -->
-    <x:Double x:Key="SizeSidebarWidth">200</x:Double>
+    <!-- 侧栏默认展开宽度。NavigationView 默认 320，这里默认 228（可拖拽范围 200-320） -->
+    <x:Double x:Key="SizeSidebarWidth">228</x:Double>
 
     <!--
         收起侧栏里那个歌单浮层的宽度。与播放队列抽屉同量级（那边是 MainWindow 里的 380 常量）：

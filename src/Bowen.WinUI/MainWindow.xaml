@@ -1289,6 +1289,13 @@
             VerticalContentAlignment="Stretch" />
         </NavigationView>
 
+        <!-- 侧栏右边缘拖拽调宽手柄：平时透明，悬停/拖拽显示细竖线，双击恢复默认宽度。 -->
+        <controls:SidebarResizeHandle
+            x:Name="SidebarResizer"
+            Grid.Row="1"
+            AutomationProperties.Name="调整侧栏宽度"
+            ToolTipService.ToolTip="拖拽调整侧栏宽度，双击恢复默认" />
+
         <!--
             播放条常驻，不随页面切换重建。
             **放在根 Grid 而不是 NavigationView 的 Content 里** —— 这样它横跨整个窗口宽度，

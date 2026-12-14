@@ -287,4 +287,35 @@ public sealed class SidebarSettingsTests
         Assert.Equal(1, result[1].TrackCount);
         Assert.Equal(new Uri("https://example.com/b.jpg"), result[1].Avatar);
     }
+
+    [Fact]
+    public void NormalizeWidth_ClampsAndHandlesInvalidValues()
+    {
+        Assert.Equal(SidebarSettings.DefaultWidth, SidebarSettings.NormalizeWidth(null));
+        Assert.Equal(SidebarSettings.DefaultWidth, SidebarSettings.NormalizeWidth(double.NaN));
+        Assert.Equal(SidebarSettings.DefaultWidth, SidebarSettings.NormalizeWidth(double.PositiveInfinity));
+        Assert.Equal(SidebarSettings.MinWidth, SidebarSettings.NormalizeWidth(120));
+        Assert.Equal(SidebarSettings.MaxWidth, SidebarSettings.NormalizeWidth(500));
+        Assert.Equal(248, SidebarSettings.NormalizeWidth(247.6));
+    }
+
+    [Fact]
+    public void AppSettings_RoundTrip_PreservesSidebarWidth()
+    {
+        var original = new AppSettings
+        {
+            Sidebar = new SidebarSettings
+            {
+                Shortcuts = [SidebarShortcut.Feature(SidebarFeatures.Discover)],
+                Width = 264,
+            },
+        };
+
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(original, AppSettingsJsonContext.Default.AppSettings);
+        var restored = JsonAppSettingsStore.Deserialize(bytes, out var usedFallback);
+
+        Assert.False(usedFallback);
+        Assert.Equal(264, restored.Sidebar.Width);
+        Assert.Equal(264, SidebarSettings.NormalizeWidth(restored.Sidebar.Width));
+    }
 }

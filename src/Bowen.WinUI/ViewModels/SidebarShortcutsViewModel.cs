@@ -177,6 +177,21 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
     public bool IsPinned(SidebarShortcutKind kind, string key) =>
         _configured.Any(s => s.Kind == kind && string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>获取已保存的侧栏展开宽度（已经过范围规范化）。</summary>
+    public double GetSidebarWidth() =>
+        SidebarSettings.NormalizeWidth(_settings.Current.Sidebar?.Width);
+
+    /// <summary>保存侧栏展开宽度（后台防抖落盘，不影响已固定的快捷入口）。</summary>
+    public void SaveSidebarWidth(double width)
+    {
+        var normalizedWidth = SidebarSettings.NormalizeWidth(width);
+        _settings.Update(current =>
+        {
+            var existing = (current.Sidebar ?? new SidebarSettings()).Normalized();
+            current.Sidebar = existing with { Width = normalizedWidth };
+        });
+    }
+
     /// <summary>保存新的快捷配置并立即刷新侧栏（持久化走后台防抖落盘）。</summary>
     public void SaveShortcuts(IReadOnlyList<SidebarShortcut> shortcuts)
     {
@@ -185,7 +200,11 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
         var normalized = new SidebarSettings { Shortcuts = shortcuts.ToArray() }.Normalized();
         _configured = normalized.Shortcuts ?? [];
 
-        _settings.Update(current => current.Sidebar = normalized);
+        _settings.Update(current =>
+        {
+            var existingWidth = current.Sidebar?.Width;
+            current.Sidebar = (normalized with { Width = existingWidth }).Normalized();
+        });
 
         RebuildVisibleItems();
         NotifySummaryChanged();
