@@ -177,7 +177,7 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
     public bool IsPinned(SidebarShortcutKind kind, string key) =>
         _configured.Any(s => s.Kind == kind && string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>保存新的快捷配置并立即刷新侧栏。</summary>
+    /// <summary>保存新的快捷配置并立即刷新侧栏（持久化走后台防抖落盘）。</summary>
     public void SaveShortcuts(IReadOnlyList<SidebarShortcut> shortcuts)
     {
         ArgumentNullException.ThrowIfNull(shortcuts);
@@ -185,12 +185,15 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
         var normalized = new SidebarSettings { Shortcuts = shortcuts.ToArray() }.Normalized();
         _configured = normalized.Shortcuts ?? [];
 
-        _settings.UpdateAndFlush(current => current.Sidebar = normalized);
+        _settings.Update(current => current.Sidebar = normalized);
 
         RebuildVisibleItems();
         NotifySummaryChanged();
         ShortcutsChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>把待写的快捷配置立即刷入磁盘（可在后台线程调用）。</summary>
+    public void FlushSettings() => _settings.Flush();
 
     /// <summary>恢复默认的 3 个快捷功能。</summary>
     public void ResetToDefault() => SaveShortcuts(SidebarSettings.CreateDefaultShortcuts());

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Bowen.WinUI.ViewModels;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -22,6 +23,9 @@ public sealed partial class SidebarShortcutBar : UserControl
     private readonly SolidColorBrush _transparentBrush = new(Microsoft.UI.Colors.Transparent);
     private SidebarShortcutsViewModel? _viewModel;
     private bool _attached;
+    private bool _expandedDirty = true;
+    private bool _compactDirty = true;
+    private bool _rebuildScheduled;
     private readonly List<SidebarShortcutItem> _subscribedItems = [];
 
     public SidebarShortcutBar()
@@ -55,7 +59,8 @@ public sealed partial class SidebarShortcutBar : UserControl
         _viewModel = viewModel;
         AttachViewModel();
         CustomizeLabel.Text = _viewModel.CustomizeButtonLabel;
-        RebuildItems();
+        MarkBothPanelsDirty();
+        RebuildActivePanel();
     }
 
     private static void OnIsCompactChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -64,6 +69,7 @@ public sealed partial class SidebarShortcutBar : UserControl
         var compact = (bool)e.NewValue;
         bar.ExpandedPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         bar.CompactPanel.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        bar.RebuildActivePanelIfDirty();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -72,11 +78,16 @@ public sealed partial class SidebarShortcutBar : UserControl
         {
             AttachViewModel();
             CustomizeLabel.Text = _viewModel.CustomizeButtonLabel;
-            RebuildItems();
+            MarkBothPanelsDirty();
+            RebuildActivePanel();
         }
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e) => DetachViewModel();
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _rebuildScheduled = false;
+        DetachViewModel();
+    }
 
     private void AttachViewModel()
     {
@@ -112,6 +123,21 @@ public sealed partial class SidebarShortcutBar : UserControl
         _subscribedItems.Clear();
     }
 
+    private void ResubscribeItems()
+    {
+        ClearItemSubscriptions();
+        if (_viewModel is null)
+        {
+            return;
+        }
+
+        foreach (var item in _viewModel.VisibleShortcuts)
+        {
+            item.PropertyChanged += OnShortcutItemPropertyChanged;
+            _subscribedItems.Add(item);
+        }
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_viewModel is not null && e.PropertyName == nameof(SidebarShortcutsViewModel.CustomizeButtonLabel))
@@ -120,7 +146,11 @@ public sealed partial class SidebarShortcutBar : UserControl
         }
     }
 
-    private void OnVisibleShortcutsChanged(object? sender, EventArgs e) => RebuildItems();
+    private void OnVisibleShortcutsChanged(object? sender, EventArgs e)
+    {
+        MarkBothPanelsDirty();
+        ScheduleRebuild();
+    }
 
     private void OnShortcutItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -130,12 +160,75 @@ public sealed partial class SidebarShortcutBar : UserControl
         }
     }
 
-    private void RebuildItems()
+    private void MarkBothPanelsDirty()
     {
-        ClearItemSubscriptions();
+        _expandedDirty = true;
+        _compactDirty = true;
+    }
+
+    private void ScheduleRebuild()
+    {
+        if (_rebuildScheduled)
+        {
+            return;
+        }
+
+        if (DispatcherQueue is { } queue)
+        {
+            _rebuildScheduled = true;
+            if (!queue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (!_rebuildScheduled)
+                {
+                    return;
+                }
+
+                _rebuildScheduled = false;
+                if (_attached)
+                {
+                    RebuildActivePanelIfDirty();
+                }
+            }))
+            {
+                _rebuildScheduled = false;
+                RebuildActivePanel();
+            }
+        }
+        else
+        {
+            RebuildActivePanel();
+        }
+    }
+
+    private void RebuildActivePanelIfDirty()
+    {
+        if ((IsCompact && !_compactDirty) || (!IsCompact && !_expandedDirty))
+        {
+            return;
+        }
+
+        RebuildActivePanel();
+    }
+
+    private void RebuildActivePanel()
+    {
+        ResubscribeItems();
+
+        if (IsCompact)
+        {
+            RebuildCompactPanel();
+        }
+        else
+        {
+            RebuildExpandedPanel();
+        }
+    }
+
+    private void RebuildExpandedPanel()
+    {
         TileGrid.Children.Clear();
         TileGrid.RowDefinitions.Clear();
-        CompactList.Children.Clear();
+        _expandedDirty = false;
 
         if (_viewModel is null)
         {
@@ -154,19 +247,31 @@ public sealed partial class SidebarShortcutBar : UserControl
 
         for (var i = 0; i < items.Count; i++)
         {
-            var item = items[i];
-            item.PropertyChanged += OnShortcutItemPropertyChanged;
-            _subscribedItems.Add(item);
-
-            var tile = BuildExpandedTile(item);
+            var tile = BuildExpandedTile(items[i]);
             Grid.SetRow(tile, i / 2);
             Grid.SetColumn(tile, i % 2);
             TileGrid.Children.Add(tile);
+        }
 
+        SyncPanelSelection(TileGrid.Children);
+    }
+
+    private void RebuildCompactPanel()
+    {
+        CompactList.Children.Clear();
+        _compactDirty = false;
+
+        if (_viewModel is null)
+        {
+            return;
+        }
+
+        foreach (var item in _viewModel.VisibleShortcuts)
+        {
             CompactList.Children.Add(BuildCompactTile(item));
         }
 
-        SyncSelectionVisuals();
+        SyncPanelSelection(CompactList.Children);
     }
 
     private Grid BuildExpandedTile(SidebarShortcutItem item)
@@ -313,8 +418,15 @@ public sealed partial class SidebarShortcutBar : UserControl
 
     private void SyncSelectionVisuals()
     {
-        SyncPanelSelection(TileGrid.Children);
-        SyncPanelSelection(CompactList.Children);
+        if (!_expandedDirty)
+        {
+            SyncPanelSelection(TileGrid.Children);
+        }
+
+        if (!_compactDirty)
+        {
+            SyncPanelSelection(CompactList.Children);
+        }
     }
 
     private static void SyncPanelSelection(UIElementCollection children)

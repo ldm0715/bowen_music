@@ -21,11 +21,33 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     private const int MaxDisplayedArtists = 6;
     private const double DragThreshold = 4;
     private const float GhostLift = 24;
+    private const float GhostLiftScale = 1.03f;
+    private static readonly TimeSpan SlotShiftDuration = TimeSpan.FromMilliseconds(140);
 
     private readonly SidebarShortcutsViewModel _viewModel;
     private readonly List<SidebarShortcut> _current;
     private readonly ThemeShadow _ghostShadow = new();
     private readonly InputSystemCursor _dragCursor = InputSystemCursor.Create(InputSystemCursorShape.Hand);
+    private readonly SolidColorBrush _transparentBrush = new(Microsoft.UI.Colors.Transparent);
+
+    private readonly Style _cardBorderStyle;
+    private readonly Style _pinnedChipStyle;
+    private readonly Style _pinnedPlaceholderStyle;
+    private readonly Style _avatarBorderStyle;
+    private readonly Style _badgeButtonStyle;
+    private readonly Style _miniIconButtonStyle;
+    private readonly Style _secondaryCaptionStyle;
+
+    private readonly string _iconAdd;
+    private readonly string _iconSubtract;
+    private readonly string _iconDismiss;
+    private readonly string _iconDragHandle;
+    private readonly string _iconPerson;
+
+    private readonly List<PinnedChipHandle> _pinnedChips = [];
+    private readonly List<FeatureCardHandle> _featureCards = [];
+    private readonly List<ArtistCardHandle> _followedCards = [];
+    private readonly List<ArtistCardHandle> _frequentCards = [];
 
     private CancellationTokenSource? _cts;
     private bool _disposed;
@@ -43,6 +65,12 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     private Point _grabOffset;
     private bool _dragging;
 
+    private Size[] _dragSizes = new Size[SidebarSettings.MaxShortcuts];
+    private Rect[] _baseRects = new Rect[SidebarSettings.MaxShortcuts];
+    private Rect[] _slotRects = new Rect[SidebarSettings.MaxShortcuts];
+    private double _dragPanelWidth;
+    private int _dragCount;
+
     public SidebarCustomizeDialogContent(SidebarShortcutsViewModel viewModel)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
@@ -52,17 +80,34 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
 
         InitializeComponent();
 
+        _cardBorderStyle = (Style)Resources["CardBorderStyle"];
+        _pinnedChipStyle = (Style)Resources["PinnedChipBorderStyle"];
+        _pinnedPlaceholderStyle = (Style)Resources["PinnedChipPlaceholderStyle"];
+        _avatarBorderStyle = (Style)Resources["AvatarBorderStyle"];
+        _badgeButtonStyle = (Style)Resources["BadgeButtonStyle"];
+        _miniIconButtonStyle = (Style)Resources["MiniIconButtonStyle"];
+        _secondaryCaptionStyle = (Style)Resources["SecondaryCaptionStyle"];
+
+        _iconAdd = ResolveIconData("IconAdd");
+        _iconSubtract = ResolveIconData("IconSubtract");
+        _iconDismiss = ResolveIconData("IconDismiss");
+        _iconDragHandle = ResolveIconData("IconDragHandle");
+        _iconPerson = ResolveIconData("IconPerson");
+
         DragGhost.Shadow = _ghostShadow;
         DragGhost.Translation = new Vector3(0, 0, GhostLift);
 
-        // 指针捕获挂在稳定的根容器上，避免重排 PinnedPanel 子项时触发捕获丢失。
+        // 指针捕获挂在稳定的根容器上，避免手势在子元素间穿梭时丢失捕获。
         RootGrid.AddHandler(PointerMovedEvent, new PointerEventHandler(OnRootPointerMoved), true);
         RootGrid.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnRootPointerReleased), true);
         RootGrid.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnRootPointerCaptureLost), true);
         RootGrid.AddHandler(PointerCanceledEvent, new PointerEventHandler(OnRootPointerCanceled), true);
 
         FollowedSection.Visibility = _viewModel.IsSignedIn ? Visibility.Visible : Visibility.Collapsed;
-        RenderAll();
+        UpdateHeaderSummary();
+        RebuildPinnedStrip();
+        BuildFeaturesGrid();
+        RebuildArtistGrids(rebuildFrequent: true);
         _ = LoadCandidatesAsync();
     }
 
@@ -72,16 +117,17 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     /// <summary>用户点击了歌手卡片主体，请求直接打开该歌手详情页并关闭对话框。</summary>
     public event EventHandler<Artist>? ArtistNavigateRequested;
 
-    /// <summary>幂等取消在途加载并释放资源。</summary>
+    /// <summary>幂等取消在途加载、刷盘并释放资源。</summary>
     public void DisposePending()
     {
-        EndDrag(restoreOrder: false);
+        EndDrag(commitMove: false);
         ProtectedCursor = null;
 
         if (!_disposed)
         {
             _disposed = true;
             _dragCursor.Dispose();
+            _ = Task.Run(_viewModel.FlushSettings);
         }
 
         var cts = Interlocked.Exchange(ref _cts, null);
@@ -163,7 +209,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                 }
             }
 
-            RenderArtistGrids();
+            RebuildArtistGrids(rebuildFrequent: true);
         }
         catch (OperationCanceledException)
         {
@@ -175,26 +221,69 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     private void OnFollowedSearchChanged(object sender, TextChangedEventArgs e)
     {
         _followedQuery = FollowedSearchBox.Text.Trim();
-        RenderArtistGrids();
+        RebuildArtistGrids(rebuildFrequent: false);
     }
 
     private void OnResetDefaultClick(object sender, RoutedEventArgs e)
     {
+        EndDrag(commitMove: false);
         _current.Clear();
         _current.AddRange(SidebarSettings.CreateDefaultShortcuts());
-        Commit();
+        SaveCurrentShortcuts(rebuildPinnedOnMismatch: false);
+        RebuildPinnedStrip();
+        UpdateHeaderSummary();
+        SyncAllCardStates();
     }
 
-    private void Commit()
+    private void SaveCurrentShortcuts(bool rebuildPinnedOnMismatch = true)
     {
         _viewModel.SaveShortcuts(_current);
-        _current.Clear();
-        _current.AddRange(_viewModel.ConfiguredShortcuts);
-        RenderAll();
+        var normalized = _viewModel.ConfiguredShortcuts;
+        if (!ShortcutsSequenceEqual(_current, normalized))
+        {
+            _current.Clear();
+            _current.AddRange(normalized);
+            if (rebuildPinnedOnMismatch)
+            {
+                RebuildPinnedStrip();
+            }
+        }
     }
 
-    private bool IsPinned(SidebarShortcutKind kind, string key) =>
-        _current.Any(s => s.Kind == kind && string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+    private static bool ShortcutsSequenceEqual(
+        IReadOnlyList<SidebarShortcut> left,
+        IReadOnlyList<SidebarShortcut> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (left[i].Kind != right[i].Kind ||
+                !string.Equals(left[i].Key, right[i].Key, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsPinned(SidebarShortcutKind kind, string key)
+    {
+        for (var i = 0; i < _current.Count; i++)
+        {
+            var item = _current[i];
+            if (item.Kind == kind && string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private bool IsFull => _current.Count >= SidebarSettings.MaxShortcuts;
 
@@ -206,8 +295,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
 
         if (index >= 0)
         {
-            _current.RemoveAt(index);
-            Commit();
+            RemovePinnedAt(index);
             return;
         }
 
@@ -216,8 +304,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             return;
         }
 
-        _current.Add(SidebarShortcut.Feature(featureKey));
-        Commit();
+        AppendPinned(SidebarShortcut.Feature(featureKey));
     }
 
     private void ToggleArtist(long artistId, string name, Uri? avatar, bool shouldEnrichAvatar)
@@ -229,8 +316,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
 
         if (index >= 0)
         {
-            _current.RemoveAt(index);
-            Commit();
+            RemovePinnedAt(index);
             return;
         }
 
@@ -239,8 +325,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             return;
         }
 
-        _current.Add(SidebarShortcut.Artist(artistId, name, avatar));
-        Commit();
+        AppendPinned(SidebarShortcut.Artist(artistId, name, avatar));
 
         if (shouldEnrichAvatar)
         {
@@ -248,17 +333,19 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         }
     }
 
-    private void ReorderPinned(int from, int to)
+    private void AppendPinned(SidebarShortcut item)
     {
-        if (from == to || from < 0 || from >= _current.Count || to < 0 || to >= _current.Count)
-        {
-            return;
-        }
+        EndDrag(commitMove: false);
+        _current.Add(item);
 
-        var item = _current[from];
-        _current.RemoveAt(from);
-        _current.Insert(to, item);
-        Commit();
+        var handle = CreatePinnedChip(item);
+        _pinnedChips.Add(handle);
+        PinnedPanel.Children.Add(handle.Chip);
+
+        SaveCurrentShortcuts();
+        SyncPinnedReorderChrome();
+        UpdateHeaderSummary();
+        SyncAllCardStates();
     }
 
     private void RemovePinnedAt(int index)
@@ -268,93 +355,118 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             return;
         }
 
+        EndDrag(commitMove: false);
         _current.RemoveAt(index);
-        Commit();
+        if (index < _pinnedChips.Count)
+        {
+            _pinnedChips.RemoveAt(index);
+            PinnedPanel.Children.RemoveAt(index);
+        }
+
+        SaveCurrentShortcuts();
+        SyncPinnedReorderChrome();
+        UpdateHeaderSummary();
+        SyncAllCardStates();
     }
 
-    private void RenderAll()
+    private void UpdateHeaderSummary()
     {
         CountText.Text = $"已固定 {_current.Count} / {SidebarSettings.MaxShortcuts}";
         LimitHintText.Visibility = IsFull ? Visibility.Visible : Visibility.Collapsed;
-
-        RenderPinnedStrip();
-        RenderFeaturesGrid();
-        RenderArtistGrids();
     }
 
-    private void RenderPinnedStrip()
+    private void SyncPinnedReorderChrome()
     {
-        EndDrag(restoreOrder: false);
-        PinnedPanel.Children.Clear();
-
         var canReorder = _current.Count > 1;
         PinnedHeaderText.Text = canReorder ? "已固定（拖动调整顺序）" : "已固定";
         PinnedEmptyText.Visibility = _current.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        for (var i = 0; i < _current.Count; i++)
+        var handleVisibility = canReorder ? Visibility.Visible : Visibility.Collapsed;
+        for (var i = 0; i < _pinnedChips.Count; i++)
         {
-            var item = _current[i];
-
-            var removeBtn = new Button
-            {
-                Style = (Style)Resources["MiniIconButtonStyle"],
-                Content = new Icon { Size = 10, Data = ResolveIconData("IconDismiss") },
-            };
-            ToolTipService.SetToolTip(removeBtn, "移除");
-
-            var chip = new Border
-            {
-                Style = (Style)Resources["PinnedChipBorderStyle"],
-                Child = BuildPinnedChipRow(item, canReorder, removeBtn),
-            };
-
-            removeBtn.Click += (_, _) =>
-            {
-                var currentIndex = PinnedPanel.Children.IndexOf(chip);
-                if (currentIndex >= 0)
-                {
-                    RemovePinnedAt(currentIndex);
-                }
-            };
-
-            if (canReorder)
-            {
-                chip.PointerPressed += (_, e) => OnChipPointerPressed(chip, item, removeBtn, e);
-                chip.PointerEntered += (_, _) =>
-                {
-                    if (!_dragging)
-                    {
-                        ProtectedCursor = _dragCursor;
-                    }
-                };
-                chip.PointerExited += (_, _) =>
-                {
-                    if (!_dragging)
-                    {
-                        ProtectedCursor = null;
-                    }
-                };
-                removeBtn.PointerEntered += (_, _) =>
-                {
-                    if (!_dragging)
-                    {
-                        ProtectedCursor = null;
-                    }
-                };
-                removeBtn.PointerExited += (_, _) =>
-                {
-                    if (!_dragging)
-                    {
-                        ProtectedCursor = _dragCursor;
-                    }
-                };
-            }
-
-            PinnedPanel.Children.Add(chip);
+            _pinnedChips[i].DragHandle.Visibility = handleVisibility;
         }
     }
 
-    private StackPanel BuildPinnedChipRow(SidebarShortcut item, bool showHandle, Button? removeButton)
+    private void RebuildPinnedStrip()
+    {
+        EndDrag(commitMove: false);
+        PinnedPanel.Children.Clear();
+        _pinnedChips.Clear();
+
+        for (var i = 0; i < _current.Count; i++)
+        {
+            var handle = CreatePinnedChip(_current[i]);
+            _pinnedChips.Add(handle);
+            PinnedPanel.Children.Add(handle.Chip);
+        }
+
+        SyncPinnedReorderChrome();
+    }
+
+    private PinnedChipHandle CreatePinnedChip(SidebarShortcut item)
+    {
+        var removeBtn = new Button
+        {
+            Style = _miniIconButtonStyle,
+            Content = new Icon { Size = 10, Data = _iconDismiss },
+        };
+        ToolTipService.SetToolTip(removeBtn, "移除");
+
+        var chip = new Border
+        {
+            Style = _pinnedChipStyle,
+            Child = BuildPinnedChipRow(item, includeHandle: true, showHandle: _current.Count > 1, removeBtn, out var dragHandle),
+        };
+
+        removeBtn.Click += (_, _) =>
+        {
+            var currentIndex = _pinnedChips.FindIndex(h => ReferenceEquals(h.Chip, chip));
+            if (currentIndex >= 0)
+            {
+                RemovePinnedAt(currentIndex);
+            }
+        };
+
+        chip.PointerPressed += (_, e) => OnChipPointerPressed(chip, item, removeBtn, e);
+        chip.PointerEntered += (_, _) =>
+        {
+            if (!_dragging && _current.Count > 1)
+            {
+                ProtectedCursor = _dragCursor;
+            }
+        };
+        chip.PointerExited += (_, _) =>
+        {
+            if (!_dragging)
+            {
+                ProtectedCursor = null;
+            }
+        };
+        removeBtn.PointerEntered += (_, _) =>
+        {
+            if (!_dragging)
+            {
+                ProtectedCursor = null;
+            }
+        };
+        removeBtn.PointerExited += (_, _) =>
+        {
+            if (!_dragging && _current.Count > 1)
+            {
+                ProtectedCursor = _dragCursor;
+            }
+        };
+
+        return new PinnedChipHandle(item, chip, dragHandle!);
+    }
+
+    private StackPanel BuildPinnedChipRow(
+        SidebarShortcut item,
+        bool includeHandle,
+        bool showHandle,
+        Button? removeButton,
+        out Icon? dragHandle)
     {
         var row = new StackPanel
         {
@@ -363,14 +475,17 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        if (showHandle)
+        dragHandle = null;
+        if (includeHandle)
         {
-            row.Children.Add(new Icon
+            dragHandle = new Icon
             {
                 Size = 11,
                 Opacity = 0.65,
-                Data = ResolveIconData("IconDragHandle"),
-            });
+                Data = _iconDragHandle,
+                Visibility = showHandle ? Visibility.Visible : Visibility.Collapsed,
+            };
+            row.Children.Add(dragHandle);
         }
 
         if (item.Kind == SidebarShortcutKind.Feature)
@@ -417,7 +532,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                     Size = 10,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Data = ResolveIconData("IconDismiss"),
+                    Data = _iconDismiss,
                 },
             });
         }
@@ -448,7 +563,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             return;
         }
 
-        var index = PinnedPanel.Children.IndexOf(chip);
+        var index = _pinnedChips.FindIndex(h => ReferenceEquals(h.Chip, chip));
         if (index < 0)
         {
             return;
@@ -501,17 +616,8 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             return;
         }
 
-        var from = _dragFrom;
-        var slot = _dragSlot;
-        var wasDragging = _dragging;
-
-        EndDrag(restoreOrder: false);
-
-        if (wasDragging && slot != from)
-        {
-            ReorderPinned(from, slot);
-        }
-
+        var commitMove = _dragging && _dragSlot != _dragFrom;
+        EndDrag(commitMove);
         e.Handled = true;
     }
 
@@ -522,7 +628,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             return;
         }
 
-        EndDrag(restoreOrder: true);
+        EndDrag(commitMove: false);
     }
 
     private void OnRootPointerCaptureLost(object sender, PointerRoutedEventArgs e)
@@ -532,7 +638,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             return;
         }
 
-        EndDrag(restoreOrder: true);
+        EndDrag(commitMove: false);
     }
 
     private void LiftDrag(Point pointerInRoot)
@@ -545,14 +651,50 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         _dragging = true;
         ProtectedCursor = _dragCursor;
 
-        DragGhost.Child = BuildPinnedChipRow(_dragItem, showHandle: true, removeButton: null);
+        // 起拖时缓存一次各芯片尺寸与基准布局矩形，整个拖动期间不再跨 WinRT 调 TransformToVisual 或 UpdateLayout。
+        _dragCount = _pinnedChips.Count;
+        EnsureDragBuffers(_dragCount);
+        _dragPanelWidth = PinnedPanel.ActualWidth > 0 ? PinnedPanel.ActualWidth : RootGrid.ActualWidth;
+
+        for (var i = 0; i < _dragCount; i++)
+        {
+            var c = _pinnedChips[i].Chip;
+            var desired = c.DesiredSize;
+            _dragSizes[i] = new Size(
+                desired.Width > 0 ? desired.Width : c.ActualWidth,
+                desired.Height > 0 ? desired.Height : c.ActualHeight);
+        }
+
+        WrapPanel.ComputeLayout(
+            _dragSizes.AsSpan(0, _dragCount),
+            _dragPanelWidth,
+            PinnedPanel.HorizontalSpacing,
+            PinnedPanel.VerticalSpacing,
+            _baseRects.AsSpan(0, _dragCount));
+        _baseRects.AsSpan(0, _dragCount).CopyTo(_slotRects);
+
+        DragGhost.Child = BuildPinnedChipRow(_dragItem, includeHandle: true, showHandle: true, removeButton: null, out _);
         DragGhost.Width = _dragChip.ActualWidth;
         DragGhost.Height = _dragChip.ActualHeight;
+        DragGhost.CenterPoint = new Vector3((float)(DragGhost.Width * 0.5), (float)(DragGhost.Height * 0.5), 0f);
+        DragGhost.Scale = new Vector3(GhostLiftScale, GhostLiftScale, 1f);
         DragGhost.Visibility = Visibility.Visible;
 
-        _dragChip.Style = (Style)Resources["PinnedChipPlaceholderStyle"];
+        _dragChip.Style = _pinnedPlaceholderStyle;
 
         MoveGhost(pointerInRoot);
+    }
+
+    private void EnsureDragBuffers(int count)
+    {
+        if (_dragSizes.Length >= count)
+        {
+            return;
+        }
+
+        _dragSizes = new Size[count];
+        _baseRects = new Rect[count];
+        _slotRects = new Rect[count];
     }
 
     private void MoveGhost(Point pointerInRoot)
@@ -563,13 +705,14 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         var maxX = Math.Max(0, RootGrid.ActualWidth - DragGhost.Width + 12);
         var maxY = Math.Max(0, RootGrid.ActualHeight - DragGhost.Height);
 
-        DragGhostShift.X = Math.Clamp(x, -12, maxX);
-        DragGhostShift.Y = Math.Clamp(y, 0, maxY);
+        var clampedX = Math.Clamp(x, -12, maxX);
+        var clampedY = Math.Clamp(y, 0, maxY);
+        DragGhost.Translation = new Vector3((float)clampedX, (float)clampedY, GhostLift);
     }
 
     private void UpdateDragSlot(Point pointerInPanel)
     {
-        if (_dragChip is null || _dragSlot < 0 || _dragSlot >= PinnedPanel.Children.Count)
+        if (_dragChip is null || _dragCount <= 1 || _dragSlot < 0 || _dragSlot >= _dragCount)
         {
             return;
         }
@@ -580,78 +723,114 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             return;
         }
 
-        PinnedPanel.Children.RemoveAt(_dragSlot);
-        PinnedPanel.Children.Insert(targetSlot, _dragChip);
         _dragSlot = targetSlot;
-        PinnedPanel.UpdateLayout();
+        ApplyDragSlotShifts();
+    }
+
+    private void ApplyDragSlotShifts()
+    {
+        Span<Size> reorderedSizes = _dragCount <= 16 ? stackalloc Size[_dragCount] : new Size[_dragCount];
+
+        for (var origIdx = 0; origIdx < _dragCount; origIdx++)
+        {
+            var newPos = MapVisualSlot(origIdx, _dragFrom, _dragSlot);
+            reorderedSizes[newPos] = _dragSizes[origIdx];
+        }
+
+        var newHeight = WrapPanel.ComputeLayout(
+            reorderedSizes,
+            _dragPanelWidth,
+            PinnedPanel.HorizontalSpacing,
+            PinnedPanel.VerticalSpacing,
+            _slotRects.AsSpan(0, _dragCount));
+
+        if (newHeight > PinnedPanel.MinHeight && newHeight > PinnedPanel.ActualHeight + 1)
+        {
+            PinnedPanel.MinHeight = newHeight;
+        }
+
+        for (var origIdx = 0; origIdx < _dragCount; origIdx++)
+        {
+            var newPos = MapVisualSlot(origIdx, _dragFrom, _dragSlot);
+            var target = _slotRects[newPos];
+            var origin = _baseRects[origIdx];
+            var shift = new Vector3((float)(target.X - origin.X), (float)(target.Y - origin.Y), 0f);
+            var chip = _pinnedChips[origIdx].Chip;
+
+            if (origIdx == _dragFrom)
+            {
+                // 占位芯片立刻落在新槽位，明确指示落点；其它芯片由 Composition 补间平滑让位。
+                chip.TranslationTransition = null;
+                chip.Translation = shift;
+            }
+            else
+            {
+                chip.TranslationTransition ??= new Vector3Transition { Duration = SlotShiftDuration };
+                chip.Translation = shift;
+            }
+        }
+    }
+
+    private static int MapVisualSlot(int originalIndex, int from, int slot)
+    {
+        if (originalIndex == from)
+        {
+            return slot;
+        }
+
+        if (from < slot && originalIndex > from && originalIndex <= slot)
+        {
+            return originalIndex - 1;
+        }
+
+        if (from > slot && originalIndex >= slot && originalIndex < from)
+        {
+            return originalIndex + 1;
+        }
+
+        return originalIndex;
     }
 
     private int FindTargetSlot(Point pointerInPanel)
     {
-        var count = PinnedPanel.Children.Count;
-        if (count <= 1)
+        if (_dragCount <= 1)
         {
             return _dragSlot;
         }
 
-        var rects = new List<(int Index, Rect Bounds, bool IsPlaceholder)>(count);
-        for (var i = 0; i < count; i++)
-        {
-            if (PinnedPanel.Children[i] is not FrameworkElement child)
-            {
-                continue;
-            }
-
-            var origin = child.TransformToVisual(PinnedPanel).TransformPoint(default);
-            var bounds = new Rect(origin.X, origin.Y, child.ActualWidth, child.ActualHeight);
-            var isPlaceholder = i == _dragSlot;
-
-            // 指针仍在占位芯片内部时保持当前位置，避免不同宽度芯片边界抖动。
-            if (isPlaceholder &&
-                pointerInPanel.X >= bounds.Left - 2 &&
-                pointerInPanel.X <= bounds.Right + 2 &&
-                pointerInPanel.Y >= bounds.Top - 2 &&
-                pointerInPanel.Y <= bounds.Bottom + 2)
-            {
-                return _dragSlot;
-            }
-
-            rects.Add((i, bounds, isPlaceholder));
-        }
-
-        if (rects.Count <= 1)
+        var placeholder = _slotRects[_dragSlot];
+        // 指针仍在占位芯片内部时保持当前位置，避免不同宽度芯片边界抖动。
+        if (pointerInPanel.X >= placeholder.Left - 2 &&
+            pointerInPanel.X <= placeholder.Right + 2 &&
+            pointerInPanel.Y >= placeholder.Top - 2 &&
+            pointerInPanel.Y <= placeholder.Bottom + 2)
         {
             return _dragSlot;
         }
 
-        // 将芯片按行分组，并记录每个非占位芯片在除去占位项后的相对序号。
-        var rows = new List<(double Top, double Bottom, List<(int OtherIndex, Rect Bounds)> Others)>();
-        var otherIndex = 0;
+        // _slotRects 按视觉顺序排列，同一行在数组中是连续区间 [Start, End]。
+        Span<RowSpan> rows = _dragCount <= 16 ? stackalloc RowSpan[_dragCount] : new RowSpan[_dragCount];
+        var rowCount = 0;
 
-        foreach (var entry in rects)
+        for (var pos = 0; pos < _dragCount; pos++)
         {
-            if (rows.Count == 0 || Math.Abs(entry.Bounds.Top - rows[^1].Top) > 4)
+            var bounds = _slotRects[pos];
+            if (rowCount == 0 || Math.Abs(bounds.Top - rows[rowCount - 1].Top) > 4)
             {
-                rows.Add((entry.Bounds.Top, entry.Bounds.Bottom, []));
+                rows[rowCount++] = new RowSpan(bounds.Top, bounds.Bottom, pos, pos);
             }
             else
             {
-                var last = rows[^1];
-                rows[^1] = (Math.Min(last.Top, entry.Bounds.Top), Math.Max(last.Bottom, entry.Bounds.Bottom), last.Others);
-            }
-
-            if (!entry.IsPlaceholder)
-            {
-                rows[^1].Others.Add((otherIndex, entry.Bounds));
-                otherIndex++;
+                ref var last = ref rows[rowCount - 1];
+                last = new RowSpan(Math.Min(last.Top, bounds.Top), Math.Max(last.Bottom, bounds.Bottom), last.Start, pos);
             }
         }
 
-        // 选出指针纵向命中或距离最近的行。
         var selectedRow = rows[0];
         var bestDistance = double.PositiveInfinity;
-        foreach (var row in rows)
+        for (var r = 0; r < rowCount; r++)
         {
+            var row = rows[r];
             if (pointerInPanel.Y >= row.Top && pointerInPanel.Y <= row.Bottom)
             {
                 selectedRow = row;
@@ -667,24 +846,29 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             }
         }
 
-        if (selectedRow.Others.Count == 0)
+        var lastOtherIndex = -1;
+        for (var pos = selectedRow.Start; pos <= selectedRow.End; pos++)
         {
-            return _dragSlot;
-        }
+            if (pos == _dragSlot)
+            {
+                continue;
+            }
 
-        foreach (var other in selectedRow.Others)
-        {
-            var centerX = other.Bounds.Left + (other.Bounds.Width * 0.5);
+            var otherIndex = pos < _dragSlot ? pos : pos - 1;
+            lastOtherIndex = otherIndex;
+
+            var bounds = _slotRects[pos];
+            var centerX = bounds.Left + (bounds.Width * 0.5);
             if (pointerInPanel.X < centerX)
             {
-                return other.OtherIndex;
+                return otherIndex;
             }
         }
 
-        return selectedRow.Others[^1].OtherIndex + 1;
+        return lastOtherIndex < 0 ? _dragSlot : lastOtherIndex + 1;
     }
 
-    private void EndDrag(bool restoreOrder)
+    private void EndDrag(bool commitMove)
     {
         if (_dragPointerId is null && !_dragging)
         {
@@ -700,28 +884,51 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         _dragItem = null;
         _dragFrom = -1;
         _dragSlot = -1;
+        _dragCount = 0;
         _dragging = false;
 
         RootGrid.ReleasePointerCaptures();
         DragGhost.Visibility = Visibility.Collapsed;
         DragGhost.Child = null;
+        DragGhost.Scale = Vector3.One;
         ProtectedCursor = null;
+        PinnedPanel.MinHeight = 0;
+
+        // 归零不带过渡：松手时让位芯片已停在落点，同步提交新顺序后两者在同一帧抵消，不会反向回弹。
+        for (var i = 0; i < _pinnedChips.Count; i++)
+        {
+            var c = _pinnedChips[i].Chip;
+            c.TranslationTransition = null;
+            c.Translation = Vector3.Zero;
+        }
 
         if (chip is not null)
         {
-            chip.Style = (Style)Resources["PinnedChipBorderStyle"];
+            chip.Style = _pinnedChipStyle;
+        }
 
-            if (restoreOrder &&
-                slot != from &&
-                from >= 0 &&
-                from < PinnedPanel.Children.Count &&
-                slot >= 0 &&
-                slot < PinnedPanel.Children.Count &&
-                ReferenceEquals(PinnedPanel.Children[slot], chip))
+        if (commitMove &&
+            slot != from &&
+            from >= 0 &&
+            from < _current.Count &&
+            slot >= 0 &&
+            slot < _current.Count)
+        {
+            var item = _current[from];
+            _current.RemoveAt(from);
+            _current.Insert(slot, item);
+
+            if (from < _pinnedChips.Count && slot <= _pinnedChips.Count)
             {
-                PinnedPanel.Children.RemoveAt(slot);
-                PinnedPanel.Children.Insert(from, chip);
+                var handle = _pinnedChips[from];
+                _pinnedChips.RemoveAt(from);
+                _pinnedChips.Insert(slot, handle);
+
+                PinnedPanel.Children.RemoveAt(from);
+                PinnedPanel.Children.Insert(slot, handle.Chip);
             }
+
+            SaveCurrentShortcuts();
         }
     }
 
@@ -741,10 +948,11 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         return false;
     }
 
-    private void RenderFeaturesGrid()
+    private void BuildFeaturesGrid()
     {
         FeaturesGrid.Children.Clear();
         FeaturesGrid.RowDefinitions.Clear();
+        _featureCards.Clear();
 
         var signedIn = _viewModel.IsSignedIn;
         var features = SidebarFeatures.All;
@@ -790,7 +998,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                 {
                     Text = "登录后可用",
                     FontSize = 11,
-                    Style = (Style)Resources["SecondaryCaptionStyle"],
+                    Style = _secondaryCaptionStyle,
                 });
             }
 
@@ -804,7 +1012,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                 MinWidth = 0,
                 MinHeight = 40,
                 Padding = new Thickness(10, 6, 4, 6),
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Background = _transparentBrush,
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(7),
                 IsEnabled = !blockedByAuth,
@@ -815,28 +1023,29 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             Grid.SetColumn(navButton, 0);
             cardGrid.Children.Add(navButton);
 
+            var actionIcon = new Icon
+            {
+                Size = 12,
+                Data = pinned ? _iconSubtract : _iconAdd,
+            };
             var actionButton = new Button
             {
-                Style = (Style)Resources["BadgeButtonStyle"],
+                Style = _badgeButtonStyle,
                 Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 IsEnabled = canToggle,
-                Content = new Icon
-                {
-                    Size = 12,
-                    Data = ResolveIconData(pinned ? "IconSubtract" : "IconAdd"),
-                },
+                Content = actionIcon,
             };
             ToolTipService.SetToolTip(
                 actionButton,
-                pinned ? "从侧栏移除" : (blockedByAuth ? "登录后可用" : (IsFull ? "已达 6 项上限" : "固定到侧栏")));
+                GetFeatureActionToolTip(pinned, blockedByAuth, IsFull));
             actionButton.Click += (_, _) => ToggleFeature(feature.Key);
             Grid.SetColumn(actionButton, 1);
             cardGrid.Children.Add(actionButton);
 
             var card = new Border
             {
-                Style = (Style)Resources["CardBorderStyle"],
+                Style = _cardBorderStyle,
                 Opacity = blockedByAuth ? 0.55 : 1.0,
                 Child = cardGrid,
             };
@@ -844,10 +1053,12 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             Grid.SetRow(card, i / 2);
             Grid.SetColumn(card, i % 2);
             FeaturesGrid.Children.Add(card);
+
+            _featureCards.Add(new FeatureCardHandle(feature.Key, blockedByAuth, actionButton, actionIcon, pinned, canToggle));
         }
     }
 
-    private void RenderArtistGrids()
+    private void RebuildArtistGrids(bool rebuildFrequent)
     {
         if (_viewModel.IsSignedIn &&
             FollowedLoadingPanel.Visibility != Visibility.Visible &&
@@ -895,25 +1106,31 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                 FollowedEmptyText.Text = "还没有关注的歌手。";
             }
 
-            RenderArtistGrid(FollowedGrid, FollowedEmptyText, visibleFollowed);
+            RebuildArtistGrid(FollowedGrid, FollowedEmptyText, _followedCards, visibleFollowed);
         }
 
-        RenderArtistGrid(
-            FrequentGrid,
-            FrequentEmptyText,
-            _frequentArtists
-                .Take(MaxDisplayedArtists)
-                .Select(a => (a.Id, a.Name, a.Avatar, true))
-                .ToArray());
+        if (rebuildFrequent)
+        {
+            RebuildArtistGrid(
+                FrequentGrid,
+                FrequentEmptyText,
+                _frequentCards,
+                _frequentArtists
+                    .Take(MaxDisplayedArtists)
+                    .Select(a => (a.Id, a.Name, a.Avatar, true))
+                    .ToArray());
+        }
     }
 
-    private void RenderArtistGrid(
+    private void RebuildArtistGrid(
         Grid grid,
         TextBlock emptyText,
+        List<ArtistCardHandle> handles,
         IReadOnlyList<(long Id, string Name, Uri? Avatar, bool ShouldEnrich)> artists)
     {
         grid.Children.Clear();
         grid.RowDefinitions.Clear();
+        handles.Clear();
 
         if (artists.Count == 0)
         {
@@ -931,12 +1148,13 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
 
+        var full = IsFull;
         for (var i = 0; i < artists.Count; i++)
         {
             var entry = artists[i];
             var key = entry.Id.ToString(CultureInfo.InvariantCulture);
             var pinned = IsPinned(SidebarShortcutKind.Artist, key);
-            var canToggle = pinned || !IsFull;
+            var canToggle = pinned || !full;
 
             var cardGrid = new Grid();
 
@@ -964,7 +1182,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                 MinWidth = 0,
                 MinHeight = 0,
                 Padding = new Thickness(8, 12, 8, 10),
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Background = _transparentBrush,
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(7),
                 Content = body,
@@ -979,28 +1197,27 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                 });
             cardGrid.Children.Add(openButton);
 
+            var badgeIcon = new Icon
+            {
+                Size = 11,
+                Data = pinned ? _iconSubtract : _iconAdd,
+            };
             var badgeButton = new Button
             {
-                Style = (Style)Resources["BadgeButtonStyle"],
+                Style = _badgeButtonStyle,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 6, 6, 0),
                 IsEnabled = canToggle,
-                Content = new Icon
-                {
-                    Size = 11,
-                    Data = ResolveIconData(pinned ? "IconSubtract" : "IconAdd"),
-                },
+                Content = badgeIcon,
             };
-            ToolTipService.SetToolTip(
-                badgeButton,
-                pinned ? "从侧栏移除" : (IsFull ? "已达 6 项上限" : "固定到侧栏"));
+            ToolTipService.SetToolTip(badgeButton, GetArtistActionToolTip(pinned, full));
             badgeButton.Click += (_, _) => ToggleArtist(entry.Id, entry.Name, entry.Avatar, entry.ShouldEnrich);
             cardGrid.Children.Add(badgeButton);
 
             var card = new Border
             {
-                Style = (Style)Resources["CardBorderStyle"],
+                Style = _cardBorderStyle,
                 Opacity = pinned ? 0.85 : 1.0,
                 Child = cardGrid,
             };
@@ -1008,14 +1225,93 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             Grid.SetRow(card, i / 3);
             Grid.SetColumn(card, i % 3);
             grid.Children.Add(card);
+
+            handles.Add(new ArtistCardHandle(key, card, badgeButton, badgeIcon, pinned, canToggle));
         }
     }
+
+    private void SyncAllCardStates()
+    {
+        var full = IsFull;
+        SyncFeatureCardStates(full);
+        SyncArtistCardStates(_followedCards, full);
+        SyncArtistCardStates(_frequentCards, full);
+    }
+
+    private void SyncFeatureCardStates(bool full)
+    {
+        for (var i = 0; i < _featureCards.Count; i++)
+        {
+            var handle = _featureCards[i];
+            var pinned = IsPinned(SidebarShortcutKind.Feature, handle.Key);
+            var canToggle = pinned || (!full && !handle.BlockedByAuth);
+
+            if (pinned == handle.IsPinned && canToggle == handle.CanToggle)
+            {
+                continue;
+            }
+
+            if (pinned != handle.IsPinned)
+            {
+                handle.ActionIcon.Data = pinned ? _iconSubtract : _iconAdd;
+            }
+
+            if (canToggle != handle.CanToggle)
+            {
+                handle.ActionButton.IsEnabled = canToggle;
+            }
+
+            ToolTipService.SetToolTip(
+                handle.ActionButton,
+                GetFeatureActionToolTip(pinned, handle.BlockedByAuth, full));
+
+            handle.IsPinned = pinned;
+            handle.CanToggle = canToggle;
+        }
+    }
+
+    private void SyncArtistCardStates(List<ArtistCardHandle> handles, bool full)
+    {
+        for (var i = 0; i < handles.Count; i++)
+        {
+            var handle = handles[i];
+            var pinned = IsPinned(SidebarShortcutKind.Artist, handle.Key);
+            var canToggle = pinned || !full;
+
+            if (pinned == handle.IsPinned && canToggle == handle.CanToggle)
+            {
+                continue;
+            }
+
+            if (pinned != handle.IsPinned)
+            {
+                handle.ActionIcon.Data = pinned ? _iconSubtract : _iconAdd;
+                handle.Card.Opacity = pinned ? 0.85 : 1.0;
+            }
+
+            if (canToggle != handle.CanToggle)
+            {
+                handle.ActionButton.IsEnabled = canToggle;
+            }
+
+            ToolTipService.SetToolTip(handle.ActionButton, GetArtistActionToolTip(pinned, full));
+
+            handle.IsPinned = pinned;
+            handle.CanToggle = canToggle;
+        }
+    }
+
+    private static string GetFeatureActionToolTip(bool pinned, bool blockedByAuth, bool full) =>
+        pinned ? "从侧栏移除" : (blockedByAuth ? "登录后可用" : (full ? "已达 6 项上限" : "固定到侧栏"));
+
+    private static string GetArtistActionToolTip(bool pinned, bool full) =>
+        pinned ? "从侧栏移除" : (full ? "已达 6 项上限" : "固定到侧栏");
 
     private Border BuildMiniAvatar(Uri? avatar, double size)
     {
         var border = new Border
         {
-            Style = (Style)Resources["AvatarBorderStyle"],
+            Style = _avatarBorderStyle,
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(size / 2),
@@ -1037,7 +1333,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             border.Child = new Icon
             {
                 Size = Math.Max(10, size * 0.45),
-                Data = ResolveIconData("IconPerson"),
+                Data = _iconPerson,
             };
         }
 
@@ -1048,4 +1344,45 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         Application.Current.Resources.TryGetValue(resourceKey, out var value) && value is string path
             ? path
             : "";
+
+    private readonly record struct RowSpan(double Top, double Bottom, int Start, int End);
+
+    private sealed class PinnedChipHandle(SidebarShortcut item, Border chip, Icon dragHandle)
+    {
+        public SidebarShortcut Item { get; } = item;
+        public Border Chip { get; } = chip;
+        public Icon DragHandle { get; } = dragHandle;
+    }
+
+    private sealed class FeatureCardHandle(
+        string key,
+        bool blockedByAuth,
+        Button actionButton,
+        Icon actionIcon,
+        bool isPinned,
+        bool canToggle)
+    {
+        public string Key { get; } = key;
+        public bool BlockedByAuth { get; } = blockedByAuth;
+        public Button ActionButton { get; } = actionButton;
+        public Icon ActionIcon { get; } = actionIcon;
+        public bool IsPinned { get; set; } = isPinned;
+        public bool CanToggle { get; set; } = canToggle;
+    }
+
+    private sealed class ArtistCardHandle(
+        string key,
+        Border card,
+        Button actionButton,
+        Icon actionIcon,
+        bool isPinned,
+        bool canToggle)
+    {
+        public string Key { get; } = key;
+        public Border Card { get; } = card;
+        public Button ActionButton { get; } = actionButton;
+        public Icon ActionIcon { get; } = actionIcon;
+        public bool IsPinned { get; set; } = isPinned;
+        public bool CanToggle { get; set; } = canToggle;
+    }
 }

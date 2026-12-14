@@ -76,6 +76,12 @@ public sealed class WrapPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
+        var count = Children.Count;
+        if (count == 0)
+        {
+            return finalSize;
+        }
+
         var x = 0d;
         var y = 0d;
         var lineHeight = 0d;
@@ -103,5 +109,44 @@ public sealed class WrapPanel : Panel
         }
 
         return finalSize;
+    }
+
+    /// <summary>
+    /// 按与 <see cref="ArrangeOverride"/> 完全一致的换行规则，离线算出每个子项的摆放矩形并返回总高度。
+    /// 供拖放排序计算让位偏移使用，避免在指针移动中修改子项或触发布局。
+    /// </summary>
+    internal static double ComputeLayout(
+        ReadOnlySpan<Size> sizes,
+        double maxWidth,
+        double horizontalSpacing,
+        double verticalSpacing,
+        Span<Rect> output)
+    {
+        var x = 0d;
+        var y = 0d;
+        var lineHeight = 0d;
+
+        for (var i = 0; i < sizes.Length; i++)
+        {
+            var size = sizes[i];
+            if (x > 0 && x + horizontalSpacing + size.Width > maxWidth)
+            {
+                x = 0;
+                y += lineHeight + verticalSpacing;
+                lineHeight = 0;
+            }
+
+            if (x > 0)
+            {
+                x += horizontalSpacing;
+            }
+
+            output[i] = new Rect(x, y, size.Width, size.Height);
+
+            x += size.Width;
+            lineHeight = Math.Max(lineHeight, size.Height);
+        }
+
+        return y + lineHeight;
     }
 }

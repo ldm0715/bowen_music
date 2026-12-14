@@ -254,10 +254,6 @@
             VerticalAlignment="Top"
             IsHitTestVisible="False"
             Style="{StaticResource PinnedDragGhostStyle}"
-            Visibility="Collapsed">
-            <Border.RenderTransform>
-                <TranslateTransform x:Name="DragGhostShift" />
-            </Border.RenderTransform>
-        </Border>
+            Visibility="Collapsed" />
     </Grid>
 </UserControl>
