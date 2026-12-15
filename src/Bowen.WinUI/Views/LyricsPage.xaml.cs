@@ -1076,7 +1076,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         }
         ControlDeck.Visibility = fullscreenStyle ? Visibility.Collapsed : Visibility.Visible;
         ControlDeck.Margin = apple ? new Thickness(24, 0, 24, 12) : new Thickness(24, 17, 24, 8);
-        FollowButton.Margin = fullscreenStyle ? new Thickness(0, 0, 16, 12) : new Thickness(0, 0, 16, 56);
+        FollowButton.Margin = fullscreenStyle
+            ? new Thickness(0, 0, 16, 12)
+            : apple
+                ? new Thickness(0, 0, 16, 88)
+                : new Thickness(0, 0, 16, 56);
 
         TransportGroup.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
         LeftStatsDeck.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
