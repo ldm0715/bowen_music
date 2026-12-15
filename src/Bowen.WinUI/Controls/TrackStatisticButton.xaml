@@ -8,14 +8,10 @@
     MinWidth="0">
     <!--
         收藏 / 分享 / 评论入口：一颗 32 圆的图标按钮 + 右上角的计数角标。
-
-        ★ 角标**放在按钮之外**（`Margin="0,-5,-4,0"` + `IsHitTestVisible="False"`）：
-          压在按钮右上角、往外探一点，不盖住图标，也不算进按钮的点击区。
-
-        ★ 图标走 Controls/Icon（矢量路径），不再用 FontIcon ——
-          字体字形要按基线做上移补偿，路径的墨水本来就居中，不需要。
+        根 Grid 高度设为 42（上下各留 5px 对称空间），让角标贴顶显示而不超出控件边界，
+        避免被父级容器（如 StackPanel）裁剪，同时保持内部 32x32 按钮与其他按钮中线对齐。
     -->
-    <Grid>
+    <Grid Height="42">
         <!--
             ★ Command / CommandParameter 两行不能少：收藏与分享走的是命令，
               少了它们按钮只会抛 Click，而只有评论入口接了 Click —— 症状是「点了没反应」。
@@ -58,7 +54,7 @@
         <Border
             HorizontalAlignment="Right"
             VerticalAlignment="Top"
-            Margin="0,-5,-4,0"
+            Margin="0,0,-4,0"
             MinWidth="16"
             Padding="3,0"
             CornerRadius="7"

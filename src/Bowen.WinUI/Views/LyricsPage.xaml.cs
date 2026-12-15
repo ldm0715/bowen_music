@@ -4505,7 +4505,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         var pillScale = Math.Clamp(0.95 + (scale - 0.9) * 0.6, 0.95, 1.22);
         AppleBottomPillScale.ScaleX = AppleBottomPillScale.ScaleY = pillScale;
         var padX = Math.Round(14 * pillScale);
-        var padY = Math.Round(6 * pillScale);
+        var padY = Math.Round(4 * pillScale);
         AppleBottomPill.Padding = new Thickness(padX, padY, padX, padY);
         AppleBottomBarContent.Spacing = Math.Round(12 * pillScale);
     }
