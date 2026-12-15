@@ -227,9 +227,14 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private double _preferredSidebarWidth;
     private double _sidebarResizeStartWidth;
     private bool _sidebarResizing;
+    private bool _sidebarResizeFrameHooked;
+    private double? _pendingSidebarResizeWidth;
 
     /// <summary>侧栏拖拽调宽时至少为右侧主内容区保留的逻辑像素宽度。</summary>
     private const double MinContentWidthForSidebarResize = 480;
+
+    /// <summary>拖拽过程中的最小宽度步进，避免高频微小位移反复触发布局。</summary>
+    private const double SidebarResizeDragStep = 2;
 
     public MainWindow(
         INavigationService navigation,
@@ -398,6 +403,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         Closed += (_, _) =>
         {
             _closed = true;
+            DetachSidebarResizeFrame();
             _immersiveMotionVersion++;
             AppMotion.Reset(ImmersiveHost);
             CloseQueue(immediate: true);
@@ -2348,6 +2354,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         _sidebarResizing = true;
         _sidebarResizeStartWidth = Nav.OpenPaneLength;
+        _pendingSidebarResizeWidth = null;
     }
 
     private void OnSidebarResizeDelta(object? sender, double deltaX)
@@ -2359,23 +2366,66 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         var next = ClampSidebarWidthForViewport(_sidebarResizeStartWidth + deltaX);
         _preferredSidebarWidth = next;
+        _pendingSidebarResizeWidth = next;
+
+        if (!_sidebarResizeFrameHooked)
+        {
+            _sidebarResizeFrameHooked = true;
+            CompositionTarget.Rendering += OnSidebarResizeRendering;
+        }
+    }
+
+    private void OnSidebarResizeRendering(object? sender, object e)
+    {
+        DetachSidebarResizeFrame();
+
+        if (!_sidebarResizing || !Nav.IsPaneOpen || _pendingSidebarResizeWidth is not { } next)
+        {
+            return;
+        }
+
+        _pendingSidebarResizeWidth = null;
+        var atBoundary = Math.Abs(next - SidebarSettings.MinWidth) < 0.5
+            || Math.Abs(next - ClampSidebarWidthForViewport(SidebarSettings.MaxWidth)) < 0.5;
+        if (!atBoundary && Math.Abs(next - Nav.OpenPaneLength) < SidebarResizeDragStep)
+        {
+            return;
+        }
+
         ApplySidebarWidth(next, persist: false, recomputeDragRegions: false);
+    }
+
+    private void DetachSidebarResizeFrame()
+    {
+        if (!_sidebarResizeFrameHooked)
+        {
+            return;
+        }
+
+        _sidebarResizeFrameHooked = false;
+        CompositionTarget.Rendering -= OnSidebarResizeRendering;
     }
 
     private void OnSidebarResizeCompleted(object? sender, EventArgs e)
     {
+        DetachSidebarResizeFrame();
+        _pendingSidebarResizeWidth = null;
+
         if (!_sidebarResizing)
         {
             return;
         }
 
         _sidebarResizing = false;
-        _preferredSidebarWidth = SidebarSettings.NormalizeWidth(Nav.OpenPaneLength);
+        _preferredSidebarWidth = SidebarSettings.NormalizeWidth(_preferredSidebarWidth);
         ApplySidebarWidth(_preferredSidebarWidth, persist: true, recomputeDragRegions: true);
     }
 
     private void OnSidebarResizeResetRequested(object? sender, EventArgs e)
     {
+        DetachSidebarResizeFrame();
+        _pendingSidebarResizeWidth = null;
+
         if (!Nav.IsPaneOpen)
         {
             return;
