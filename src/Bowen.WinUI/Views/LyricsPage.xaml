@@ -52,6 +52,16 @@
             <Setter Property="CornerRadius" Value="6" />
         </Style>
 
+        <!-- 歌词外观一级页的分类入口行：左侧标题，右侧状态摘要 + 箭头。 -->
+        <Style x:Key="AppearanceMenuRowStyle" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,10" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+
         <!--
             对齐分段：与评论面板的「推荐 / 最新」同一套 ToggleButton 形态。
             选中态由 AccentFillColorDefaultBrush 提供，只亮当前一颗。
@@ -1926,689 +1936,880 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <Grid Padding="20,18,20,0">
-                        <StackPanel Spacing="2">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="歌词外观" FontSize="{StaticResource FontSizeTitle}"
                                 FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                            <TextBlock Text="字体、字号、间距与颜色" FontSize="{StaticResource FontSizeCaption}"
+                            <TextBlock Text="按分类展开调整样式与排版" FontSize="{StaticResource FontSizeCaption}"
                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                         </StackPanel>
                         <Button x:Name="AppearanceCloseButton" Click="OnAppearanceCloseClick"
-                            HorizontalAlignment="Right" Style="{StaticResource PlayerRoundIconButtonStyle}"
+                            HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Style="{StaticResource PlayerRoundIconButtonStyle}"
                             AutomationProperties.Name="关闭歌词外观" ToolTipService.ToolTip="关闭">
                             <controls:Icon Data="{StaticResource IconDismiss}" Size="12" />
                         </Button>
                     </Grid>
-                        <ScrollViewer Grid.Row="1" Margin="0,16,0,0" HorizontalScrollBarVisibility="Disabled"
-                            VerticalScrollBarVisibility="Auto">
-                            <!-- 滚动区铺到卡片右缘，滚动条贴边；内容单独留出左侧 20、右侧 32 的槽位。 -->
-                            <StackPanel Spacing="{StaticResource SpaceSection}" Padding="20,0,32,20">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="56" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="字体" Style="{StaticResource LyricsSectionTitleStyle}"
-                                    VerticalAlignment="Center" />
-                                <controls:FontPicker x:Name="LyricsFontPicker" Grid.Column="1" />
-                            </Grid>
+                    <ScrollViewer x:Name="AppearanceScrollViewer" Grid.Row="1" Margin="0,14,0,0"
+                        HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <!-- 滚动区铺到卡片右缘，滚动条贴边；内容单独留出左侧 20、右侧 32 的槽位。 -->
+                        <StackPanel Spacing="12" Padding="20,0,32,20">
+                            <!-- 5 个单开手风琴分组 -->
+                            <StackPanel Spacing="4" Margin="-10,0,-10,0">
+                                <!-- 1. 布局 -->
+                                <StackPanel>
+                                    <Button x:Name="AppearanceNavLayoutButton" Style="{StaticResource AppearanceMenuRowStyle}"
+                                        Click="OnAppearanceNavLayoutClick" AutomationProperties.Name="展开或收起布局设置">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="布局" FontSize="{StaticResource FontSizeBodyLarge}"
+                                                FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                VerticalAlignment="Center" />
+                                            <TextBlock x:Name="SummaryLayoutText" Grid.Column="1" HorizontalAlignment="Right"
+                                                TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                Style="{StaticResource LyricsValueTextStyle}" />
+                                            <controls:Icon x:Name="ChevronLayoutIcon" Grid.Column="2"
+                                                Data="{StaticResource IconChevronDown}" Size="12"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                <controls:Icon.RenderTransform>
+                                                    <RotateTransform x:Name="ChevronLayoutRotate" />
+                                                </controls:Icon.RenderTransform>
+                                            </controls:Icon>
+                                        </Grid>
+                                    </Button>
+                                    <Border x:Name="AppearanceLayoutHost" Margin="10,0,10,0"
+                                        Height="0" Opacity="0" Visibility="Collapsed">
+                                        <Border Margin="4,2,0,10" Padding="12,6,0,2"
+                                            BorderBrush="{ThemeResource CommentBorderBrush}" BorderThickness="2,0,0,0">
+                                            <StackPanel x:Name="AppearanceLayoutSection" Spacing="{StaticResource SpaceSection}">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="样式" Style="{StaticResource LyricsSectionTitleStyle}"
+                                                VerticalAlignment="Center" />
+                                            <ComboBox x:Name="LyricsPageLayoutCombo" Grid.Column="1"
+                                                HorizontalAlignment="Stretch"
+                                                SelectionChanged="OnLyricsPageLayoutSelectionChanged"
+                                                AutomationProperties.Name="歌词页样式">
+                                                <ComboBoxItem Content="经典" />
+                                                <ComboBoxItem Content="Apple Music" />
+                                            </ComboBox>
+                                        </Grid>
 
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="56" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="样式" Style="{StaticResource LyricsSectionTitleStyle}"
-                                    VerticalAlignment="Center" />
-                                <ComboBox x:Name="LyricsPageLayoutCombo" Grid.Column="1"
-                                    HorizontalAlignment="Stretch"
-                                    SelectionChanged="OnLyricsPageLayoutSelectionChanged"
-                                    AutomationProperties.Name="歌词页样式">
-                                    <ComboBoxItem Content="经典" />
-                                    <ComboBoxItem Content="Apple Music" />
-                                </ComboBox>
-                            </Grid>
-
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="56" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="封面" Style="{StaticResource LyricsSectionTitleStyle}"
-                                    VerticalAlignment="Center" />
-                                <ComboBox x:Name="LyricsCoverStyleCombo" Grid.Column="1"
-                                    HorizontalAlignment="Stretch"
-                                    SelectionChanged="OnLyricsCoverStyleSelectionChanged"
-                                    AutomationProperties.Name="歌词页封面样式">
-                                    <ComboBoxItem Content="方形封面" />
-                                    <ComboBoxItem Content="黑胶唱片" />
-                                    <ComboBoxItem Content="简易随身听" />
-                                    <ComboBoxItem Content="磁带机" />
-                                </ComboBox>
-                            </Grid>
-
-                            <!-- 播放器外壳颜色：只在「简易随身听」样式下显示 -->
-                            <StackPanel x:Name="ShellColorPanel" Spacing="8" Visibility="Collapsed">
-                                <TextBlock Text="外壳颜色" Style="{StaticResource LyricsSectionTitleStyle}" />
-                                <StackPanel x:Name="ShellPalette" Orientation="Horizontal" Spacing="6"
-                                    HorizontalAlignment="Center" Margin="0,4,0,0" />
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="跟随封面" FontSize="{StaticResource FontSizeBody}"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="按当前封面自动取暗色" FontSize="{StaticResource FontSizeCaption}"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="ShellAutoToggle" Grid.Column="1"
-                                        MinWidth="0" OffContent="" OnContent=""
-                                        Toggled="OnShellAutoToggled" AutomationProperties.Name="外壳颜色跟随封面自动取色" />
-                                </Grid>
-                                <TextBlock x:Name="ShellHex" FontSize="{StaticResource FontSizeCaption}"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                            </StackPanel>
-
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="56" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="背景" Style="{StaticResource LyricsSectionTitleStyle}"
-                                    VerticalAlignment="Center" />
-                                <ComboBox x:Name="LyricsBackgroundCombo" Grid.Column="1"
-                                    HorizontalAlignment="Stretch"
-                                    SelectionChanged="OnLyricsBackgroundSelectionChanged"
-                                    AutomationProperties.Name="歌词背景">
-                                    <ComboBoxItem Content="封面模糊" />
-                                    <ComboBoxItem x:Name="LyricsBackgroundMicaItem" Content="Mica" />
-                                    <ComboBoxItem Content="自定义图片" />
-                                    <ComboBoxItem Content="纯色" />
-                                    <ComboBoxItem Content="流动渐变" />
-                                </ComboBox>
-                            </Grid>
-
-                            <StackPanel x:Name="FlowPalettePanel" Spacing="8" Visibility="Collapsed">
-                                <StackPanel x:Name="FlowColorPalette" Orientation="Horizontal" Spacing="4"
-                                    HorizontalAlignment="Center" Margin="0,4,0,0" />
-
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="跟随封面" FontSize="{StaticResource FontSizeBody}"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="按当前封面自动取色" FontSize="{StaticResource FontSizeCaption}"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="FlowPaletteAutoToggle" Grid.Column="1"
-                                        MinWidth="0" OffContent="" OnContent=""
-                                        Toggled="OnFlowPaletteAutoToggled" AutomationProperties.Name="流动渐变跟随封面" />
-                                </Grid>
-                            </StackPanel>
-
-                            <StackPanel x:Name="CoverBlurPanel" Spacing="8" Visibility="Collapsed">
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="暗度" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetCoverBlurDimClick"
-                                                AutomationProperties.Name="恢复默认封面模糊暗度" ToolTipService.ToolTip="恢复默认暗度">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
+                                        <!-- 经典布局专属底部元素开关，非经典布局时隐藏 -->
+                                        <StackPanel x:Name="ClassicBottomPanel" Spacing="8" Visibility="Collapsed">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="显示频谱" FontSize="{StaticResource FontSizeBody}"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                <ToggleSwitch x:Name="ClassicSpectrumToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnClassicSpectrumToggled" AutomationProperties.Name="显示底部频谱" />
+                                            </Grid>
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="显示进度条" FontSize="{StaticResource FontSizeBody}"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                <ToggleSwitch x:Name="ClassicProgressToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnClassicProgressToggled" AutomationProperties.Name="显示底部进度条" />
+                                            </Grid>
                                         </StackPanel>
-                                        <TextBlock x:Name="CoverBlurDimValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="CoverBlurDimSlider" Grid.Column="1" Minimum="0" Maximum="80"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnCoverBlurDimChanged" AutomationProperties.Name="封面模糊暗度" />
-                                        <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </Border>
                                 </StackPanel>
 
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="模糊" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetCoverBlurAmountClick"
-                                                AutomationProperties.Name="恢复默认封面模糊强度" ToolTipService.ToolTip="恢复默认模糊">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
+                                <!-- 2. 封面与背景 -->
+                                <StackPanel>
+                                    <Button x:Name="AppearanceNavCoverBackgroundButton" Style="{StaticResource AppearanceMenuRowStyle}"
+                                        Click="OnAppearanceNavCoverBackgroundClick" AutomationProperties.Name="展开或收起封面与背景设置">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="封面与背景" FontSize="{StaticResource FontSizeBodyLarge}"
+                                                FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                VerticalAlignment="Center" />
+                                            <TextBlock x:Name="SummaryCoverBackgroundText" Grid.Column="1" HorizontalAlignment="Right"
+                                                TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                Style="{StaticResource LyricsValueTextStyle}" />
+                                            <controls:Icon x:Name="ChevronCoverBackgroundIcon" Grid.Column="2"
+                                                Data="{StaticResource IconChevronDown}" Size="12"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                <controls:Icon.RenderTransform>
+                                                    <RotateTransform x:Name="ChevronCoverBackgroundRotate" />
+                                                </controls:Icon.RenderTransform>
+                                            </controls:Icon>
+                                        </Grid>
+                                    </Button>
+                                    <Border x:Name="AppearanceCoverBackgroundHost" Margin="10,0,10,0"
+                                        Height="0" Opacity="0" Visibility="Collapsed">
+                                        <Border Margin="4,2,0,10" Padding="12,6,0,2"
+                                            BorderBrush="{ThemeResource CommentBorderBrush}" BorderThickness="2,0,0,0">
+                                            <StackPanel x:Name="AppearanceCoverBackgroundSection" Spacing="{StaticResource SpaceSection}">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="封面" Style="{StaticResource LyricsSectionTitleStyle}"
+                                                VerticalAlignment="Center" />
+                                            <ComboBox x:Name="LyricsCoverStyleCombo" Grid.Column="1"
+                                                HorizontalAlignment="Stretch"
+                                                SelectionChanged="OnLyricsCoverStyleSelectionChanged"
+                                                AutomationProperties.Name="歌词页封面样式">
+                                                <ComboBoxItem Content="方形封面" />
+                                                <ComboBoxItem Content="黑胶唱片" />
+                                                <ComboBoxItem Content="简易随身听" />
+                                                <ComboBoxItem Content="磁带机" />
+                                            </ComboBox>
+                                        </Grid>
+
+                                        <!-- 播放器外壳颜色：只在「简易随身听 / 磁带机」样式下显示 -->
+                                        <StackPanel x:Name="ShellColorPanel" Spacing="8" Visibility="Collapsed">
+                                            <TextBlock Text="外壳颜色" Style="{StaticResource LyricsSectionTitleStyle}" />
+                                            <StackPanel x:Name="ShellPalette" Orientation="Horizontal" Spacing="4"
+                                                HorizontalAlignment="Center" Margin="0,4,0,0" />
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="跟随封面" FontSize="{StaticResource FontSizeBody}"
+                                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                                    <TextBlock Text="按当前封面自动取暗色" FontSize="{StaticResource FontSizeCaption}"
+                                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                </StackPanel>
+                                                <ToggleSwitch x:Name="ShellAutoToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnShellAutoToggled" AutomationProperties.Name="外壳颜色跟随封面自动取色" />
+                                            </Grid>
+                                            <TextBlock x:Name="ShellHex" FontSize="{StaticResource FontSizeCaption}"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                         </StackPanel>
-                                        <TextBlock x:Name="CoverBlurAmountValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="CoverBlurAmountSlider" Grid.Column="1" Minimum="0" Maximum="80"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnCoverBlurAmountChanged" AutomationProperties.Name="封面模糊强度" />
-                                        <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
+
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="背景" Style="{StaticResource LyricsSectionTitleStyle}"
+                                                VerticalAlignment="Center" />
+                                            <ComboBox x:Name="LyricsBackgroundCombo" Grid.Column="1"
+                                                HorizontalAlignment="Stretch"
+                                                SelectionChanged="OnLyricsBackgroundSelectionChanged"
+                                                AutomationProperties.Name="歌词背景">
+                                                <ComboBoxItem Content="封面模糊" />
+                                                <ComboBoxItem x:Name="LyricsBackgroundMicaItem" Content="Mica" />
+                                                <ComboBoxItem Content="自定义图片" />
+                                                <ComboBoxItem Content="纯色" />
+                                                <ComboBoxItem Content="流动渐变" />
+                                            </ComboBox>
+                                        </Grid>
+
+                                        <StackPanel x:Name="FlowPalettePanel" Spacing="8" Visibility="Collapsed">
+                                            <StackPanel x:Name="FlowColorPalette" Orientation="Horizontal" Spacing="4"
+                                                HorizontalAlignment="Center" Margin="0,4,0,0" />
+
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="跟随封面" FontSize="{StaticResource FontSizeBody}"
+                                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                                    <TextBlock Text="按当前封面自动取色" FontSize="{StaticResource FontSizeCaption}"
+                                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                </StackPanel>
+                                                <ToggleSwitch x:Name="FlowPaletteAutoToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnFlowPaletteAutoToggled" AutomationProperties.Name="流动渐变跟随封面" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="CoverBlurPanel" Spacing="8" Visibility="Collapsed">
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="暗度" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetCoverBlurDimClick"
+                                                            AutomationProperties.Name="恢复默认封面模糊暗度" ToolTipService.ToolTip="恢复默认暗度">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="CoverBlurDimValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="CoverBlurDimSlider" Grid.Column="1" Minimum="0" Maximum="80"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnCoverBlurDimChanged" AutomationProperties.Name="封面模糊暗度" />
+                                                    <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="模糊" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetCoverBlurAmountClick"
+                                                            AutomationProperties.Name="恢复默认封面模糊强度" ToolTipService.ToolTip="恢复默认模糊">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="CoverBlurAmountValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="CoverBlurAmountSlider" Grid.Column="1" Minimum="0" Maximum="80"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnCoverBlurAmountChanged" AutomationProperties.Name="封面模糊强度" />
+                                                    <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+
+                                            <TextBlock Text="压暗封面亮部，亮色封面下歌词更清楚"
+                                                FontSize="{StaticResource FontSizeCaption}"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="MicaTintPanel" Spacing="6" Visibility="Collapsed">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="56" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="着色" Style="{StaticResource LyricsSectionTitleStyle}"
+                                                    VerticalAlignment="Center" />
+                                                <ToggleSwitch x:Name="MicaTintToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnMicaTintToggled"
+                                                    AutomationProperties.Name="Mica 着色" />
+                                            </Grid>
+                                            <TextBlock Text="在系统 Mica 上叠一层当前封面氛围色"
+                                                FontSize="{StaticResource FontSizeCaption}"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="BackgroundImagePanel" Spacing="8" Visibility="Collapsed">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="56" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="图片" Style="{StaticResource LyricsSectionTitleStyle}"
+                                                    VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                    <Button x:Name="PickBackgroundImageButton" Content="选择图片…"
+                                                        Click="OnPickBackgroundImageClick"
+                                                        AutomationProperties.Name="选择背景图片" />
+                                                    <Button x:Name="ReCropBackgroundButton" Content="重新裁剪…"
+                                                        Click="OnReCropBackgroundClick" IsEnabled="False"
+                                                        AutomationProperties.Name="重新裁剪背景图片" />
+                                                    <TextBlock x:Name="BackgroundImageName" VerticalAlignment="Center"
+                                                        FontSize="{StaticResource FontSizeCaption}"
+                                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="暗度" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetBackgroundDimClick"
+                                                            AutomationProperties.Name="恢复默认暗度" ToolTipService.ToolTip="恢复默认暗度">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="BackgroundDimValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="BackgroundDimSlider" Grid.Column="1" Minimum="0" Maximum="80"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnBackgroundDimChanged" AutomationProperties.Name="背景暗度" />
+                                                    <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="模糊" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetBackgroundBlurClick"
+                                                            AutomationProperties.Name="恢复默认背景模糊" ToolTipService.ToolTip="恢复默认背景模糊">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="BackgroundBlurValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="BackgroundBlurSlider" Grid.Column="1" Minimum="0" Maximum="40"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnBackgroundBlurChanged" AutomationProperties.Name="背景模糊" />
+                                                    <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel x:Name="SolidColorPanel" Spacing="8" Visibility="Collapsed">
+                                            <StackPanel x:Name="SolidColorPalette" Orientation="Horizontal" Spacing="4"
+                                                HorizontalAlignment="Center" Margin="0,4,0,0" />
+
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="跟随封面" FontSize="{StaticResource FontSizeBody}"
+                                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                                    <TextBlock Text="按当前封面自动取暗色" FontSize="{StaticResource FontSizeCaption}"
+                                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                </StackPanel>
+                                                <ToggleSwitch x:Name="SolidColorAutoToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnSolidColorAutoToggled" AutomationProperties.Name="跟随封面自动取色" />
+                                            </Grid>
+
+                                            <TextBlock x:Name="SolidColorHex" VerticalAlignment="Center"
+                                                FontSize="{StaticResource FontSizeCaption}"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </Border>
                                 </StackPanel>
 
-                                <TextBlock Text="压暗封面亮部，亮色封面下歌词更清楚"
-                                    FontSize="{StaticResource FontSizeCaption}"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-
-                            <StackPanel x:Name="MicaTintPanel" Spacing="6" Visibility="Collapsed">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="56" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="着色" Style="{StaticResource LyricsSectionTitleStyle}"
-                                        VerticalAlignment="Center" />
-                                    <ToggleSwitch x:Name="MicaTintToggle" Grid.Column="1"
-                                        MinWidth="0" OffContent="" OnContent=""
-                                        Toggled="OnMicaTintToggled"
-                                        AutomationProperties.Name="Mica 着色" />
-                                </Grid>
-                                <TextBlock Text="在系统 Mica 上叠一层当前封面氛围色"
-                                    FontSize="{StaticResource FontSizeCaption}"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-
-                            <StackPanel x:Name="BackgroundImagePanel" Spacing="8" Visibility="Collapsed">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="56" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="图片" Style="{StaticResource LyricsSectionTitleStyle}"
-                                        VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                        <Button x:Name="PickBackgroundImageButton" Content="选择图片…"
-                                            Click="OnPickBackgroundImageClick"
-                                            AutomationProperties.Name="选择背景图片" />
-                                        <Button x:Name="ReCropBackgroundButton" Content="重新裁剪…"
-                                            Click="OnReCropBackgroundClick" IsEnabled="False"
-                                            AutomationProperties.Name="重新裁剪背景图片" />
-                                        <TextBlock x:Name="BackgroundImageName" VerticalAlignment="Center"
+                                <!-- 3. 字体与颜色 -->
+                                <StackPanel>
+                                    <Button x:Name="AppearanceNavFontColorButton" Style="{StaticResource AppearanceMenuRowStyle}"
+                                        Click="OnAppearanceNavFontColorClick" AutomationProperties.Name="展开或收起字体与颜色设置">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="字体与颜色" FontSize="{StaticResource FontSizeBodyLarge}"
+                                                FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                VerticalAlignment="Center" />
+                                            <TextBlock x:Name="SummaryFontColorText" Grid.Column="1" HorizontalAlignment="Right"
+                                                TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                Style="{StaticResource LyricsValueTextStyle}" />
+                                            <controls:Icon x:Name="ChevronFontColorIcon" Grid.Column="2"
+                                                Data="{StaticResource IconChevronDown}" Size="12"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                <controls:Icon.RenderTransform>
+                                                    <RotateTransform x:Name="ChevronFontColorRotate" />
+                                                </controls:Icon.RenderTransform>
+                                            </controls:Icon>
+                                        </Grid>
+                                    </Button>
+                                    <Border x:Name="AppearanceFontColorHost" Margin="10,0,10,0"
+                                        Height="0" Opacity="0" Visibility="Collapsed">
+                                        <Border Margin="4,2,0,10" Padding="12,6,0,2"
+                                            BorderBrush="{ThemeResource CommentBorderBrush}" BorderThickness="2,0,0,0">
+                                            <StackPanel x:Name="AppearanceFontColorSection" Spacing="{StaticResource SpaceSection}">
+                                        <TextBlock x:Name="AppearanceFullscreenFontHint"
+                                            Text="当前正在调整全屏独立字号与行距"
                                             FontSize="{StaticResource FontSizeCaption}"
                                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                            TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Grid>
+                                            Visibility="Collapsed" />
 
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="暗度" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetBackgroundDimClick"
-                                                AutomationProperties.Name="恢复默认暗度" ToolTipService.ToolTip="恢复默认暗度">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="字体" Style="{StaticResource LyricsSectionTitleStyle}"
+                                                VerticalAlignment="Center" />
+                                            <controls:FontPicker x:Name="LyricsFontPicker" Grid.Column="1" />
+                                        </Grid>
+
+                                        <StackPanel Spacing="8">
+                                            <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="字号与间距" />
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="字体大小" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetFontSizeClick"
+                                                            AutomationProperties.Name="恢复默认字号" ToolTipService.ToolTip="恢复默认字号">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LyricsFontSizeValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="A-" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="LyricsFontSizeSlider" Grid.Column="1" Minimum="24" Maximum="80"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnLyricsFontSizeChanged" AutomationProperties.Name="歌词字号" />
+                                                    <TextBlock Grid.Column="2" Text="A+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="歌词间距" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetLineGapClick"
+                                                            AutomationProperties.Name="恢复默认间距" ToolTipService.ToolTip="恢复默认间距">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LyricsLineGapValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="LyricsLineGapSlider" Grid.Column="1" Minimum="0" Maximum="64"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnLyricsLineGapChanged" AutomationProperties.Name="歌词行距" />
+                                                    <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
                                         </StackPanel>
-                                        <TextBlock x:Name="BackgroundDimValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="BackgroundDimSlider" Grid.Column="1" Minimum="0" Maximum="80"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnBackgroundDimChanged" AutomationProperties.Name="背景暗度" />
-                                        <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
+
+                                        <StackPanel Spacing="8">
+                                            <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="歌词颜色" />
+                                            <StackPanel x:Name="LyricsColorPalette" Orientation="Horizontal" Spacing="6"
+                                                HorizontalAlignment="Center" Margin="0,4,0,0" />
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="未高亮歌词" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetInactiveLineOpacityClick"
+                                                            AutomationProperties.Name="恢复默认未高亮歌词" ToolTipService.ToolTip="恢复默认">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="InactiveLineOpacityValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="淡" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="InactiveLineOpacitySlider" Grid.Column="1" Minimum="20" Maximum="100"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnInactiveLineOpacityChanged" AutomationProperties.Name="未高亮歌词不透明度" />
+                                                    <TextBlock Grid.Column="2" Text="亮" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel Spacing="8">
+                                            <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="模糊" />
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="边缘范围" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetEdgeBlurClick"
+                                                            AutomationProperties.Name="恢复默认边缘模糊" ToolTipService.ToolTip="恢复默认边缘模糊">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LyricsEdgeBlurValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="LyricsEdgeBlurSlider" Grid.Column="1" Minimum="0" Maximum="50"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnLyricsEdgeBlurChanged" AutomationProperties.Name="边缘模糊范围" />
+                                                    <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </Border>
                                 </StackPanel>
 
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="模糊" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetBackgroundBlurClick"
-                                                AutomationProperties.Name="恢复默认背景模糊" ToolTipService.ToolTip="恢复默认背景模糊">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
+                                <!-- 4. 译文与位置 -->
+                                <StackPanel>
+                                    <Button x:Name="AppearanceNavTranslationPositionButton" Style="{StaticResource AppearanceMenuRowStyle}"
+                                        Click="OnAppearanceNavTranslationPositionClick" AutomationProperties.Name="展开或收起译文与位置设置">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="译文与位置" FontSize="{StaticResource FontSizeBodyLarge}"
+                                                FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                VerticalAlignment="Center" />
+                                            <TextBlock x:Name="SummaryTranslationPositionText" Grid.Column="1" HorizontalAlignment="Right"
+                                                TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                Style="{StaticResource LyricsValueTextStyle}" />
+                                            <controls:Icon x:Name="ChevronTranslationPositionIcon" Grid.Column="2"
+                                                Data="{StaticResource IconChevronDown}" Size="12"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                <controls:Icon.RenderTransform>
+                                                    <RotateTransform x:Name="ChevronTranslationPositionRotate" />
+                                                </controls:Icon.RenderTransform>
+                                            </controls:Icon>
+                                        </Grid>
+                                    </Button>
+                                    <Border x:Name="AppearanceTranslationPositionHost" Margin="10,0,10,0"
+                                        Height="0" Opacity="0" Visibility="Collapsed">
+                                        <Border Margin="4,2,0,10" Padding="12,6,0,2"
+                                            BorderBrush="{ThemeResource CommentBorderBrush}" BorderThickness="2,0,0,0">
+                                            <StackPanel x:Name="AppearanceTranslationPositionSection" Spacing="{StaticResource SpaceSection}">
+                                        <TextBlock x:Name="AppearanceFullscreenPositionHint"
+                                            Text="当前正在调整全屏独立偏移"
+                                            FontSize="{StaticResource FontSizeCaption}"
+                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                            Visibility="Collapsed" />
+
+                                        <StackPanel x:Name="TranslationSettingsPanel" Spacing="8">
+                                            <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="译文" />
+
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="同步高亮" FontSize="{StaticResource FontSizeBody}"
+                                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                                    <TextBlock Text="译文跟随原文进度扫色" FontSize="{StaticResource FontSizeCaption}"
+                                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                </StackPanel>
+                                                <ToggleSwitch x:Name="LyricsTranslationSyncToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnTranslationSyncToggled" AutomationProperties.Name="译文同步高亮" />
+                                            </Grid>
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="译文大小" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetTranslationFontScaleClick"
+                                                            AutomationProperties.Name="恢复默认译文大小" ToolTipService.ToolTip="恢复默认译文大小">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LyricsTranslationFontSizeValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="A-" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="LyricsTranslationFontSizeSlider" Grid.Column="1" Minimum="50" Maximum="100"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnLyricsTranslationFontSizeChanged" AutomationProperties.Name="译文大小" />
+                                                    <TextBlock Grid.Column="2" Text="A+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="译文间距" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetTranslationLineGapClick"
+                                                            AutomationProperties.Name="恢复默认译文间距" ToolTipService.ToolTip="恢复默认译文间距">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LyricsTranslationLineGapValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="LyricsTranslationLineGapSlider" Grid.Column="1" Minimum="0" Maximum="32"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnLyricsTranslationLineGapChanged" AutomationProperties.Name="译文间距" />
+                                                    <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
                                         </StackPanel>
-                                        <TextBlock x:Name="BackgroundBlurValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="BackgroundBlurSlider" Grid.Column="1" Minimum="0" Maximum="40"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnBackgroundBlurChanged" AutomationProperties.Name="背景模糊" />
-                                        <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
+
+                                        <StackPanel Spacing="8">
+                                            <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="歌词位置" />
+                                            <Border HorizontalAlignment="Center" Background="{ThemeResource CommentRaisedSurfaceBrush}"
+                                                CornerRadius="{StaticResource RadiusMd}" Padding="3" Margin="0,4,0,0">
+                                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                                    <ToggleButton x:Name="AlignLeftButton" Content="居左"
+                                                        Style="{StaticResource LyricsSegmentButtonStyle}" Click="OnAlignLeftClick" />
+                                                    <ToggleButton x:Name="AlignCenterButton" Content="居中"
+                                                        Style="{StaticResource LyricsSegmentButtonStyle}" Click="OnAlignCenterClick" />
+                                                    <ToggleButton x:Name="AlignRightButton" Content="居右"
+                                                        Style="{StaticResource LyricsSegmentButtonStyle}" Click="OnAlignRightClick" />
+                                                </StackPanel>
+                                            </Border>
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="水平偏移" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetHorizontalOffsetClick"
+                                                            AutomationProperties.Name="恢复水平偏移" ToolTipService.ToolTip="恢复水平偏移">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LyricsHorizontalOffsetValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="左" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="LyricsHorizontalOffsetSlider" Grid.Column="1"
+                                                        Minimum="{x:Bind models:LyricsSettings.MinimumHorizontalOffsetPercent}"
+                                                        Maximum="{x:Bind models:LyricsSettings.MaximumHorizontalOffsetPercent}"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnLyricsHorizontalOffsetChanged" AutomationProperties.Name="水平偏移" />
+                                                    <TextBlock Grid.Column="2" Text="右" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+
+                                            <StackPanel Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="垂直偏移" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetVerticalOffsetClick"
+                                                            AutomationProperties.Name="恢复垂直偏移" ToolTipService.ToolTip="恢复垂直偏移">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="LyricsVerticalOffsetValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="上" Style="{StaticResource LyricsValueTextStyle}" />
+                                                    <Slider x:Name="LyricsVerticalOffsetSlider" Grid.Column="1"
+                                                        Minimum="{x:Bind models:LyricsSettings.MinimumVerticalOffsetPercent}"
+                                                        Maximum="{x:Bind models:LyricsSettings.MaximumVerticalOffsetPercent}"
+                                                        StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
+                                                        ValueChanged="OnLyricsVerticalOffsetChanged" AutomationProperties.Name="垂直偏移" />
+                                                    <TextBlock Grid.Column="2" Text="下" Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- 5. 全屏模式 -->
+                                <StackPanel>
+                                    <Button x:Name="AppearanceNavFullscreenButton" Style="{StaticResource AppearanceMenuRowStyle}"
+                                        Click="OnAppearanceNavFullscreenClick" AutomationProperties.Name="展开或收起全屏模式设置">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="全屏模式" FontSize="{StaticResource FontSizeBodyLarge}"
+                                                FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                VerticalAlignment="Center" />
+                                            <TextBlock x:Name="SummaryFullscreenText" Grid.Column="1" HorizontalAlignment="Right"
+                                                TextTrimming="CharacterEllipsis" MaxLines="1"
+                                                Style="{StaticResource LyricsValueTextStyle}" />
+                                            <controls:Icon x:Name="ChevronFullscreenIcon" Grid.Column="2"
+                                                Data="{StaticResource IconChevronDown}" Size="12"
+                                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                <controls:Icon.RenderTransform>
+                                                    <RotateTransform x:Name="ChevronFullscreenRotate" />
+                                                </controls:Icon.RenderTransform>
+                                            </controls:Icon>
+                                        </Grid>
+                                    </Button>
+                                    <Border x:Name="AppearanceFullscreenHost" Margin="10,0,10,0"
+                                        Height="0" Opacity="0" Visibility="Collapsed">
+                                        <Border Margin="4,2,0,10" Padding="12,6,0,2"
+                                            BorderBrush="{ThemeResource CommentBorderBrush}" BorderThickness="2,0,0,0">
+                                            <StackPanel x:Name="AppearanceFullscreenSection" Spacing="10">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="启用全屏专用样式" FontSize="{StaticResource FontSizeBody}"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                                <TextBlock Text="全屏时使用居中大歌词与四角浮层" FontSize="{StaticResource FontSizeCaption}"
+                                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                            </StackPanel>
+                                            <ToggleSwitch x:Name="FullscreenStyleToggle" Grid.Column="1"
+                                                MinWidth="0" OffContent="" OnContent=""
+                                                Toggled="OnFullscreenStyleToggled" AutomationProperties.Name="启用全屏专用样式" />
+                                        </Grid>
+
+                                        <StackPanel x:Name="FullscreenStyleOptionsPanel" Spacing="10">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="显示品牌标识" FontSize="{StaticResource FontSizeBody}"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                <ToggleSwitch x:Name="FullscreenShowLogoToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnFullscreenShowLogoToggled" AutomationProperties.Name="全屏显示品牌标识" />
+                                            </Grid>
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="静默保持曲目与播控" FontSize="{StaticResource FontSizeBody}"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                <ToggleSwitch x:Name="FullscreenKeepChromeToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnFullscreenKeepChromeToggled" AutomationProperties.Name="全屏静默保持曲目与播控" />
+                                            </Grid>
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="全屏歌词居中" FontSize="{StaticResource FontSizeBody}"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                <ToggleSwitch x:Name="FullscreenCenterLyricsToggle" Grid.Column="1"
+                                                    MinWidth="0" OffContent="" OnContent=""
+                                                    Toggled="OnFullscreenCenterLyricsToggled" AutomationProperties.Name="全屏歌词居中" />
+                                            </Grid>
+                                        </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </Border>
                                 </StackPanel>
                             </StackPanel>
 
-                            <StackPanel x:Name="SolidColorPanel" Spacing="8" Visibility="Collapsed">
-                                <StackPanel x:Name="SolidColorPalette" Orientation="Horizontal" Spacing="6"
-                                    HorizontalAlignment="Center" Margin="0,4,0,0" />
+                            <Border Height="1" Background="{ThemeResource CommentBorderBrush}" Opacity="0.6" />
 
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="跟随封面" FontSize="{StaticResource FontSizeBody}"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="按当前封面自动取暗色" FontSize="{StaticResource FontSizeCaption}"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="SolidColorAutoToggle" Grid.Column="1"
-                                        MinWidth="0" OffContent="" OnContent=""
-                                        Toggled="OnSolidColorAutoToggled" AutomationProperties.Name="跟随封面自动取色" />
-                                </Grid>
-
-                                <TextBlock x:Name="SolidColorHex" VerticalAlignment="Center"
-                                    FontSize="{StaticResource FontSizeCaption}"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                            </StackPanel>
-
-                            <!-- 经典布局专属底部元素开关，非经典布局时隐藏 -->
-                            <StackPanel x:Name="ClassicBottomPanel" Spacing="8" Visibility="Collapsed">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="显示频谱" FontSize="{StaticResource FontSizeBody}"
-                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                    <ToggleSwitch x:Name="ClassicSpectrumToggle" Grid.Column="1"
-                                        MinWidth="0" OffContent="" OnContent=""
-                                        Toggled="OnClassicSpectrumToggled" AutomationProperties.Name="显示底部频谱" />
-                                </Grid>
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="显示进度条" FontSize="{StaticResource FontSizeBody}"
-                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                    <ToggleSwitch x:Name="ClassicProgressToggle" Grid.Column="1"
-                                        MinWidth="0" OffContent="" OnContent=""
-                                        Toggled="OnClassicProgressToggled" AutomationProperties.Name="显示底部进度条" />
-                                </Grid>
-                            </StackPanel>
-
-                            <StackPanel Spacing="8">
-                                <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="字号与间距" />
-
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="字体大小" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetFontSizeClick"
-                                                AutomationProperties.Name="恢复默认字号" ToolTipService.ToolTip="恢复默认字号">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="LyricsFontSizeValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="A-" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="LyricsFontSizeSlider" Grid.Column="1" Minimum="24" Maximum="80"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnLyricsFontSizeChanged" AutomationProperties.Name="歌词字号" />
-                                        <TextBlock Grid.Column="2" Text="A+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="歌词间距" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetLineGapClick"
-                                                AutomationProperties.Name="恢复默认间距" ToolTipService.ToolTip="恢复默认间距">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="LyricsLineGapValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="LyricsLineGapSlider" Grid.Column="1" Minimum="0" Maximum="64"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnLyricsLineGapChanged" AutomationProperties.Name="歌词行距" />
-                                        <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel x:Name="TranslationSettingsPanel" Spacing="8">
-                                <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="译文" />
-
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="同步高亮" FontSize="{StaticResource FontSizeBody}"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="译文跟随原文进度扫色" FontSize="{StaticResource FontSizeCaption}"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="LyricsTranslationSyncToggle" Grid.Column="1"
-                                        MinWidth="0" OffContent="" OnContent=""
-                                        Toggled="OnTranslationSyncToggled" AutomationProperties.Name="译文同步高亮" />
-                                </Grid>
-
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="译文大小" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetTranslationFontScaleClick"
-                                                AutomationProperties.Name="恢复默认译文大小" ToolTipService.ToolTip="恢复默认译文大小">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="LyricsTranslationFontSizeValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="A-" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="LyricsTranslationFontSizeSlider" Grid.Column="1" Minimum="50" Maximum="100"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnLyricsTranslationFontSizeChanged" AutomationProperties.Name="译文大小" />
-                                        <TextBlock Grid.Column="2" Text="A+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="译文间距" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetTranslationLineGapClick"
-                                                AutomationProperties.Name="恢复默认译文间距" ToolTipService.ToolTip="恢复默认译文间距">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="LyricsTranslationLineGapValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="LyricsTranslationLineGapSlider" Grid.Column="1" Minimum="0" Maximum="32"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnLyricsTranslationLineGapChanged" AutomationProperties.Name="译文间距" />
-                                        <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel Spacing="8">
-                                <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="歌词位置" />
-                                <Border HorizontalAlignment="Center" Background="{ThemeResource CommentRaisedSurfaceBrush}"
-                                    CornerRadius="{StaticResource RadiusMd}" Padding="3" Margin="0,4,0,0">
-                                    <StackPanel Orientation="Horizontal" Spacing="2">
-                                        <ToggleButton x:Name="AlignLeftButton" Content="居左"
-                                            Style="{StaticResource LyricsSegmentButtonStyle}" Click="OnAlignLeftClick" />
-                                        <ToggleButton x:Name="AlignCenterButton" Content="居中"
-                                            Style="{StaticResource LyricsSegmentButtonStyle}" Click="OnAlignCenterClick" />
-                                        <ToggleButton x:Name="AlignRightButton" Content="居右"
-                                            Style="{StaticResource LyricsSegmentButtonStyle}" Click="OnAlignRightClick" />
-                                    </StackPanel>
-                                </Border>
-
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="水平偏移" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetHorizontalOffsetClick"
-                                                AutomationProperties.Name="恢复水平偏移" ToolTipService.ToolTip="恢复水平偏移">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="LyricsHorizontalOffsetValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="左" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="LyricsHorizontalOffsetSlider" Grid.Column="1"
-                                            Minimum="{x:Bind models:LyricsSettings.MinimumHorizontalOffsetPercent}"
-                                            Maximum="{x:Bind models:LyricsSettings.MaximumHorizontalOffsetPercent}"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnLyricsHorizontalOffsetChanged" AutomationProperties.Name="水平偏移" />
-                                        <TextBlock Grid.Column="2" Text="右" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="垂直偏移" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetVerticalOffsetClick"
-                                                AutomationProperties.Name="恢复垂直偏移" ToolTipService.ToolTip="恢复垂直偏移">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="LyricsVerticalOffsetValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="上" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="LyricsVerticalOffsetSlider" Grid.Column="1"
-                                            Minimum="{x:Bind models:LyricsSettings.MinimumVerticalOffsetPercent}"
-                                            Maximum="{x:Bind models:LyricsSettings.MaximumVerticalOffsetPercent}"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnLyricsVerticalOffsetChanged" AutomationProperties.Name="垂直偏移" />
-                                        <TextBlock Grid.Column="2" Text="下" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="时间偏移" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetTimeOffsetClick"
-                                                AutomationProperties.Name="恢复时间偏移" ToolTipService.ToolTip="恢复时间偏移">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="LyricsTimeOffsetValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="延后" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="LyricsTimeOffsetSlider" Grid.Column="1"
-                                            Minimum="{x:Bind models:LyricsSettings.MinimumTimeOffsetMs}"
-                                            Maximum="{x:Bind models:LyricsSettings.MaximumTimeOffsetMs}"
-                                            StepFrequency="{x:Bind models:LyricsSettings.TimeOffsetStepMs}"
-                                            Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnLyricsTimeOffsetChanged" AutomationProperties.Name="时间偏移" />
-                                        <TextBlock Grid.Column="2" Text="提前" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel Spacing="8">
-                                <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="模糊" />
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="边缘范围" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetEdgeBlurClick"
-                                                AutomationProperties.Name="恢复默认边缘模糊" ToolTipService.ToolTip="恢复默认边缘模糊">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="LyricsEdgeBlurValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="−" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="LyricsEdgeBlurSlider" Grid.Column="1" Minimum="0" Maximum="50"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnLyricsEdgeBlurChanged" AutomationProperties.Name="边缘模糊范围" />
-                                        <TextBlock Grid.Column="2" Text="+" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel Spacing="8">
-                                <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="歌词颜色" />
-                                <StackPanel x:Name="LyricsColorPalette" Orientation="Horizontal" Spacing="6"
-                                    HorizontalAlignment="Center" Margin="0,4,0,0" />
-
-                                <StackPanel Spacing="6">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="未高亮歌词" FontSize="{StaticResource FontSizeBody}"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetInactiveLineOpacityClick"
-                                                AutomationProperties.Name="恢复默认未高亮歌词" ToolTipService.ToolTip="恢复默认">
-                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="InactiveLineOpacityValue" HorizontalAlignment="Right"
-                                            Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="淡" Style="{StaticResource LyricsValueTextStyle}" />
-                                        <Slider x:Name="InactiveLineOpacitySlider" Grid.Column="1" Minimum="20" Maximum="100"
-                                            StepFrequency="1" Style="{StaticResource LyricsSliderStyle}"
-                                            ValueChanged="OnInactiveLineOpacityChanged" AutomationProperties.Name="未高亮歌词不透明度" />
-                                        <TextBlock Grid.Column="2" Text="亮" Style="{StaticResource LyricsValueTextStyle}" />
-                                    </Grid>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel Spacing="10">
-                                <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="全屏专用样式" />
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="启用全屏专用样式" FontSize="{StaticResource FontSizeBody}"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="全屏时使用居中大歌词与四角浮层" FontSize="{StaticResource FontSizeCaption}"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="FullscreenStyleToggle" Grid.Column="1"
-                                        MinWidth="0" OffContent="" OnContent=""
-                                        Toggled="OnFullscreenStyleToggled" AutomationProperties.Name="启用全屏专用样式" />
-                                </Grid>
-
-                                <StackPanel x:Name="FullscreenStyleOptionsPanel" Spacing="10">
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="显示品牌标识" FontSize="{StaticResource FontSizeBody}"
+                            <!-- 底部常驻：时间偏移 -->
+                            <StackPanel Spacing="6">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <TextBlock Text="时间偏移" FontSize="{StaticResource FontSizeBody}"
                                             Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                        <ToggleSwitch x:Name="FullscreenShowLogoToggle" Grid.Column="1"
-                                            MinWidth="0" OffContent="" OnContent=""
-                                            Toggled="OnFullscreenShowLogoToggled" AutomationProperties.Name="全屏显示品牌标识" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="静默保持曲目与播控" FontSize="{StaticResource FontSizeBody}"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                        <ToggleSwitch x:Name="FullscreenKeepChromeToggle" Grid.Column="1"
-                                            MinWidth="0" OffContent="" OnContent=""
-                                            Toggled="OnFullscreenKeepChromeToggled" AutomationProperties.Name="全屏静默保持曲目与播控" />
-                                    </Grid>
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="全屏歌词居中" FontSize="{StaticResource FontSizeBody}"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                        <ToggleSwitch x:Name="FullscreenCenterLyricsToggle" Grid.Column="1"
-                                            MinWidth="0" OffContent="" OnContent=""
-                                            Toggled="OnFullscreenCenterLyricsToggled" AutomationProperties.Name="全屏歌词居中" />
-                                    </Grid>
-                                </StackPanel>
+                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetTimeOffsetClick"
+                                            AutomationProperties.Name="恢复时间偏移" ToolTipService.ToolTip="恢复时间偏移">
+                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock x:Name="LyricsTimeOffsetValue" HorizontalAlignment="Right"
+                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                </Grid>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="延后" Style="{StaticResource LyricsValueTextStyle}" />
+                                    <Slider x:Name="LyricsTimeOffsetSlider" Grid.Column="1"
+                                        Minimum="{x:Bind models:LyricsSettings.MinimumTimeOffsetMs}"
+                                        Maximum="{x:Bind models:LyricsSettings.MaximumTimeOffsetMs}"
+                                        StepFrequency="{x:Bind models:LyricsSettings.TimeOffsetStepMs}"
+                                        Style="{StaticResource LyricsSliderStyle}"
+                                        ValueChanged="OnLyricsTimeOffsetChanged" AutomationProperties.Name="时间偏移" />
+                                    <TextBlock Grid.Column="2" Text="提前" Style="{StaticResource LyricsValueTextStyle}" />
+                                </Grid>
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>

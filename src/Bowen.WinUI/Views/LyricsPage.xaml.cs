@@ -27,6 +27,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
@@ -77,8 +78,20 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private Color? _autoSolidColor;
     private int _autoColorRequest;
     private readonly SolidColorBrush _solidBackgroundBrush = new(Color.FromArgb(0xFF, 0x0B, 0x12, 0x22));
+    private enum AppearanceSection
+    {
+        None,
+        Layout,
+        CoverBackground,
+        FontColor,
+        TranslationPosition,
+        Fullscreen,
+    }
+
     private bool _syncingAppearance;
     private bool _appearanceOpen;
+    private AppearanceSection _expandedAppearanceSection;
+    private readonly Dictionary<AppearanceSection, Storyboard> _appearanceSectionStoryboards = new();
     private FrameworkElement? _themeRoot;
     private readonly LyricsCanvasView _canvas;
     private readonly AudioSpectrumView _spectrum;
@@ -3230,11 +3243,52 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             FullscreenShowLogoToggle.IsOn = Lyrics.FullscreenShowLogo;
             FullscreenKeepChromeToggle.IsOn = Lyrics.FullscreenKeepChromeVisible;
             FullscreenCenterLyricsToggle.IsOn = Lyrics.FullscreenCenterLyrics;
+
+            var fullscreenHintVisibility = fullscreenStyle ? Visibility.Visible : Visibility.Collapsed;
+            AppearanceFullscreenFontHint.Visibility = fullscreenHintVisibility;
+            AppearanceFullscreenPositionHint.Visibility = fullscreenHintVisibility;
+            UpdateAppearanceSummaries();
         }
         finally
         {
             _syncingAppearance = false;
         }
+    }
+
+    private void UpdateAppearanceSummaries()
+    {
+        SummaryLayoutText.Text = Lyrics.PageLayout == LyricsPageLayout.AppleMusic ? "Apple Music" : "经典";
+        var coverText = Lyrics.CoverStyle switch
+        {
+            LyricsCoverStyle.Vinyl => "黑胶唱片",
+            LyricsCoverStyle.Mp3 => "简易随身听",
+            LyricsCoverStyle.Cassette => "磁带机",
+            _ => "方形封面",
+        };
+        var backgroundText = Lyrics.BackgroundMode switch
+        {
+            LyricsBackgroundMode.Mica when MainWindow.IsMicaSupported => "Mica",
+            LyricsBackgroundMode.CustomImage => "自定义图片",
+            LyricsBackgroundMode.SolidColor => "纯色",
+            LyricsBackgroundMode.FlowGradient => "流动渐变",
+            _ => "封面模糊",
+        };
+        SummaryCoverBackgroundText.Text = $"{coverText} · {backgroundText}";
+
+        var activeFontSize = IsFullscreenStyleActive ? Lyrics.FullscreenFontSize : Lyrics.FontSize;
+        SummaryFontColorText.Text = $"{(int)Math.Round(activeFontSize)}";
+
+        var alignText = Lyrics.Alignment switch
+        {
+            LyricsAlignment.Center => "居中",
+            LyricsAlignment.Right => "居右",
+            _ => "居左",
+        };
+        SummaryTranslationPositionText.Text = Lyrics.HasTranslation && Lyrics.SyncTranslationHighlight
+            ? $"{alignText} · 同步高亮"
+            : alignText;
+
+        SummaryFullscreenText.Text = Lyrics.UseFullscreenStyle ? "已启用" : "已关闭";
     }
 
     private void OnLyricsFontPickerSelectionChanged(DependencyObject sender, DependencyProperty dp)
@@ -3760,6 +3814,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         if (_appearanceOpen || !Lyrics.IsOpen) return;
         _appearanceOpen = true;
         _chromeTimer.Stop();
+        SetAppearanceSection(AppearanceSection.None, animate: false);
+        AppearanceScrollViewer.ChangeView(null, 0, null, disableAnimation: true);
         SyncAppearanceControls();
         SyncPanelThemes();
         AppearancePane.MaxHeight = Math.Max(0, ActualHeight - 190);
@@ -3772,6 +3828,236 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             if (_appearanceOpen) AppearanceCloseButton.Focus(focusState);
         });
     }
+
+    private void ToggleAppearanceSection(AppearanceSection section)
+    {
+        if (!_appearanceOpen) return;
+        var next = _expandedAppearanceSection == section ? AppearanceSection.None : section;
+        SetAppearanceSection(next);
+    }
+
+    private (Border Host, RotateTransform ChevronRotate) GetAppearanceSectionElements(AppearanceSection section) => section switch
+    {
+        AppearanceSection.Layout => (AppearanceLayoutHost, ChevronLayoutRotate),
+        AppearanceSection.CoverBackground => (AppearanceCoverBackgroundHost, ChevronCoverBackgroundRotate),
+        AppearanceSection.FontColor => (AppearanceFontColorHost, ChevronFontColorRotate),
+        AppearanceSection.TranslationPosition => (AppearanceTranslationPositionHost, ChevronTranslationPositionRotate),
+        _ => (AppearanceFullscreenHost, ChevronFullscreenRotate),
+    };
+
+    private void SetAppearanceSection(AppearanceSection section, bool animate = true)
+    {
+        var previous = _expandedAppearanceSection;
+        _expandedAppearanceSection = section;
+
+        if (previous == section && animate) return;
+
+        var sections = new[]
+        {
+            AppearanceSection.Layout,
+            AppearanceSection.CoverBackground,
+            AppearanceSection.FontColor,
+            AppearanceSection.TranslationPosition,
+            AppearanceSection.Fullscreen,
+        };
+
+        foreach (var item in sections)
+        {
+            var (host, chevronRotate) = GetAppearanceSectionElements(item);
+            var shouldExpand = item == section;
+            AnimateAppearanceSection(item, host, chevronRotate, shouldExpand, animate);
+        }
+    }
+
+    private void AnimateAppearanceSection(
+        AppearanceSection section,
+        Border host,
+        RotateTransform chevronRotate,
+        bool expand,
+        bool animate)
+    {
+        if (_appearanceSectionStoryboards.Remove(section, out var running))
+        {
+            running.Stop();
+        }
+
+        // 裁切到当前高度，避免高度动画期间内容溢出盖住下方分组。
+        var visual = ElementCompositionPreview.GetElementVisual(host);
+        visual.Clip ??= visual.Compositor.CreateInsetClip();
+
+        if (!animate || !AppMotion.IsEnabled)
+        {
+            host.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
+            host.Height = expand ? double.NaN : 0;
+            host.Opacity = expand ? 1 : 0;
+            chevronRotate.Angle = expand ? 180 : 0;
+            return;
+        }
+
+        if (expand)
+        {
+            var fromHeight = host.Visibility == Visibility.Visible
+                ? (double.IsNaN(host.Height) ? host.ActualHeight : host.Height)
+                : 0;
+            var fromOpacity = host.Visibility == Visibility.Visible ? host.Opacity : 0;
+            var fromAngle = chevronRotate.Angle;
+
+            host.Visibility = Visibility.Visible;
+            var availableWidth = host.ActualWidth > 0 ? host.ActualWidth : 308;
+            host.Child.Measure(new Size(availableWidth, double.PositiveInfinity));
+            var targetHeight = host.Child.DesiredSize.Height;
+            if (targetHeight <= 0)
+            {
+                host.Height = double.NaN;
+                host.Opacity = 1;
+                chevronRotate.Angle = 180;
+                return;
+            }
+
+            host.Height = fromHeight;
+            host.Opacity = fromOpacity;
+
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var heightAnim = new DoubleAnimation
+            {
+                From = fromHeight,
+                To = targetHeight,
+                Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = ease,
+                EnableDependentAnimation = true,
+            };
+            Storyboard.SetTarget(heightAnim, host);
+            Storyboard.SetTargetProperty(heightAnim, nameof(FrameworkElement.Height));
+
+            var opacityAnim = new DoubleAnimation
+            {
+                From = fromOpacity,
+                To = 1,
+                Duration = TimeSpan.FromMilliseconds(180),
+                EasingFunction = ease,
+            };
+            Storyboard.SetTarget(opacityAnim, host);
+            Storyboard.SetTargetProperty(opacityAnim, nameof(UIElement.Opacity));
+
+            var angleAnim = new DoubleAnimation
+            {
+                From = fromAngle,
+                To = 180,
+                Duration = TimeSpan.FromMilliseconds(200),
+                EasingFunction = ease,
+            };
+            Storyboard.SetTarget(angleAnim, chevronRotate);
+            Storyboard.SetTargetProperty(angleAnim, nameof(RotateTransform.Angle));
+
+            var storyboard = new Storyboard();
+            storyboard.Children.Add(heightAnim);
+            storyboard.Children.Add(opacityAnim);
+            storyboard.Children.Add(angleAnim);
+            storyboard.Completed += (_, _) =>
+            {
+                if (!_appearanceSectionStoryboards.TryGetValue(section, out var active) || !ReferenceEquals(active, storyboard))
+                    return;
+                _appearanceSectionStoryboards.Remove(section);
+                storyboard.Stop();
+                if (_expandedAppearanceSection == section)
+                {
+                    host.Height = double.NaN;
+                    host.Opacity = 1;
+                    chevronRotate.Angle = 180;
+                }
+            };
+            _appearanceSectionStoryboards[section] = storyboard;
+            storyboard.Begin();
+            return;
+        }
+
+        if (host.Visibility != Visibility.Visible)
+        {
+            host.Height = 0;
+            host.Opacity = 0;
+            chevronRotate.Angle = 0;
+            return;
+        }
+
+        var collapseFromHeight = double.IsNaN(host.Height) ? host.ActualHeight : host.Height;
+        if (collapseFromHeight <= 0)
+        {
+            host.Visibility = Visibility.Collapsed;
+            host.Height = 0;
+            host.Opacity = 0;
+            chevronRotate.Angle = 0;
+            return;
+        }
+
+        host.Height = collapseFromHeight;
+        var collapseEase = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var collapseHeightAnim = new DoubleAnimation
+        {
+            From = collapseFromHeight,
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(200),
+            EasingFunction = collapseEase,
+            EnableDependentAnimation = true,
+        };
+        Storyboard.SetTarget(collapseHeightAnim, host);
+        Storyboard.SetTargetProperty(collapseHeightAnim, nameof(FrameworkElement.Height));
+
+        var collapseOpacityAnim = new DoubleAnimation
+        {
+            From = host.Opacity,
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(140),
+            EasingFunction = collapseEase,
+        };
+        Storyboard.SetTarget(collapseOpacityAnim, host);
+        Storyboard.SetTargetProperty(collapseOpacityAnim, nameof(UIElement.Opacity));
+
+        var collapseAngleAnim = new DoubleAnimation
+        {
+            From = chevronRotate.Angle,
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(200),
+            EasingFunction = collapseEase,
+        };
+        Storyboard.SetTarget(collapseAngleAnim, chevronRotate);
+        Storyboard.SetTargetProperty(collapseAngleAnim, nameof(RotateTransform.Angle));
+
+        var collapseStoryboard = new Storyboard();
+        collapseStoryboard.Children.Add(collapseHeightAnim);
+        collapseStoryboard.Children.Add(collapseOpacityAnim);
+        collapseStoryboard.Children.Add(collapseAngleAnim);
+        collapseStoryboard.Completed += (_, _) =>
+        {
+            if (!_appearanceSectionStoryboards.TryGetValue(section, out var active) || !ReferenceEquals(active, collapseStoryboard))
+                return;
+            _appearanceSectionStoryboards.Remove(section);
+            collapseStoryboard.Stop();
+            if (_expandedAppearanceSection != section)
+            {
+                host.Visibility = Visibility.Collapsed;
+                host.Height = 0;
+                host.Opacity = 0;
+                chevronRotate.Angle = 0;
+            }
+        };
+        _appearanceSectionStoryboards[section] = collapseStoryboard;
+        collapseStoryboard.Begin();
+    }
+
+    private void OnAppearanceNavLayoutClick(object sender, RoutedEventArgs args) =>
+        ToggleAppearanceSection(AppearanceSection.Layout);
+
+    private void OnAppearanceNavCoverBackgroundClick(object sender, RoutedEventArgs args) =>
+        ToggleAppearanceSection(AppearanceSection.CoverBackground);
+
+    private void OnAppearanceNavFontColorClick(object sender, RoutedEventArgs args) =>
+        ToggleAppearanceSection(AppearanceSection.FontColor);
+
+    private void OnAppearanceNavTranslationPositionClick(object sender, RoutedEventArgs args) =>
+        ToggleAppearanceSection(AppearanceSection.TranslationPosition);
+
+    private void OnAppearanceNavFullscreenClick(object sender, RoutedEventArgs args) =>
+        ToggleAppearanceSection(AppearanceSection.Fullscreen);
 
     private void CloseAppearance(bool restoreFocus = true, bool immediate = false)
     {
@@ -3864,6 +4150,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
                 TranslationSettingsPanel.Visibility = Lyrics.HasTranslation
                     ? Visibility.Visible
                     : Visibility.Collapsed;
+                UpdateAppearanceSummaries();
             }
 
             return;
