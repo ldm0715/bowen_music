@@ -343,7 +343,8 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
             ApplySidebarWidth(_preferredSidebarWidth, persist: false, recomputeDragRegions: false);
 
             // 换到别的缩放档的显示器时窗口尺寸会变，这里顺带重量一次右侧留白。
-            UpdateTitleBarRightInsetCompensation();
+            // 排到下一帧：拖动缩放期间非客户区区域要等松手重放后才更新，同步算会拿到旧坐标。
+            QueueTitleBarInsetCompensation();
         };
         Activated += (_, args) =>
         {
@@ -393,7 +394,10 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
             if (!_renderActivity.IsInteractive)
                 DispatcherQueue.TryEnqueue(() =>
                 {
-                    if (!IsMinimized && !_immersiveVisible) AppTitleBar.RecomputeDragRegions();
+                    if (IsMinimized || _immersiveVisible) return;
+                    AppTitleBar.RecomputeDragRegions();
+                    // 松手后 WindowRenderActivity 已重放窗口位置，非客户区区域此时才是最终值。
+                    UpdateTitleBarRightInsetCompensation();
                 });
         };
         _shellBackground.PropertyChanged += OnShellBackgroundChanged;
@@ -587,20 +591,42 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// （microsoft-ui-xaml#10344）。125% 下就是标题栏中间那块看着不舒服的空白。
     /// </para>
     /// <para>
-    /// <b>目标是量出来的，不是算出来的。</b> 用
-    /// <see cref="InputNonClientPointerSource.GetRegionRects"/> 取系统窗口三按钮的**真实矩形**，
-    /// 把按钮组的右边缘对到「离它们 <see cref="TitleBarRightGap"/> 的位置」。
-    /// 早先试过用 <c>GetSystemMetrics(SM_CXSIZE)</c> 三倍去估 caption 宽度，估小了，
-    /// 结果把按钮连同末尾那条竖线一起推到窗口按钮底下 —— 所以换成直接量。
+    /// <b>只量按钮组宽度，不信它的绝对位置。</b> 用
+    /// <see cref="InputNonClientPointerSource.GetRegionRects"/> 取系统窗口三按钮的真实矩形，
+    /// 把宽度换算成 DIP 后从窗口右边缘反推目标位置。绝对 x 在拖动缩放、进出沉浸页 /
+    /// 全屏恢复后都可能还是旧值，拿它算会把按钮组推到系统按钮上面。
     /// </para>
     /// <para>
     /// 算的是「相对自然位置要挪多少」，每次重算都幂等：先把当前外边距加回去得到
-    /// 未施加补偿时的位置，再算目标位置与它的差。<b>需要往回推时一律夹到 0</b>，
-    /// 宁可留宽也不要把按钮压到窗口按钮上。
+    /// 未施加补偿时的位置，再算目标位置与它的差。右侧留白可能偏大（正常情况，往右拉），
+    /// 也可能在进出沉浸页后变得偏小甚至归零（此时自然位置已经压到系统按钮上，必须往左推）。
+    /// 两侧都留出三倍按钮组宽度的余量，超过就当作坐标异常放弃本次计算。
     /// </para>
     /// </remarks>
+    private void QueueTitleBarInsetCompensation()
+    {
+        if (_closed || _titleBarInsetCompensationQueued) return;
+        _titleBarInsetCompensationQueued = true;
+        if (!DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            _titleBarInsetCompensationQueued = false;
+            if (_closed) return;
+            UpdateTitleBarRightInsetCompensation();
+        })) _titleBarInsetCompensationQueued = false;
+    }
+
+    /// <summary>右侧留白补偿是否已排队。</summary>
+    private bool _titleBarInsetCompensationQueued;
+
     private void UpdateTitleBarRightInsetCompensation()
     {
+        // 交互缩放期间 WM_WINDOWPOSCHANGED 被推迟重放，系统三按钮区域还是旧窗口的坐标，
+        // 拿它算会把按钮组整组推出窗口。等松手后的那次重算。
+        if (_closed || _renderActivity is { IsInteractive: true })
+        {
+            return;
+        }
+
         if (ShellRoot.XamlRoot is not { } xamlRoot
             || ShellRoot.ActualWidth <= 0
             || TitleBarRightHeader.ActualWidth <= 0)
@@ -608,7 +634,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
             return;
         }
 
-        if (CaptionButtonsLeftEdge(AppWindow.Id) is not { } captionLeftPixels)
+        if (CaptionButtonsSpan(AppWindow.Id) is not { } captionSpan)
         {
             return;
         }
@@ -619,8 +645,15 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
             return;
         }
 
-        // 目标：右边缘落在窗口按钮左边 TitleBarRightGap 处。区域矩形是物理像素。
-        var targetEdge = captionLeftPixels / scale - TitleBarRightGap;
+        // 区域矩形是物理像素。按钮组宽度不随窗口缩放变化，绝对位置则会过期，所以只用宽度。
+        var captionWidth = (captionSpan.Right - captionSpan.Left) / scale;
+        if (captionWidth < 90 || captionWidth > 300)
+        {
+            return;
+        }
+
+        // 目标：右边缘落在窗口右端退掉按钮组宽度和 TitleBarRightGap 的位置。
+        var targetEdge = ShellRoot.ActualWidth - captionWidth - TitleBarRightGap;
 
         var current = TitleBarRightHeader.Margin.Right;
         var edge = TitleBarRightHeader
@@ -630,36 +663,45 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         // 把当前外边距加回去 = 没施加补偿时它会落在哪里。
         var naturalEdge = edge + current;
 
-        var margin = Math.Min(0, naturalEdge - targetEdge);
-        TitleBarRightHeader.Margin = new Thickness(0, 0, margin, 0);
+        // 负 margin 往右拉，正 margin 往左推。两个方向都可能需要。
+        var delta = naturalEdge - targetEdge;
+        var limit = captionWidth * 3;
+        if (Math.Abs(delta) > limit)
+        {
+            return;
+        }
+
+        TitleBarRightHeader.Margin = new Thickness(0, 0, delta, 0);
     }
 
     /// <summary>按钮组与系统窗口三按钮之间保留的间距。</summary>
     private const double TitleBarRightGap = 8;
 
     /// <summary>
-    /// 系统窗口三按钮最左边那个的左边缘（物理像素，相对窗口）。
+    /// 系统窗口三按钮所占的横向范围（物理像素，相对窗口）。
     /// </summary>
     /// <remarks>
     /// 拿不到时返回 <c>null</c>：窗口还没建好、或者系统还没把区域报上来。
     /// 这时候保持现状比乱挪安全。
     /// </remarks>
-    private static double? CaptionButtonsLeftEdge(Microsoft.UI.WindowId windowId)
+    private static (double Left, double Right)? CaptionButtonsSpan(Microsoft.UI.WindowId windowId)
     {
         try
         {
             var source = InputNonClientPointerSource.GetForWindowId(windowId);
             double left = double.MaxValue;
+            double right = double.MinValue;
 
             foreach (var kind in CaptionButtonKinds)
             {
                 foreach (var rect in source.GetRegionRects(kind))
                 {
                     left = Math.Min(left, rect.X);
+                    right = Math.Max(right, rect.X + rect.Width);
                 }
             }
 
-            return left == double.MaxValue ? null : left;
+            return left == double.MaxValue ? null : (left, right);
         }
         catch (Exception)
         {
@@ -1575,6 +1617,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         // 尺寸 / 位置一变，标题栏的客户区坐标也跟着变，顺手校验一次。
         if (args.DidSizeChange || args.DidPositionChange) ApplyTitleBarDragRegion();
+        if (args.DidSizeChange) QueueTitleBarInsetCompensation();
     }
 
     /// <summary>
@@ -3727,7 +3770,8 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         SetTitleBar(AppTitleBar);
         WatchTitleBarDragRegion(AppTitleBar);
         UpdateCaptionButtonColors();
-        UpdateTitleBarRightInsetCompensation();
+        // 沉浸页期间标题栏是收起的，等外壳重新布局后再量。
+        QueueTitleBarInsetCompensation();
         QueueDragRegionRefresh();
     }
 
