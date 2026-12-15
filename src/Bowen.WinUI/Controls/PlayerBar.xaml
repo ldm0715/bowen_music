@@ -278,16 +278,22 @@
                             Size="16" />
                     </Grid>
                     <Button.Flyout>
-                        <Flyout Placement="Top">
+                        <Flyout x:Name="EffectsFlyout" Opening="OnEffectsFlyoutOpening" Placement="Top">
                             <Flyout.FlyoutPresenterStyle>
                                 <Style TargetType="FlyoutPresenter">
                                     <Setter Property="MinWidth" Value="0" />
+                                    <Setter Property="MaxWidth" Value="620" />
                                     <Setter Property="Background" Value="{ThemeResource BowenAcrylicBrush}" />
-                                    <Setter Property="Padding" Value="10" />
-                                    <Setter Property="CornerRadius" Value="8" />
+                                    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Setter Property="Padding" Value="14" />
+                                    <Setter Property="CornerRadius" Value="12" />
                                 </Style>
                             </Flyout.FlyoutPresenterStyle>
-                            <controls:AudioEffectsPanel ViewModel="{x:Bind Effects}" />
+                            <controls:AudioEffectsPanel
+                                x:Name="EffectsPanel"
+                                FlyoutCloseRequested="OnEffectsFlyoutCloseRequested"
+                                ViewModel="{x:Bind Effects}" />
                         </Flyout>
                     </Button.Flyout>
                 </Button>

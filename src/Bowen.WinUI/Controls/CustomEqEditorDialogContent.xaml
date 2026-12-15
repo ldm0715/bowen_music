@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Bowen.WinUI.Controls.CustomEqEditorDialogContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Bowen.WinUI.Controls"
+    xmlns:vm="using:Bowen.WinUI.ViewModels">
+
+    <Grid x:Name="RootGrid">
+        <ScrollViewer
+            HorizontalScrollBarVisibility="Disabled"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="14">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="1.2*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock
+                            FontSize="{StaticResource FontSizeCaption}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="名称" />
+                        <TextBox
+                            AutomationProperties.Name="自定义音效名称"
+                            FontSize="{StaticResource FontSizeBody}"
+                            MaxLength="24"
+                            PlaceholderText="例如：深夜人声"
+                            Text="{x:Bind ViewModel.CustomPresetName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock
+                            FontSize="{StaticResource FontSizeCaption}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="说明" />
+                        <TextBox
+                            AutomationProperties.Name="自定义音效说明"
+                            FontSize="{StaticResource FontSizeBody}"
+                            MaxLength="32"
+                            PlaceholderText="小字说明（显示在卡片上）"
+                            Text="{x:Bind ViewModel.CustomPresetDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+
+                <Border
+                    Padding="14,12"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusMd}">
+                    <StackPanel Spacing="10">
+                        <Grid>
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="{StaticResource FontSizeCaption}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="十段均衡器（拖动实时试听）" />
+                            <Button
+                                MinWidth="0"
+                                MinHeight="0"
+                                Padding="8,4"
+                                HorizontalAlignment="Right"
+                                AutomationProperties.Name="重置均衡器"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Command="{x:Bind ViewModel.ResetCustomBandsCommand}"
+                                CornerRadius="{StaticResource RadiusSm}"
+                                ToolTipService.ToolTip="十段归零">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <controls:Icon
+                                        VerticalAlignment="Center"
+                                        Data="{StaticResource IconRefresh}"
+                                        Size="12" />
+                                    <TextBlock FontSize="{StaticResource FontSizeCaption}" Text="十段归零" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 纵轴刻度随滑杆区高度自动对齐，上下预留增益值与频率标签槽位。 -->
+                            <Grid
+                                x:Name="ScaleGrid"
+                                Width="30"
+                                Height="204"
+                                Margin="0,20,0,20"
+                                VerticalAlignment="Stretch">
+                                <TextBlock
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    FontSize="10"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="+12" />
+                                <TextBlock
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    FontSize="10"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="0 dB" />
+                                <TextBlock
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    FontSize="10"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="-12" />
+                            </Grid>
+
+                            <Grid
+                                x:Name="BandsHost"
+                                Grid.Column="1"
+                                SizeChanged="OnBandsHostSizeChanged">
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.CustomBands}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsWrapGrid
+                                                ItemHeight="204"
+                                                ItemWidth="46"
+                                                Loaded="OnBandsWrapGridLoaded"
+                                                MaximumRowsOrColumns="10"
+                                                Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:EqBandItem">
+                                            <Grid HorizontalAlignment="Stretch" RowSpacing="4">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock
+                                                    FontSize="10.5"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                    Text="{x:Bind GainText, Mode=OneWay}"
+                                                    TextAlignment="Center" />
+                                                <Slider
+                                                    Grid.Row="1"
+                                                    MinWidth="0"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Stretch"
+                                                    AutomationProperties.Name="{x:Bind Label}"
+                                                    IsThumbToolTipEnabled="False"
+                                                    Maximum="12"
+                                                    Minimum="-12"
+                                                    Orientation="Vertical"
+                                                    StepFrequency="0.5"
+                                                    Value="{x:Bind Gain, Mode=TwoWay}" />
+                                                <TextBlock
+                                                    Grid.Row="2"
+                                                    FontSize="10.5"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Text="{x:Bind Label}"
+                                                    TextAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -2256,6 +2256,19 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
     private void OnQualityFlyoutOpened(object? sender, object e) => ApplyFlyoutTheme(QualityPicker);
 
+    private void OnEffectsFlyoutOpening(object? sender, object e)
+    {
+        var viewportWidth = AppDialogs.GetViewportSize(XamlRoot).Width;
+        EffectsPanel.Width = Math.Clamp(Math.Floor(viewportWidth * 0.30), 320, 560);
+        ApplyFlyoutTheme(EffectsPanel);
+    }
+
+    private void OnEffectsFlyoutOpened(object? sender, object e) => ApplyFlyoutTheme(EffectsPanel);
+
+    private void OnEffectsFlyoutCloseRequested(object? sender, EventArgs e) => EffectsFlyout.Hide();
+
+    private void OnFullscreenEffectsFlyoutCloseRequested(object? sender, EventArgs e) => FullscreenMoreFlyout.Hide();
+
     /// <summary>
     /// 弹层跟随主窗口主题，而不是继承歌词页固定的深色（评论面板与外观面板同理，见 <see cref="SyncPanelThemes"/>）。
     /// </summary>
