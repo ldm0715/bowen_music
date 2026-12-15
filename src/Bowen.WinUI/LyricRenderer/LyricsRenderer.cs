@@ -217,7 +217,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         _layoutDirty = true;
     }
 
-    /// <summary>改水平偏移，占歌词区域宽度的百分比。只改绘制原点，不重排版。</summary>
+    /// <summary>改水平偏移，占歌词区域宽度的百分比。偏移后收缩可用排版宽度以自动换行。</summary>
     public void SetHorizontalOffsetPercent(double percent)
     {
         percent = double.IsFinite(percent)
@@ -225,6 +225,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             : LyricsSettings.DefaultOffsetPercent;
         if (Math.Abs(settings.HorizontalOffsetPercent - percent) < 0.01) return;
         settings.HorizontalOffsetPercent = percent;
+        _layoutDirty = true;
     }
 
     /// <summary>改垂直偏移，占歌词区域高度的百分比。下一帧重新对齐滚动目标。</summary>
@@ -447,7 +448,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
                     && settings.SyncTranslationHighlight
                     && snapshot.Document.Lines[index].IsTranslation
                     && snapshot.SourceOfLine[index] == CurrentIndex;
-                var layoutWidth = Math.Max(0, _width - 28);
+                var layoutWidth = EffectiveLayoutWidth;
                 var scaleOriginX = settings.Alignment switch
                 {
                     LyricsAlignment.Center => originX + (float)(layoutWidth / 2),
@@ -507,18 +508,52 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     }
 
     /// <summary>
-    /// 对齐原点。排版宽度是视口宽度减 28，原点按对齐方式补偿：
-    /// 居左 8（左边距 8）、居中 14（文字中心落在视口中线）、居右 20（右边距 8）。
+    /// 结合对齐方式与水平偏移计算实际排版宽度与绘制起点，保证偏移后文字留在视口内并自动换行。
     /// </summary>
-    private float BaseTextOriginX => settings.Alignment switch
+    private (float OriginX, double LayoutWidth) HorizontalLayoutBounds
     {
-        LyricsAlignment.Center => 14f,
-        LyricsAlignment.Right => 20f,
-        _ => 8f,
-    };
+        get
+        {
+            var baseWidth = Math.Max(1, _width - 28);
+            var dx = HorizontalOffsetPixels;
+            var minWidth = Math.Min(baseWidth, Math.Max(1, settings.BaseFontSize * 2));
+            return settings.Alignment switch
+            {
+                LyricsAlignment.Center => ComputeCenteredBounds(baseWidth, dx, minWidth),
+                LyricsAlignment.Right => ComputeRightBounds(baseWidth, dx, minWidth),
+                _ => ComputeLeftBounds(baseWidth, dx, minWidth),
+            };
+        }
+    }
 
-    /// <summary>实际绘制原点：对齐原点之后再加水平偏移。</summary>
-    private float TextOriginX => BaseTextOriginX + (float)HorizontalOffsetPixels;
+    private static (float OriginX, double LayoutWidth) ComputeLeftBounds(double baseWidth, double dx, double minWidth)
+    {
+        var originX = Math.Clamp(8.0 + dx, 8.0, Math.Max(8.0, 8.0 + baseWidth - minWidth));
+        var width = Math.Max(minWidth, 8.0 + baseWidth - originX);
+        return ((float)originX, width);
+    }
+
+    private static (float OriginX, double LayoutWidth) ComputeRightBounds(double baseWidth, double dx, double minWidth)
+    {
+        var rightEdge = Math.Clamp(20.0 + baseWidth + dx, 20.0 + minWidth, 20.0 + baseWidth);
+        var width = Math.Max(minWidth, rightEdge - 20.0);
+        return (20f, width);
+    }
+
+    private static (float OriginX, double LayoutWidth) ComputeCenteredBounds(double baseWidth, double dx, double minWidth)
+    {
+        var maxShift = Math.Max(0, (baseWidth - minWidth) / 2);
+        var clampedDx = Math.Clamp(dx, -maxShift, maxShift);
+        var width = Math.Max(minWidth, baseWidth - 2 * Math.Abs(clampedDx));
+        var originX = 14.0 + baseWidth / 2 + clampedDx - width / 2;
+        return ((float)originX, width);
+    }
+
+    /// <summary>实际绘制原点。</summary>
+    private float TextOriginX => HorizontalLayoutBounds.OriginX;
+
+    /// <summary>扣除水平偏移后可用于排版的宽度。</summary>
+    private double EffectiveLayoutWidth => HorizontalLayoutBounds.LayoutWidth;
 
     private double HorizontalOffsetPixels => _width * settings.HorizontalOffsetPercent / 100.0;
 
@@ -527,11 +562,11 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     /// <summary>整句铺底：横向占满歌词列，纵向覆盖整个滚动单元加半个行距。</summary>
     private void DrawSelectionPill(CanvasDrawingSession session, LyricsLayoutSnapshot snapshot, int lineIndex)
     {
-        // 底块始终铺满歌词列，不跟随文字的水平偏移；局部 x 抵消对齐原点的平移。
+        // 底块始终铺满歌词列，不跟随文字的水平偏移；局部 x 抵消当前绘制原点的平移。
         var unit = snapshot.UnitOfLine[lineIndex];
         var unitTop = snapshot.UnitTops[unit] - snapshot.Tops[lineIndex];
         session.FillRoundedRectangle(
-            new Rect(-BaseTextOriginX, unitTop - settings.LineGap / 2, (float)_width,
+            new Rect(-TextOriginX, unitTop - settings.LineGap / 2, (float)_width,
                 snapshot.UnitHeights[unit] + settings.LineGap),
             SelectionPillCornerRadius, SelectionPillCornerRadius, SelectionPillColor);
     }
@@ -686,7 +721,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     private bool EnsureLayout()
     {
         if (!_layoutDirty || _creator is null || _device is null || _width <= 0) return false;
-        var key = new LayoutKey(_document, Math.Max(1, _width - 28), settings.BaseFontSize,
+        var key = new LayoutKey(_document, EffectiveLayoutWidth, settings.BaseFontSize,
             settings.FontFamily, settings.Alignment, settings.LineGap,
             settings.TranslationFontScale, settings.TranslationLineGap);
         if (_device.Snapshot is { } previous)
