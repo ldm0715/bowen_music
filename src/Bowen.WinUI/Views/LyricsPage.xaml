@@ -2559,32 +2559,6 @@
                                             MinWidth="0" OffContent="" OnContent=""
                                             Toggled="OnFullscreenCenterLyricsToggled" AutomationProperties.Name="全屏歌词居中" />
                                     </Grid>
-                                    <StackPanel Spacing="6">
-                                        <Grid>
-                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                <TextBlock Text="全屏字号倍率" FontSize="{StaticResource FontSizeBody}"
-                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                                <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetFullscreenFontScaleClick"
-                                                    AutomationProperties.Name="恢复默认全屏字号倍率" ToolTipService.ToolTip="恢复默认">
-                                                    <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
-                                                </Button>
-                                            </StackPanel>
-                                            <TextBlock x:Name="FullscreenFontScaleValue" HorizontalAlignment="Right"
-                                                Style="{StaticResource LyricsValueTextStyle}" />
-                                        </Grid>
-                                        <Grid ColumnSpacing="12">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="小" Style="{StaticResource LyricsValueTextStyle}" />
-                                            <Slider x:Name="FullscreenFontScaleSlider" Grid.Column="1" Minimum="85" Maximum="140"
-                                                StepFrequency="5" Style="{StaticResource LyricsSliderStyle}"
-                                                ValueChanged="OnFullscreenFontScaleChanged" AutomationProperties.Name="全屏字号倍率" />
-                                            <TextBlock Grid.Column="2" Text="大" Style="{StaticResource LyricsValueTextStyle}" />
-                                        </Grid>
-                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>

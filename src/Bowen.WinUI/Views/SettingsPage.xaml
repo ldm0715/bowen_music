@@ -578,26 +578,26 @@
                                 </controls:SettingsRow>
                                 <Border Style="{StaticResource BowenSettingsRowDivider}" />
                                 <controls:SettingsRow
-                                    Description="在当前歌词字号基础上按比例缩放全屏字号（85%–140%）"
-                                    Header="全屏字号倍率"
+                                    Description="全屏专用样式下的独立歌词字号，与窗口态互不影响（24–112）"
+                                    Header="全屏字号"
                                     IsRowEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}">
                                     <controls:SettingsRow.RightContent>
                                         <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                                             <TextBlock
                                                 MinWidth="40"
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                Text="{x:Bind ViewModel.FullscreenFontScaleLabel, Mode=OneWay}"
+                                                Text="{x:Bind ViewModel.FullscreenFontSizeLabel, Mode=OneWay}"
                                                 TextAlignment="Right"
                                                 VerticalAlignment="Center" />
                                             <Slider
                                                 Width="140"
                                                 IsEnabled="{x:Bind ViewModel.FullscreenLyricsStyleEnabled, Mode=OneWay}"
                                                 IsThumbToolTipEnabled="False"
-                                                Maximum="140"
-                                                Minimum="85"
-                                                StepFrequency="5"
+                                                Maximum="112"
+                                                Minimum="24"
+                                                StepFrequency="2"
                                                 VerticalAlignment="Center"
-                                                Value="{x:Bind ViewModel.FullscreenFontScalePercent, Mode=TwoWay}" />
+                                                Value="{x:Bind ViewModel.FullscreenFontSize, Mode=TwoWay}" />
                                         </StackPanel>
                                     </controls:SettingsRow.RightContent>
                                 </controls:SettingsRow>

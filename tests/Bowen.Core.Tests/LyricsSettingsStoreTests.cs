@@ -71,7 +71,10 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.True(loaded.FullscreenShowLogo);
         Assert.False(loaded.FullscreenKeepChromeVisible);
         Assert.True(loaded.FullscreenCenterLyrics);
-        Assert.Equal(LyricsSettings.DefaultFullscreenFontScale, loaded.FullscreenFontScale);
+        Assert.Equal(LyricsSettings.DefaultFullscreenFontSize, loaded.FullscreenFontSize);
+        Assert.Equal(LyricsSettings.DefaultLineGap, loaded.FullscreenLineGap);
+        Assert.Equal(LyricsSettings.DefaultOffsetPercent, loaded.FullscreenHorizontalOffsetPercent);
+        Assert.Equal(LyricsSettings.DefaultOffsetPercent, loaded.FullscreenVerticalOffsetPercent);
     }
 
     [Fact]
@@ -111,7 +114,10 @@ public sealed class LyricsSettingsStoreTests : IDisposable
             FullscreenShowLogo = false,
             FullscreenKeepChromeVisible = true,
             FullscreenCenterLyrics = false,
-            FullscreenFontScale = 1.3,
+            FullscreenFontSize = 72,
+            FullscreenLineGap = 32,
+            FullscreenHorizontalOffsetPercent = -12,
+            FullscreenVerticalOffsetPercent = 8,
         });
 
         var loaded = NewStore().Load();
@@ -147,7 +153,10 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.False(loaded.FullscreenShowLogo);
         Assert.True(loaded.FullscreenKeepChromeVisible);
         Assert.False(loaded.FullscreenCenterLyrics);
-        Assert.Equal(1.3d, loaded.FullscreenFontScale);
+        Assert.Equal(72d, loaded.FullscreenFontSize);
+        Assert.Equal(32d, loaded.FullscreenLineGap);
+        Assert.Equal(-12d, loaded.FullscreenHorizontalOffsetPercent);
+        Assert.Equal(8d, loaded.FullscreenVerticalOffsetPercent);
     }
 
     /// <summary>写盘的字段名与其它设置一致：属性名原样，不转驼峰。</summary>
@@ -187,7 +196,10 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.Contains("\"FullscreenShowLogo\"", json, StringComparison.Ordinal);
         Assert.Contains("\"FullscreenKeepChromeVisible\"", json, StringComparison.Ordinal);
         Assert.Contains("\"FullscreenCenterLyrics\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"FullscreenFontScale\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"FullscreenFontSize\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"FullscreenLineGap\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"FullscreenHorizontalOffsetPercent\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"FullscreenVerticalOffsetPercent\"", json, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -236,17 +248,50 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.True(loaded.FullscreenShowLogo);
         Assert.False(loaded.FullscreenKeepChromeVisible);
         Assert.True(loaded.FullscreenCenterLyrics);
-        Assert.Equal(LyricsSettings.DefaultFullscreenFontScale, loaded.FullscreenFontScale);
+        Assert.Equal(LyricsSettings.DefaultFullscreenFontSize, loaded.FullscreenFontSize);
+        Assert.Equal(LyricsSettings.DefaultLineGap, loaded.FullscreenLineGap);
+        Assert.Equal(LyricsSettings.DefaultOffsetPercent, loaded.FullscreenHorizontalOffsetPercent);
+        Assert.Equal(LyricsSettings.DefaultOffsetPercent, loaded.FullscreenVerticalOffsetPercent);
     }
 
     [Theory]
-    [InlineData(0.2, LyricsSettings.MinimumFullscreenFontScale)]
-    [InlineData(3.0, LyricsSettings.MaximumFullscreenFontScale)]
-    public void FullscreenFontScale_IsClamped(double stored, double expected)
+    [InlineData(1, LyricsSettings.MinimumFullscreenFontSize)]
+    [InlineData(200, LyricsSettings.MaximumFullscreenFontSize)]
+    public void FullscreenFontSize_IsClamped(double stored, double expected)
     {
-        NewStore().Save(new LyricsSettings { FullscreenFontScale = stored });
+        NewStore().Save(new LyricsSettings { FullscreenFontSize = stored });
 
-        Assert.Equal(expected, NewStore().Load().FullscreenFontScale);
+        Assert.Equal(expected, NewStore().Load().FullscreenFontSize);
+    }
+
+    [Theory]
+    [InlineData(-5, LyricsSettings.MinimumLineGap)]
+    [InlineData(999, LyricsSettings.MaximumLineGap)]
+    public void FullscreenLineGap_IsClamped(double stored, double expected)
+    {
+        NewStore().Save(new LyricsSettings { FullscreenLineGap = stored });
+
+        Assert.Equal(expected, NewStore().Load().FullscreenLineGap);
+    }
+
+    [Theory]
+    [InlineData(-99, LyricsSettings.MinimumHorizontalOffsetPercent)]
+    [InlineData(99, LyricsSettings.MaximumHorizontalOffsetPercent)]
+    public void FullscreenHorizontalOffsetPercent_IsClamped(double stored, double expected)
+    {
+        NewStore().Save(new LyricsSettings { FullscreenHorizontalOffsetPercent = stored });
+
+        Assert.Equal(expected, NewStore().Load().FullscreenHorizontalOffsetPercent);
+    }
+
+    [Theory]
+    [InlineData(-99, LyricsSettings.MinimumVerticalOffsetPercent)]
+    [InlineData(99, LyricsSettings.MaximumVerticalOffsetPercent)]
+    public void FullscreenVerticalOffsetPercent_IsClamped(double stored, double expected)
+    {
+        NewStore().Save(new LyricsSettings { FullscreenVerticalOffsetPercent = stored });
+
+        Assert.Equal(expected, NewStore().Load().FullscreenVerticalOffsetPercent);
     }
 
     [Theory]

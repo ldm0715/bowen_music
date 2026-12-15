@@ -224,14 +224,14 @@ public sealed record LyricsSettings
     /// <summary>歌词时间偏移默认值（毫秒）。</summary>
     public const int DefaultTimeOffsetMs = 0;
 
-    /// <summary>全屏专用样式字号倍率下限。</summary>
-    public const double MinimumFullscreenFontScale = 0.85;
+    /// <summary>全屏专用样式字号下限（DIP）。</summary>
+    public const double MinimumFullscreenFontSize = MinimumFontSize;
 
-    /// <summary>全屏专用样式字号倍率上限。</summary>
-    public const double MaximumFullscreenFontScale = 1.40;
+    /// <summary>全屏专用样式字号上限（DIP）。</summary>
+    public const double MaximumFullscreenFontSize = 112;
 
-    /// <summary>全屏专用样式默认字号倍率。</summary>
-    public const double DefaultFullscreenFontScale = 1.15;
+    /// <summary>全屏专用样式默认字号（DIP）。</summary>
+    public const double DefaultFullscreenFontSize = 56;
 
     /// <summary>默认高亮色：不透明白色。</summary>
     public const uint DefaultHighlightColor = 0xFFFFFFFF;
@@ -320,8 +320,17 @@ public sealed record LyricsSettings
     /// <summary>全屏专用样式是否强制居中歌词；默认开启，关闭则跟随窗口态对齐设置。</summary>
     public bool FullscreenCenterLyrics { get; set; } = true;
 
-    /// <summary>全屏专用样式下的字号倍率，0.85–1.40；默认 1.15。</summary>
-    public double FullscreenFontScale { get; set; } = DefaultFullscreenFontScale;
+    /// <summary>全屏专用样式下的独立字号，DIP；默认 56。</summary>
+    public double FullscreenFontSize { get; set; } = DefaultFullscreenFontSize;
+
+    /// <summary>全屏专用样式下的独立行距，DIP；默认 24。</summary>
+    public double FullscreenLineGap { get; set; } = DefaultLineGap;
+
+    /// <summary>全屏专用样式下的独立水平偏移，占歌词区域宽度的百分比；默认 0。</summary>
+    public double FullscreenHorizontalOffsetPercent { get; set; } = DefaultOffsetPercent;
+
+    /// <summary>全屏专用样式下的独立垂直偏移，占歌词区域高度的百分比；默认 0。</summary>
+    public double FullscreenVerticalOffsetPercent { get; set; } = DefaultOffsetPercent;
 
     /// <summary>全屏歌词页左侧封面的样式；默认方形封面。</summary>
     public LyricsCoverStyle CoverStyle { get; set; } = LyricsCoverStyle.Cover;
@@ -457,9 +466,18 @@ public sealed record LyricsSettings
 
         Alignment = Enum.IsDefined(Alignment) ? Alignment : LyricsAlignment.Left,
         PageLayout = Enum.IsDefined(PageLayout) ? PageLayout : LyricsPageLayout.Default,
-        FullscreenFontScale = double.IsFinite(FullscreenFontScale) && FullscreenFontScale > 0
-            ? Math.Clamp(FullscreenFontScale, MinimumFullscreenFontScale, MaximumFullscreenFontScale)
-            : DefaultFullscreenFontScale,
+        FullscreenFontSize = double.IsFinite(FullscreenFontSize) && FullscreenFontSize > 0
+            ? Math.Clamp(FullscreenFontSize, MinimumFullscreenFontSize, MaximumFullscreenFontSize)
+            : DefaultFullscreenFontSize,
+        FullscreenLineGap = double.IsFinite(FullscreenLineGap)
+            ? Math.Clamp(FullscreenLineGap, MinimumLineGap, MaximumLineGap)
+            : DefaultLineGap,
+        FullscreenHorizontalOffsetPercent = double.IsFinite(FullscreenHorizontalOffsetPercent)
+            ? Math.Clamp(FullscreenHorizontalOffsetPercent, MinimumHorizontalOffsetPercent, MaximumHorizontalOffsetPercent)
+            : DefaultOffsetPercent,
+        FullscreenVerticalOffsetPercent = double.IsFinite(FullscreenVerticalOffsetPercent)
+            ? Math.Clamp(FullscreenVerticalOffsetPercent, MinimumVerticalOffsetPercent, MaximumVerticalOffsetPercent)
+            : DefaultOffsetPercent,
         CoverStyle = Enum.IsDefined(CoverStyle) ? CoverStyle : LyricsCoverStyle.Cover,
         BackgroundMode = Enum.IsDefined(BackgroundMode) ? BackgroundMode : LyricsBackgroundMode.CoverBlur,
 

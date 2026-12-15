@@ -1805,6 +1805,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         FullscreenIcon.Data = ResourceIcon(_window.IsLyricsFullscreen ? "IconExitFullScreen" : "IconFullScreen");
         ToolTipService.SetToolTip(FullscreenButton, _window.IsLyricsFullscreen ? "退出全屏 (F11)" : "进入全屏 (F11)");
         ApplyPageLayout();
+        if (_appearanceOpen) SyncAppearanceControls();
         UpdateChromeInsets();
         SyncTranslationButtonVisibility();
         if (Environment.GetEnvironmentVariable("BODIAN_LYRICS_DIAGNOSTICS") == "1")
@@ -3107,10 +3108,19 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
                 ? $"跟随封面 · #{shellColor.R:X2}{shellColor.G:X2}{shellColor.B:X2}"
                 : $"#{shellColor.R:X2}{shellColor.G:X2}{shellColor.B:X2}";
             UpdateShellSelection();
-            LyricsFontSizeSlider.Value = Lyrics.FontSize;
-            LyricsFontSizeValue.Text = ((int)Math.Round(Lyrics.FontSize)).ToString();
-            LyricsLineGapSlider.Value = Lyrics.LineGap;
-            LyricsLineGapValue.Text = ((int)Math.Round(Lyrics.LineGap)).ToString();
+            var fullscreenStyle = IsFullscreenStyleActive;
+            var activeFontSize = fullscreenStyle ? Lyrics.FullscreenFontSize : Lyrics.FontSize;
+            var activeLineGap = fullscreenStyle ? Lyrics.FullscreenLineGap : Lyrics.LineGap;
+            var activeHorizontalOffset = fullscreenStyle ? Lyrics.FullscreenHorizontalOffsetPercent : Lyrics.HorizontalOffsetPercent;
+            var activeVerticalOffset = fullscreenStyle ? Lyrics.FullscreenVerticalOffsetPercent : Lyrics.VerticalOffsetPercent;
+
+            LyricsFontSizeSlider.Maximum = fullscreenStyle
+                ? LyricsSettings.MaximumFullscreenFontSize
+                : LyricsSettings.MaximumFontSize;
+            LyricsFontSizeSlider.Value = activeFontSize;
+            LyricsFontSizeValue.Text = ((int)Math.Round(activeFontSize)).ToString();
+            LyricsLineGapSlider.Value = activeLineGap;
+            LyricsLineGapValue.Text = ((int)Math.Round(activeLineGap)).ToString();
             LyricsTranslationSyncToggle.IsOn = Lyrics.SyncTranslationHighlight;
             LyricsTranslationFontSizeSlider.Value = Math.Round(Lyrics.TranslationFontScale * 100);
             LyricsTranslationFontSizeValue.Text = $"{(int)Math.Round(Lyrics.TranslationFontScale * 100)}%";
@@ -3121,10 +3131,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             InactiveLineOpacitySlider.Value = Math.Round(Lyrics.InactiveLineOpacity * 100);
             InactiveLineOpacityValue.Text = $"{(int)Math.Round(Lyrics.InactiveLineOpacity * 100)}%";
             SyncAlignmentButtons(Lyrics.Alignment);
-            LyricsHorizontalOffsetSlider.Value = Lyrics.HorizontalOffsetPercent;
-            LyricsHorizontalOffsetValue.Text = FormatOffsetPercent(Lyrics.HorizontalOffsetPercent);
-            LyricsVerticalOffsetSlider.Value = Lyrics.VerticalOffsetPercent;
-            LyricsVerticalOffsetValue.Text = FormatOffsetPercent(Lyrics.VerticalOffsetPercent);
+            LyricsHorizontalOffsetSlider.Value = activeHorizontalOffset;
+            LyricsHorizontalOffsetValue.Text = FormatOffsetPercent(activeHorizontalOffset);
+            LyricsVerticalOffsetSlider.Value = activeVerticalOffset;
+            LyricsVerticalOffsetValue.Text = FormatOffsetPercent(activeVerticalOffset);
             LyricsTimeOffsetSlider.Value = Lyrics.TimeOffsetMs;
             LyricsTimeOffsetValue.Text = FormatTimeOffset(Lyrics.TimeOffsetMs);
             UpdateColorPaletteSelection();
@@ -3134,9 +3144,6 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             FullscreenShowLogoToggle.IsOn = Lyrics.FullscreenShowLogo;
             FullscreenKeepChromeToggle.IsOn = Lyrics.FullscreenKeepChromeVisible;
             FullscreenCenterLyricsToggle.IsOn = Lyrics.FullscreenCenterLyrics;
-            var fsPercent = Math.Round(Lyrics.FullscreenFontScale * 100);
-            FullscreenFontScaleSlider.Value = fsPercent;
-            FullscreenFontScaleValue.Text = $"{fsPercent:0}%";
         }
         finally
         {
@@ -3405,14 +3412,20 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     {
         if (_syncingAppearance || !_appearanceOpen) return;
         LyricsFontSizeValue.Text = ((int)Math.Round(args.NewValue)).ToString();
-        Lyrics.SetFontSize(args.NewValue);
+        if (IsFullscreenStyleActive)
+            Lyrics.SetFullscreenFontSize(args.NewValue);
+        else
+            Lyrics.SetFontSize(args.NewValue);
     }
 
     private void OnLyricsLineGapChanged(object sender, RangeBaseValueChangedEventArgs args)
     {
         if (_syncingAppearance || !_appearanceOpen) return;
         LyricsLineGapValue.Text = ((int)Math.Round(args.NewValue)).ToString();
-        Lyrics.SetLineGap(args.NewValue);
+        if (IsFullscreenStyleActive)
+            Lyrics.SetFullscreenLineGap(args.NewValue);
+        else
+            Lyrics.SetLineGap(args.NewValue);
     }
 
     private void OnTranslationSyncToggled(object sender, RoutedEventArgs args)
@@ -3484,13 +3497,19 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void OnResetFontSizeClick(object sender, RoutedEventArgs args)
     {
         if (!_appearanceOpen) return;
-        Lyrics.SetFontSize(LyricsSettings.DefaultFontSize);
+        if (IsFullscreenStyleActive)
+            Lyrics.SetFullscreenFontSize(LyricsSettings.DefaultFullscreenFontSize);
+        else
+            Lyrics.SetFontSize(LyricsSettings.DefaultFontSize);
     }
 
     private void OnResetLineGapClick(object sender, RoutedEventArgs args)
     {
         if (!_appearanceOpen) return;
-        Lyrics.SetLineGap(LyricsSettings.DefaultLineGap);
+        if (IsFullscreenStyleActive)
+            Lyrics.SetFullscreenLineGap(LyricsSettings.DefaultLineGap);
+        else
+            Lyrics.SetLineGap(LyricsSettings.DefaultLineGap);
     }
 
     private void OnResetTranslationFontScaleClick(object sender, RoutedEventArgs args)
@@ -3533,26 +3552,38 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     {
         if (_syncingAppearance || !_appearanceOpen) return;
         LyricsHorizontalOffsetValue.Text = FormatOffsetPercent(args.NewValue);
-        Lyrics.SetHorizontalOffsetPercent(args.NewValue);
+        if (IsFullscreenStyleActive)
+            Lyrics.SetFullscreenHorizontalOffsetPercent(args.NewValue);
+        else
+            Lyrics.SetHorizontalOffsetPercent(args.NewValue);
     }
 
     private void OnLyricsVerticalOffsetChanged(object sender, RangeBaseValueChangedEventArgs args)
     {
         if (_syncingAppearance || !_appearanceOpen) return;
         LyricsVerticalOffsetValue.Text = FormatOffsetPercent(args.NewValue);
-        Lyrics.SetVerticalOffsetPercent(args.NewValue);
+        if (IsFullscreenStyleActive)
+            Lyrics.SetFullscreenVerticalOffsetPercent(args.NewValue);
+        else
+            Lyrics.SetVerticalOffsetPercent(args.NewValue);
     }
 
     private void OnResetHorizontalOffsetClick(object sender, RoutedEventArgs args)
     {
         if (!_appearanceOpen) return;
-        Lyrics.SetHorizontalOffsetPercent(LyricsSettings.DefaultOffsetPercent);
+        if (IsFullscreenStyleActive)
+            Lyrics.SetFullscreenHorizontalOffsetPercent(LyricsSettings.DefaultOffsetPercent);
+        else
+            Lyrics.SetHorizontalOffsetPercent(LyricsSettings.DefaultOffsetPercent);
     }
 
     private void OnResetVerticalOffsetClick(object sender, RoutedEventArgs args)
     {
         if (!_appearanceOpen) return;
-        Lyrics.SetVerticalOffsetPercent(LyricsSettings.DefaultOffsetPercent);
+        if (IsFullscreenStyleActive)
+            Lyrics.SetFullscreenVerticalOffsetPercent(LyricsSettings.DefaultOffsetPercent);
+        else
+            Lyrics.SetVerticalOffsetPercent(LyricsSettings.DefaultOffsetPercent);
     }
 
     private void OnLyricsTimeOffsetChanged(object sender, RangeBaseValueChangedEventArgs args)
@@ -3598,19 +3629,6 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     {
         if (_syncingAppearance || !_appearanceOpen) return;
         Lyrics.SetFullscreenCenterLyrics(FullscreenCenterLyricsToggle.IsOn);
-    }
-
-    private void OnFullscreenFontScaleChanged(object sender, RangeBaseValueChangedEventArgs args)
-    {
-        if (_syncingAppearance || !_appearanceOpen) return;
-        FullscreenFontScaleValue.Text = $"{(int)Math.Round(args.NewValue)}%";
-        Lyrics.SetFullscreenFontScale(args.NewValue / 100d);
-    }
-
-    private void OnResetFullscreenFontScaleClick(object sender, RoutedEventArgs args)
-    {
-        if (!_appearanceOpen) return;
-        Lyrics.SetFullscreenFontScale(LyricsSettings.DefaultFullscreenFontScale);
     }
 
     private static string FormatOffsetPercent(double percent)
@@ -3683,24 +3701,25 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void ApplyLyricsAppearance()
     {
         var fullscreenStyle = IsFullscreenStyleActive;
-        var fontSize = fullscreenStyle
-            ? Math.Clamp(Lyrics.FontSize * Lyrics.FullscreenFontScale, LyricsSettings.MinimumFontSize, 112)
-            : Lyrics.FontSize;
+        var fontSize = fullscreenStyle ? Lyrics.FullscreenFontSize : Lyrics.FontSize;
+        var lineGap = fullscreenStyle ? Lyrics.FullscreenLineGap : Lyrics.LineGap;
+        var horizontalOffset = fullscreenStyle ? Lyrics.FullscreenHorizontalOffsetPercent : Lyrics.HorizontalOffsetPercent;
+        var verticalOffset = fullscreenStyle ? Lyrics.FullscreenVerticalOffsetPercent : Lyrics.VerticalOffsetPercent;
         var alignment = fullscreenStyle && Lyrics.FullscreenCenterLyrics
             ? LyricsAlignment.Center
             : Lyrics.Alignment;
 
         _canvas.SetFontSize(fontSize);
         _canvas.SetFontFamily(Lyrics.FontFamily);
-        _canvas.SetLineGap(Lyrics.LineGap);
+        _canvas.SetLineGap(lineGap);
         _canvas.SetSyncTranslationHighlight(Lyrics.SyncTranslationHighlight);
         _canvas.SetTranslationFontScale(Lyrics.TranslationFontScale);
         _canvas.SetTranslationLineGap(Lyrics.TranslationLineGap);
         _canvas.SetEdgeBlurRatio(Lyrics.EdgeBlurRatio);
         _canvas.SetInactiveLineOpacity(Lyrics.InactiveLineOpacity);
         _canvas.SetAlignment(alignment);
-        _canvas.SetHorizontalOffsetPercent(Lyrics.HorizontalOffsetPercent);
-        _canvas.SetVerticalOffsetPercent(Lyrics.VerticalOffsetPercent);
+        _canvas.SetHorizontalOffsetPercent(horizontalOffset);
+        _canvas.SetVerticalOffsetPercent(verticalOffset);
         _canvas.SetHighlightColor(ToColor(Lyrics.HighlightColorArgb));
         _canvas.SetActiveLineLift(!fullscreenStyle && Lyrics.PageLayout == LyricsPageLayout.AppleMusic);
     }
@@ -3719,7 +3738,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         }
 
         if (args.PropertyName is nameof(LyricsViewModel.FullscreenCenterLyrics)
-            or nameof(LyricsViewModel.FullscreenFontScale))
+            or nameof(LyricsViewModel.FullscreenFontSize)
+            or nameof(LyricsViewModel.FullscreenLineGap)
+            or nameof(LyricsViewModel.FullscreenHorizontalOffsetPercent)
+            or nameof(LyricsViewModel.FullscreenVerticalOffsetPercent))
         {
             ApplyLyricsAppearance();
             if (_appearanceOpen) SyncAppearanceControls();

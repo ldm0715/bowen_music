@@ -325,21 +325,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>全屏专用样式字号倍率，滑条用百分比整数（85–140）。</summary>
-    public double FullscreenFontScalePercent
+    /// <summary>全屏专用样式独立字号（DIP，24–112）。</summary>
+    public double FullscreenFontSize
     {
-        get => Math.Round(Lyrics.FullscreenFontScale * 100);
+        get => Math.Round(Lyrics.FullscreenFontSize);
         set
         {
             if (_syncing) return;
-            Lyrics.SetFullscreenFontScale(value / 100d);
+            Lyrics.SetFullscreenFontSize(value);
             OnPropertyChanged();
-            OnPropertyChanged(nameof(FullscreenFontScaleLabel));
+            OnPropertyChanged(nameof(FullscreenFontSizeLabel));
         }
     }
 
-    /// <summary>全屏字号倍率读数，例如 "115%"。</summary>
-    public string FullscreenFontScaleLabel => $"{Math.Round(Lyrics.FullscreenFontScale * 100):0}%";
+    /// <summary>全屏独立字号读数，例如 "56"。</summary>
+    public string FullscreenFontSizeLabel => $"{Math.Round(Lyrics.FullscreenFontSize):0}";
 
     /// <summary>
     /// 列表 / 卡片，给下拉框用的下标。<b>0 = 行列表，1 = 封面卡片</b>（枚举顺序即下标）。
@@ -519,8 +519,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             OnPropertyChanged(nameof(FullscreenShowLogo));
             OnPropertyChanged(nameof(FullscreenKeepChromeVisible));
             OnPropertyChanged(nameof(FullscreenCenterLyrics));
-            OnPropertyChanged(nameof(FullscreenFontScalePercent));
-            OnPropertyChanged(nameof(FullscreenFontScaleLabel));
+            OnPropertyChanged(nameof(FullscreenFontSize));
+            OnPropertyChanged(nameof(FullscreenFontSizeLabel));
             OnPropertyChanged(nameof(DefaultShowTranslation));
             OnPropertyChanged(nameof(DesktopLyricsRowsEnabled));
             OnPropertyChanged(nameof(DesktopLyricsAlignmentEnabled));

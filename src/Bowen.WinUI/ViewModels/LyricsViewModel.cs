@@ -98,7 +98,10 @@ public sealed partial class LyricsViewModel : ObservableObject
         FullscreenShowLogo = loaded.FullscreenShowLogo;
         FullscreenKeepChromeVisible = loaded.FullscreenKeepChromeVisible;
         FullscreenCenterLyrics = loaded.FullscreenCenterLyrics;
-        FullscreenFontScale = loaded.FullscreenFontScale;
+        FullscreenFontSize = loaded.FullscreenFontSize;
+        FullscreenLineGap = loaded.FullscreenLineGap;
+        FullscreenHorizontalOffsetPercent = loaded.FullscreenHorizontalOffsetPercent;
+        FullscreenVerticalOffsetPercent = loaded.FullscreenVerticalOffsetPercent;
         CoverStyle = loaded.CoverStyle;
         BackgroundMode = loaded.BackgroundMode;
         CoverBlurDim = loaded.CoverBlurDim;
@@ -224,8 +227,17 @@ public sealed partial class LyricsViewModel : ObservableObject
     /// <summary>全屏专用样式是否强制居中歌词。</summary>
     public bool FullscreenCenterLyrics { get; private set; } = true;
 
-    /// <summary>全屏专用样式下的字号倍率。</summary>
-    public double FullscreenFontScale { get; private set; } = LyricsSettings.DefaultFullscreenFontScale;
+    /// <summary>全屏专用样式下的独立字号（DIP）。</summary>
+    public double FullscreenFontSize { get; private set; } = LyricsSettings.DefaultFullscreenFontSize;
+
+    /// <summary>全屏专用样式下的独立行距（DIP）。</summary>
+    public double FullscreenLineGap { get; private set; } = LyricsSettings.DefaultLineGap;
+
+    /// <summary>全屏专用样式下的独立水平偏移（百分比）。</summary>
+    public double FullscreenHorizontalOffsetPercent { get; private set; } = LyricsSettings.DefaultOffsetPercent;
+
+    /// <summary>全屏专用样式下的独立垂直偏移（百分比）。</summary>
+    public double FullscreenVerticalOffsetPercent { get; private set; } = LyricsSettings.DefaultOffsetPercent;
 
     /// <summary>全屏歌词页左侧封面的样式。</summary>
     public LyricsCoverStyle CoverStyle { get; private set; } = LyricsCoverStyle.Cover;
@@ -572,15 +584,51 @@ public sealed partial class LyricsViewModel : ObservableObject
         Persist();
     }
 
-    /// <summary>调整全屏专用样式字号倍率，夹取到合法范围后落盘。</summary>
-    public void SetFullscreenFontScale(double scale)
+    /// <summary>调整全屏专用样式独立字号，夹取到合法范围后落盘。</summary>
+    public void SetFullscreenFontSize(double size)
     {
-        var clamped = double.IsFinite(scale)
-            ? Math.Round(Math.Clamp(scale, LyricsSettings.MinimumFullscreenFontScale, LyricsSettings.MaximumFullscreenFontScale), 2)
-            : LyricsSettings.DefaultFullscreenFontScale;
-        if (Math.Abs(FullscreenFontScale - clamped) < 0.001) return;
-        FullscreenFontScale = clamped;
-        OnPropertyChanged(nameof(FullscreenFontScale));
+        var clamped = double.IsFinite(size) && size > 0
+            ? Math.Round(Math.Clamp(size, LyricsSettings.MinimumFullscreenFontSize, LyricsSettings.MaximumFullscreenFontSize))
+            : LyricsSettings.DefaultFullscreenFontSize;
+        if (Math.Abs(FullscreenFontSize - clamped) < 0.001) return;
+        FullscreenFontSize = clamped;
+        OnPropertyChanged(nameof(FullscreenFontSize));
+        Persist();
+    }
+
+    /// <summary>调整全屏专用样式独立行距，夹取到合法范围后落盘。</summary>
+    public void SetFullscreenLineGap(double gap)
+    {
+        var clamped = double.IsFinite(gap)
+            ? Math.Round(Math.Clamp(gap, LyricsSettings.MinimumLineGap, LyricsSettings.MaximumLineGap))
+            : LyricsSettings.DefaultLineGap;
+        if (Math.Abs(FullscreenLineGap - clamped) < 0.001) return;
+        FullscreenLineGap = clamped;
+        OnPropertyChanged(nameof(FullscreenLineGap));
+        Persist();
+    }
+
+    /// <summary>调整全屏专用样式独立水平偏移，夹取到合法范围后落盘。</summary>
+    public void SetFullscreenHorizontalOffsetPercent(double percent)
+    {
+        var clamped = double.IsFinite(percent)
+            ? Math.Round(Math.Clamp(percent, LyricsSettings.MinimumHorizontalOffsetPercent, LyricsSettings.MaximumHorizontalOffsetPercent))
+            : LyricsSettings.DefaultOffsetPercent;
+        if (Math.Abs(FullscreenHorizontalOffsetPercent - clamped) < 0.001) return;
+        FullscreenHorizontalOffsetPercent = clamped;
+        OnPropertyChanged(nameof(FullscreenHorizontalOffsetPercent));
+        Persist();
+    }
+
+    /// <summary>调整全屏专用样式独立垂直偏移，夹取到合法范围后落盘。</summary>
+    public void SetFullscreenVerticalOffsetPercent(double percent)
+    {
+        var clamped = double.IsFinite(percent)
+            ? Math.Round(Math.Clamp(percent, LyricsSettings.MinimumVerticalOffsetPercent, LyricsSettings.MaximumVerticalOffsetPercent))
+            : LyricsSettings.DefaultOffsetPercent;
+        if (Math.Abs(FullscreenVerticalOffsetPercent - clamped) < 0.001) return;
+        FullscreenVerticalOffsetPercent = clamped;
+        OnPropertyChanged(nameof(FullscreenVerticalOffsetPercent));
         Persist();
     }
 
@@ -889,7 +937,10 @@ public sealed partial class LyricsViewModel : ObservableObject
         FullscreenShowLogo = FullscreenShowLogo,
         FullscreenKeepChromeVisible = FullscreenKeepChromeVisible,
         FullscreenCenterLyrics = FullscreenCenterLyrics,
-        FullscreenFontScale = FullscreenFontScale,
+        FullscreenFontSize = FullscreenFontSize,
+        FullscreenLineGap = FullscreenLineGap,
+        FullscreenHorizontalOffsetPercent = FullscreenHorizontalOffsetPercent,
+        FullscreenVerticalOffsetPercent = FullscreenVerticalOffsetPercent,
         CoverStyle = CoverStyle,
         BackgroundMode = BackgroundMode,
         CoverBlurDim = CoverBlurDim,

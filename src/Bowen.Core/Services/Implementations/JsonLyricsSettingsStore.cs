@@ -82,7 +82,10 @@ public sealed class JsonLyricsSettingsStore : ILyricsSettingsStore
                 FullscreenShowLogo = Has("FullscreenShowLogo") ? loaded.FullscreenShowLogo : true,
                 FullscreenKeepChromeVisible = Has("FullscreenKeepChromeVisible") && loaded.FullscreenKeepChromeVisible,
                 FullscreenCenterLyrics = Has("FullscreenCenterLyrics") ? loaded.FullscreenCenterLyrics : true,
-                FullscreenFontScale = Has("FullscreenFontScale") ? loaded.FullscreenFontScale : LyricsSettings.DefaultFullscreenFontScale,
+                FullscreenFontSize = Has("FullscreenFontSize") ? loaded.FullscreenFontSize : LyricsSettings.DefaultFullscreenFontSize,
+                FullscreenLineGap = Has("FullscreenLineGap") ? loaded.FullscreenLineGap : LyricsSettings.DefaultLineGap,
+                FullscreenHorizontalOffsetPercent = Has("FullscreenHorizontalOffsetPercent") ? loaded.FullscreenHorizontalOffsetPercent : LyricsSettings.DefaultOffsetPercent,
+                FullscreenVerticalOffsetPercent = Has("FullscreenVerticalOffsetPercent") ? loaded.FullscreenVerticalOffsetPercent : LyricsSettings.DefaultOffsetPercent,
             };
 
             return loaded.Normalized();

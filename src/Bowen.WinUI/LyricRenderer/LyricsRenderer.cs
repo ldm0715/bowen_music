@@ -256,7 +256,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     public void SetFontSize(double fontSize)
     {
         fontSize = double.IsFinite(fontSize)
-            ? Math.Clamp(fontSize, LyricsSettings.MinimumFontSize, LyricsSettings.MaximumFontSize)
+            ? Math.Clamp(fontSize, LyricsSettings.MinimumFontSize, LyricsSettings.MaximumFullscreenFontSize)
             : LyricsSettings.DefaultFontSize;
         if (Math.Abs(settings.BaseFontSize - fontSize) < 0.5) return;
         settings.BaseFontSize = fontSize;
