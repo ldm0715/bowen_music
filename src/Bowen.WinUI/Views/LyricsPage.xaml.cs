@@ -688,7 +688,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void UpdatePause()
     {
         _canvas.IsPaused = !Lyrics.IsOpen || !_windowVisible || _window.IsRenderingSuspended;
-        _spectrum.IsPaused = _canvas.IsPaused;
+        var spectrumHidden = IsFullscreenStyleActive
+            || Lyrics.PageLayout == LyricsPageLayout.AppleMusic
+            || !Lyrics.ShowClassicSpectrum;
+        _spectrum.IsPaused = _canvas.IsPaused || spectrumHidden;
         ReflectionView.IsPaused = _canvas.IsPaused;
         var solid = Lyrics.BackgroundMode == LyricsBackgroundMode.SolidColor;
         var flow = Lyrics.BackgroundMode == LyricsBackgroundMode.FlowGradient;
@@ -701,7 +704,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         // 过渡仅暂停绘制；真正进入后台才释放设备和纹理，避免全屏切换反复重建。
         var releaseResources = !Lyrics.IsOpen || !_windowVisible || !_window.IsWindowVisible || _window.IsMinimized;
         _canvas.IsResourceSuspended = releaseResources;
-        _spectrum.IsResourceSuspended = releaseResources;
+        _spectrum.IsResourceSuspended = releaseResources || spectrumHidden;
         ReflectionView.IsResourceSuspended = releaseResources;
         BackdropView.IsResourceSuspended = releaseResources || !coverActive;
         AmbientView.IsResourceSuspended = releaseResources || !ambientActive || UsesCustomImage;
@@ -1049,9 +1052,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             ? Visibility.Collapsed
             : (Player.HasTrack ? Visibility.Visible : Visibility.Collapsed);
 
+        var showClassicSpectrum = !fullscreenStyle && !apple && Lyrics.ShowClassicSpectrum;
+        var hideClassicProgress = !fullscreenStyle && !apple && !Lyrics.ShowClassicProgress;
         HeadingHost.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
-        SpectrumHost.Visibility = (fullscreenStyle || apple) ? Visibility.Collapsed : Visibility.Visible;
-        PositionSlider.Visibility = apple ? Visibility.Collapsed : Visibility.Visible;
+        SpectrumHost.Visibility = showClassicSpectrum ? Visibility.Visible : Visibility.Collapsed;
+        PositionSlider.Visibility = (apple || hideClassicProgress) ? Visibility.Collapsed : Visibility.Visible;
         if (fullscreenStyle)
         {
             PositionSlider.VerticalAlignment = VerticalAlignment.Bottom;
@@ -1072,7 +1077,9 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         }
         else
         {
-            MainStage.Margin = apple ? new Thickness(40, 0, 32, 0) : new Thickness(32, 0, 24, 80);
+            MainStage.Margin = apple
+                ? new Thickness(40, 0, 32, 0)
+                : new Thickness(32, 0, 24, showClassicSpectrum ? 80 : 12);
         }
         ControlDeck.Visibility = fullscreenStyle ? Visibility.Collapsed : Visibility.Visible;
         ControlDeck.Margin = apple ? new Thickness(24, 0, 24, 12) : new Thickness(24, 17, 24, 8);
@@ -1165,6 +1172,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             AppMotion.Reset(AppleBottomPill);
             AppleBottomPillScale.ScaleX = AppleBottomPillScale.ScaleY = 1;
         }
+        UpdatePause();
         UpdateLayoutSizing();
         UpdateAppleMusicTime();
     }
@@ -3122,6 +3130,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         {
             LyricsFontPicker.SelectedIndex = FontIndexOf(Lyrics.FontFamily);
             LyricsPageLayoutCombo.SelectedIndex = Lyrics.PageLayout == LyricsPageLayout.AppleMusic ? 1 : 0;
+            ClassicBottomPanel.Visibility = !IsFullscreenStyleActive && Lyrics.PageLayout == LyricsPageLayout.Default
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            ClassicSpectrumToggle.IsOn = Lyrics.ShowClassicSpectrum;
+            ClassicProgressToggle.IsOn = Lyrics.ShowClassicProgress;
             TranslationSettingsPanel.Visibility = Lyrics.HasTranslation
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -3236,6 +3249,18 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         Lyrics.SetPageLayout(LyricsPageLayoutCombo.SelectedIndex == 1
             ? LyricsPageLayout.AppleMusic
             : LyricsPageLayout.Default);
+    }
+
+    private void OnClassicSpectrumToggled(object sender, RoutedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetShowClassicSpectrum(ClassicSpectrumToggle.IsOn);
+    }
+
+    private void OnClassicProgressToggled(object sender, RoutedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetShowClassicProgress(ClassicProgressToggle.IsOn);
     }
 
     private void OnLyricsCoverStyleSelectionChanged(object sender, SelectionChangedEventArgs args)
@@ -3808,6 +3833,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void OnLyricsChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName is nameof(LyricsViewModel.PageLayout)
+            or nameof(LyricsViewModel.ShowClassicSpectrum)
+            or nameof(LyricsViewModel.ShowClassicProgress)
             or nameof(LyricsViewModel.UseFullscreenStyle)
             or nameof(LyricsViewModel.FullscreenShowLogo)
             or nameof(LyricsViewModel.FullscreenKeepChromeVisible))

@@ -2232,6 +2232,32 @@
                                     Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                             </StackPanel>
 
+                            <!-- 经典布局专属底部元素开关，非经典布局时隐藏 -->
+                            <StackPanel x:Name="ClassicBottomPanel" Spacing="8" Visibility="Collapsed">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="显示频谱" FontSize="{StaticResource FontSizeBody}"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                    <ToggleSwitch x:Name="ClassicSpectrumToggle" Grid.Column="1"
+                                        MinWidth="0" OffContent="" OnContent=""
+                                        Toggled="OnClassicSpectrumToggled" AutomationProperties.Name="显示底部频谱" />
+                                </Grid>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="显示进度条" FontSize="{StaticResource FontSizeBody}"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                    <ToggleSwitch x:Name="ClassicProgressToggle" Grid.Column="1"
+                                        MinWidth="0" OffContent="" OnContent=""
+                                        Toggled="OnClassicProgressToggled" AutomationProperties.Name="显示底部进度条" />
+                                </Grid>
+                            </StackPanel>
+
                             <StackPanel Spacing="8">
                                 <TextBlock Style="{StaticResource LyricsSectionTitleStyle}" Text="字号与间距" />
 

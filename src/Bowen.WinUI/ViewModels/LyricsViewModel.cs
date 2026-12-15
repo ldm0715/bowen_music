@@ -94,6 +94,8 @@ public sealed partial class LyricsViewModel : ObservableObject
         EdgeBlurRatio = loaded.EdgeBlurRatio;
         InactiveLineOpacity = loaded.InactiveLineOpacity;
         PageLayout = loaded.PageLayout;
+        ShowClassicSpectrum = loaded.ShowClassicSpectrum;
+        ShowClassicProgress = loaded.ShowClassicProgress;
         UseFullscreenStyle = loaded.UseFullscreenStyle;
         FullscreenShowLogo = loaded.FullscreenShowLogo;
         FullscreenKeepChromeVisible = loaded.FullscreenKeepChromeVisible;
@@ -216,6 +218,12 @@ public sealed partial class LyricsViewModel : ObservableObject
 
     /// <summary>全屏歌词页的整体布局样式。</summary>
     public LyricsPageLayout PageLayout { get; private set; } = LyricsPageLayout.Default;
+
+    /// <summary>经典布局下是否显示底部音频频谱。</summary>
+    public bool ShowClassicSpectrum { get; private set; } = true;
+
+    /// <summary>经典布局下是否显示底部进度条。</summary>
+    public bool ShowClassicProgress { get; private set; } = true;
 
     /// <summary>全屏态是否启用独立的全屏专用样式。</summary>
     public bool UseFullscreenStyle { get; private set; } = true;
@@ -554,6 +562,24 @@ public sealed partial class LyricsViewModel : ObservableObject
 
         PageLayout = layout;
         OnPropertyChanged(nameof(PageLayout));
+        Persist();
+    }
+
+    /// <summary>开关经典布局下的底部音频频谱并落盘。</summary>
+    public void SetShowClassicSpectrum(bool show)
+    {
+        if (ShowClassicSpectrum == show) return;
+        ShowClassicSpectrum = show;
+        OnPropertyChanged(nameof(ShowClassicSpectrum));
+        Persist();
+    }
+
+    /// <summary>开关经典布局下的底部进度条并落盘。</summary>
+    public void SetShowClassicProgress(bool show)
+    {
+        if (ShowClassicProgress == show) return;
+        ShowClassicProgress = show;
+        OnPropertyChanged(nameof(ShowClassicProgress));
         Persist();
     }
 
@@ -959,6 +985,8 @@ public sealed partial class LyricsViewModel : ObservableObject
         EdgeBlurRatio = EdgeBlurRatio,
         InactiveLineOpacity = InactiveLineOpacity,
         PageLayout = PageLayout,
+        ShowClassicSpectrum = ShowClassicSpectrum,
+        ShowClassicProgress = ShowClassicProgress,
         UseFullscreenStyle = UseFullscreenStyle,
         FullscreenShowLogo = FullscreenShowLogo,
         FullscreenKeepChromeVisible = FullscreenKeepChromeVisible,

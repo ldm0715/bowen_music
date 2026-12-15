@@ -311,6 +311,12 @@ public sealed record LyricsSettings
     /// <summary>全屏歌词页的整体布局样式；默认经典布局。</summary>
     public LyricsPageLayout PageLayout { get; set; } = LyricsPageLayout.Default;
 
+    /// <summary>经典布局下是否显示底部音频频谱；默认开启。</summary>
+    public bool ShowClassicSpectrum { get; set; } = true;
+
+    /// <summary>经典布局下是否显示底部进度条；默认开启。</summary>
+    public bool ShowClassicProgress { get; set; } = true;
+
     /// <summary>全屏态是否启用独立的全屏专用样式；默认开启。</summary>
     public bool UseFullscreenStyle { get; set; } = true;
 
