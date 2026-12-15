@@ -92,6 +92,7 @@ public sealed class DesktopLyricsCanvasView : Grid, IDisposable
         if (_loaded || _disposed || _resourcesSuspended) return;
         _loaded = true;
         _clock.SetDuration(_engine.Duration);
+        _clock.SetOffset(_lyrics.TimeOffset);
         _clock.Sync(_lyrics.TimelinePosition, force: true);
         _clock.SetPlaying(_engine.State == PlaybackState.Playing);
         _engine.PositionChanged += OnPositionChanged;
@@ -273,6 +274,11 @@ public sealed class DesktopLyricsCanvasView : Grid, IDisposable
     private void OnLyricsChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName is nameof(LyricsViewModel.Document) or nameof(LyricsViewModel.HasTrack)) UpdateInput();
+        else if (args.PropertyName == nameof(LyricsViewModel.TimeOffsetMs))
+        {
+            _clock.SetOffset(_lyrics.TimeOffset);
+            _loop?.NotifyPositionChanged();
+        }
     }
     private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => OnViewportChanged();
 

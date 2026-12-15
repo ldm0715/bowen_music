@@ -284,6 +284,44 @@ public sealed class LyricsPlaybackClockTests
         Assert.True(clock.Position >= TimeSpan.Zero);
     }
 
+    /// <summary>设置全局时间偏移：正值提前，负值延后，且变化时递增 JumpCount。</summary>
+    [Fact]
+    public void SetOffset_ShiftsPositionAndIncrementsJumpCount()
+    {
+        var (time, clock) = Create();
+        clock.SetDuration(TimeSpan.FromSeconds(10));
+        clock.Sync(TimeSpan.FromSeconds(5), force: true);
+        var jumps = clock.JumpCount;
+
+        clock.SetOffset(TimeSpan.FromMilliseconds(250));
+        Assert.Equal(TimeSpan.FromMilliseconds(5250), clock.Position);
+        Assert.Equal(jumps + 1, clock.JumpCount);
+
+        clock.SetOffset(TimeSpan.FromMilliseconds(-300));
+        Assert.Equal(TimeSpan.FromMilliseconds(4700), clock.Position);
+        Assert.Equal(jumps + 2, clock.JumpCount);
+
+        // 相同值不重复触发跳变
+        clock.SetOffset(TimeSpan.FromMilliseconds(-300));
+        Assert.Equal(jumps + 2, clock.JumpCount);
+    }
+
+    /// <summary>偏移叠加后仍受 [0, duration] 边界夹取。</summary>
+    [Fact]
+    public void SetOffset_IsClampedToZeroAndDuration()
+    {
+        var (_, clock) = Create();
+        clock.SetDuration(TimeSpan.FromSeconds(5));
+
+        clock.Sync(TimeSpan.FromMilliseconds(100), force: true);
+        clock.SetOffset(TimeSpan.FromMilliseconds(-500));
+        Assert.Equal(TimeSpan.Zero, clock.Position);
+
+        clock.Sync(TimeSpan.FromMilliseconds(4800), force: true);
+        clock.SetOffset(TimeSpan.FromMilliseconds(500));
+        Assert.Equal(TimeSpan.FromSeconds(5), clock.Position);
+    }
+
     private static (ManualTimeProvider Time, LyricsPlaybackClock Clock) Create()
     {
         var time = new ManualTimeProvider();

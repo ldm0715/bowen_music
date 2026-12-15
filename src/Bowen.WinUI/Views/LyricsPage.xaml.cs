@@ -3125,6 +3125,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             LyricsHorizontalOffsetValue.Text = FormatOffsetPercent(Lyrics.HorizontalOffsetPercent);
             LyricsVerticalOffsetSlider.Value = Lyrics.VerticalOffsetPercent;
             LyricsVerticalOffsetValue.Text = FormatOffsetPercent(Lyrics.VerticalOffsetPercent);
+            LyricsTimeOffsetSlider.Value = Lyrics.TimeOffsetMs;
+            LyricsTimeOffsetValue.Text = FormatTimeOffset(Lyrics.TimeOffsetMs);
             UpdateColorPaletteSelection();
 
             FullscreenStyleToggle.IsOn = Lyrics.UseFullscreenStyle;
@@ -3553,6 +3555,27 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         Lyrics.SetVerticalOffsetPercent(LyricsSettings.DefaultOffsetPercent);
     }
 
+    private void OnLyricsTimeOffsetChanged(object sender, RangeBaseValueChangedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        var offsetMs = (int)Math.Round(args.NewValue);
+        LyricsTimeOffsetValue.Text = FormatTimeOffset(offsetMs);
+        Lyrics.SetTimeOffsetMs(offsetMs);
+    }
+
+    private void OnResetTimeOffsetClick(object sender, RoutedEventArgs args)
+    {
+        if (!_appearanceOpen) return;
+        Lyrics.ResetTimeOffset();
+    }
+
+    private static string FormatTimeOffset(int offsetMs) => offsetMs switch
+    {
+        > 0 => $"提前 {offsetMs / 1000.0:0.00}s",
+        < 0 => $"延后 {Math.Abs(offsetMs) / 1000.0:0.00}s",
+        _ => "默认",
+    };
+
     private void OnFullscreenStyleToggled(object sender, RoutedEventArgs args)
     {
         if (_syncingAppearance || !_appearanceOpen) return;
@@ -3776,7 +3799,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             or nameof(LyricsViewModel.EdgeBlurRatio)
             or nameof(LyricsViewModel.InactiveLineOpacity)
             or nameof(LyricsViewModel.HorizontalOffsetPercent)
-            or nameof(LyricsViewModel.VerticalOffsetPercent))
+            or nameof(LyricsViewModel.VerticalOffsetPercent)
+            or nameof(LyricsViewModel.TimeOffsetMs))
         {
             ApplyLyricsAppearance();
             if (_appearanceOpen) SyncAppearanceControls();

@@ -809,6 +809,7 @@ public sealed partial class MiniPlayerWindow : Window
             _engine.PositionChanged += OnLyricPositionChanged;
         }
         _lyricClock.SetDuration(_engine.Duration);
+        _lyricClock.SetOffset(Lyrics.TimeOffset);
         _lyricClock.Sync(Lyrics.TimelinePosition, force: true);
         _lyricClock.SetPlaying(_engine.State == PlaybackState.Playing);
         UpdateCoverImage();
@@ -900,6 +901,13 @@ public sealed partial class MiniPlayerWindow : Window
         if (e.PropertyName == nameof(LyricsViewModel.MiniPlayerFontFamily))
         {
             ApplyMiniPlayerFont();
+            return;
+        }
+
+        if (e.PropertyName == nameof(LyricsViewModel.TimeOffsetMs))
+        {
+            _lyricClock.SetOffset(Lyrics.TimeOffset);
+            UpdateMiniLyric();
             return;
         }
 

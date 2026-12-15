@@ -2412,6 +2412,36 @@
                                         <TextBlock Grid.Column="2" Text="下" Style="{StaticResource LyricsValueTextStyle}" />
                                     </Grid>
                                 </StackPanel>
+
+                                <StackPanel Spacing="6">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                            <TextBlock Text="时间偏移" FontSize="{StaticResource FontSizeBody}"
+                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                            <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetTimeOffsetClick"
+                                                AutomationProperties.Name="恢复时间偏移" ToolTipService.ToolTip="恢复时间偏移">
+                                                <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                            </Button>
+                                        </StackPanel>
+                                        <TextBlock x:Name="LyricsTimeOffsetValue" HorizontalAlignment="Right"
+                                            Style="{StaticResource LyricsValueTextStyle}" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="延后" Style="{StaticResource LyricsValueTextStyle}" />
+                                        <Slider x:Name="LyricsTimeOffsetSlider" Grid.Column="1"
+                                            Minimum="{x:Bind models:LyricsSettings.MinimumTimeOffsetMs}"
+                                            Maximum="{x:Bind models:LyricsSettings.MaximumTimeOffsetMs}"
+                                            StepFrequency="{x:Bind models:LyricsSettings.TimeOffsetStepMs}"
+                                            Style="{StaticResource LyricsSliderStyle}"
+                                            ValueChanged="OnLyricsTimeOffsetChanged" AutomationProperties.Name="时间偏移" />
+                                        <TextBlock Grid.Column="2" Text="提前" Style="{StaticResource LyricsValueTextStyle}" />
+                                    </Grid>
+                                </StackPanel>
                             </StackPanel>
 
                             <StackPanel Spacing="8">

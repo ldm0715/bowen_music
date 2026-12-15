@@ -212,6 +212,18 @@ public sealed record LyricsSettings
     /// <summary>默认位置偏移百分比。</summary>
     public const double DefaultOffsetPercent = 0;
 
+    /// <summary>歌词时间偏移下限（毫秒）；负数表示歌词延后。</summary>
+    public const int MinimumTimeOffsetMs = -1000;
+
+    /// <summary>歌词时间偏移上限（毫秒）；正数表示歌词提前。</summary>
+    public const int MaximumTimeOffsetMs = 1000;
+
+    /// <summary>歌词时间偏移步进（毫秒）。</summary>
+    public const int TimeOffsetStepMs = 50;
+
+    /// <summary>歌词时间偏移默认值（毫秒）。</summary>
+    public const int DefaultTimeOffsetMs = 0;
+
     /// <summary>全屏专用样式字号倍率下限。</summary>
     public const double MinimumFullscreenFontScale = 0.85;
 
@@ -384,6 +396,11 @@ public sealed record LyricsSettings
     /// </summary>
     public double VerticalOffsetPercent { get; set; } = DefaultOffsetPercent;
 
+    /// <summary>
+    /// 歌词时间偏移（毫秒），-1000 到 +1000；正数表示歌词提前，负数表示延后。
+    /// </summary>
+    public int TimeOffsetMs { get; set; } = DefaultTimeOffsetMs;
+
     /// <summary>默认设置：显示译文、跟随系统字体、白色高亮。</summary>
     public static LyricsSettings Default { get; } = new();
 
@@ -435,6 +452,8 @@ public sealed record LyricsSettings
         VerticalOffsetPercent = double.IsFinite(VerticalOffsetPercent)
             ? Math.Clamp(VerticalOffsetPercent, MinimumVerticalOffsetPercent, MaximumVerticalOffsetPercent)
             : DefaultOffsetPercent,
+
+        TimeOffsetMs = Math.Clamp(TimeOffsetMs, MinimumTimeOffsetMs, MaximumTimeOffsetMs),
 
         Alignment = Enum.IsDefined(Alignment) ? Alignment : LyricsAlignment.Left,
         PageLayout = Enum.IsDefined(PageLayout) ? PageLayout : LyricsPageLayout.Default,

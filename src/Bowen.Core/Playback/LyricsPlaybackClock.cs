@@ -22,6 +22,7 @@ public sealed class LyricsPlaybackClock
 
     private Anchor _anchor;
     private long _durationTicks;
+    private long _offsetTicks;
     private long _jumpCount;
 
     public LyricsPlaybackClock(TimeProvider time)
@@ -32,10 +33,23 @@ public sealed class LyricsPlaybackClock
     }
 
     public TimeSpan Position
-        => TimeSpan.FromTicks(ClampPositionTicks(PositionTicksAt(Volatile.Read(ref _anchor), _time.GetTimestamp())));
+        => TimeSpan.FromTicks(ClampPositionTicks(
+            PositionTicksAt(Volatile.Read(ref _anchor), _time.GetTimestamp()) + Interlocked.Read(ref _offsetTicks)));
+
+    public TimeSpan Offset => TimeSpan.FromTicks(Interlocked.Read(ref _offsetTicks));
 
     public long JumpCount => Interlocked.Read(ref _jumpCount);
     public bool IsPlaying => Volatile.Read(ref _anchor).Playing;
+
+    /// <summary>设置全局歌词时间偏移；正值提前，负值延后。</summary>
+    public void SetOffset(TimeSpan offset)
+    {
+        var ticks = offset.Ticks;
+        if (Interlocked.Exchange(ref _offsetTicks, ticks) != ticks)
+        {
+            Interlocked.Increment(ref _jumpCount);
+        }
+    }
 
     public void Sync(TimeSpan position, bool force = false)
     {

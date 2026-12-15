@@ -242,6 +242,7 @@ public sealed partial class LyricsCanvasView : UserControl
         _loaded = true;
         _broken = false;
         _clock.SetDuration(_engine.Duration);
+        _clock.SetOffset(_viewModel.TimeOffset);
         // 恢复态（重启后还没点播放）引擎里没有文件、Position 是 0；起点取自视图模型，
         // 它会在引擎闲置时退回上次的续播位置，进页就直接停在对应的那一句。
         _clock.Sync(_viewModel.TimelinePosition, force: true);
@@ -645,6 +646,7 @@ public sealed partial class LyricsCanvasView : UserControl
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(LyricsViewModel.Document)) _renderLoop?.SetDocument(_viewModel.Document);
+        else if (args.PropertyName == nameof(LyricsViewModel.TimeOffsetMs)) _clock.SetOffset(_viewModel.TimeOffset);
     }
     private void Guarded(string callback, Action action)
     {

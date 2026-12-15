@@ -121,6 +121,7 @@ public sealed partial class LyricsViewModel : ObservableObject
         CassetteShellColorAuto = loaded.CassetteShellColorAuto;
         HorizontalOffsetPercent = loaded.HorizontalOffsetPercent;
         VerticalOffsetPercent = loaded.VerticalOffsetPercent;
+        TimeOffsetMs = loaded.TimeOffsetMs;
         _loading = false;
 
         // 启动时恢复出来的那一首也算「有歌可看」：播放条已经铺好了曲目，
@@ -291,6 +292,12 @@ public sealed partial class LyricsViewModel : ObservableObject
 
     /// <summary>垂直偏移，占歌词区域高度的百分比；正数向下。</summary>
     public double VerticalOffsetPercent { get; private set; } = LyricsSettings.DefaultOffsetPercent;
+
+    /// <summary>全局歌词时间偏移（毫秒），-1000 到 +1000；正数提前，负数延后。</summary>
+    public int TimeOffsetMs { get; private set; } = LyricsSettings.DefaultTimeOffsetMs;
+
+    /// <summary>全局歌词时间偏移。</summary>
+    public TimeSpan TimeOffset => TimeSpan.FromMilliseconds(TimeOffsetMs);
 
     /// <summary>
     /// 设置页或歌词页面板改歌词字体：落盘，并发通知让渲染层重排当前文档（不必重启）。
@@ -841,6 +848,25 @@ public sealed partial class LyricsViewModel : ObservableObject
         Persist();
     }
 
+    /// <summary>设置全局歌词时间偏移：夹到 -1000ms 到 +1000ms 后落盘并即时生效。</summary>
+    public void SetTimeOffsetMs(int offsetMs)
+    {
+        offsetMs = Math.Clamp(offsetMs, LyricsSettings.MinimumTimeOffsetMs, LyricsSettings.MaximumTimeOffsetMs);
+        if (TimeOffsetMs == offsetMs)
+        {
+            return;
+        }
+
+        TimeOffsetMs = offsetMs;
+        OnPropertyChanged(nameof(TimeOffsetMs));
+        OnPropertyChanged(nameof(TimeOffset));
+        UpdateCurrentLine(TimelinePosition);
+        Persist();
+    }
+
+    /// <summary>重置全局歌词时间偏移为 0。</summary>
+    public void ResetTimeOffset() => SetTimeOffsetMs(LyricsSettings.DefaultTimeOffsetMs);
+
     /// <summary>
     /// 写回整份偏好。新增字段只改这一处，避免某个 setter 漏写。
     /// </summary>
@@ -886,6 +912,7 @@ public sealed partial class LyricsViewModel : ObservableObject
         CassetteShellColorAuto = CassetteShellColorAuto,
         HorizontalOffsetPercent = HorizontalOffsetPercent,
         VerticalOffsetPercent = VerticalOffsetPercent,
+        TimeOffsetMs = TimeOffsetMs,
     });
 
     /// <summary>
@@ -1041,7 +1068,13 @@ public sealed partial class LyricsViewModel : ObservableObject
     public TimeSpan StartForLine(int lineIndex)
     {
         var source = Document.SourceLineIndex(lineIndex);
-        return source >= 0 ? Document.Lines[source].Start : TimeSpan.Zero;
+        if (source < 0)
+        {
+            return TimeSpan.Zero;
+        }
+
+        var target = Document.Lines[source].Start - TimeOffset;
+        return target > TimeSpan.Zero ? target : TimeSpan.Zero;
     }
 
     /// <remarks>
@@ -1249,7 +1282,13 @@ public sealed partial class LyricsViewModel : ObservableObject
             return;
         }
 
-        var index = Document.IndexOfLineAt(position);
+        var effective = position + TimeOffset;
+        if (effective < TimeSpan.Zero)
+        {
+            effective = TimeSpan.Zero;
+        }
+
+        var index = Document.IndexOfLineAt(effective);
 
         if (index != CurrentIndex)
         {
