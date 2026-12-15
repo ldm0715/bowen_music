@@ -13,6 +13,8 @@ namespace Bowen.WinUI.ViewModels;
 /// <summary>纯色预设的一项：名称、色值与用于色块的画刷。</summary>
 public sealed record ShellColorOption(string Name, uint Argb, SolidColorBrush Brush);
 
+public sealed record ShellFlowOption(string Name, FlowGradientPalette Palette, LinearGradientBrush Brush);
+
 /// <summary>
 /// 主窗口外壳背景：模式、纯色与「跟随封面」。
 /// </summary>
@@ -46,6 +48,9 @@ public sealed partial class ShellBackgroundViewModel : ObservableObject
     private uint _customLightSolidColorArgb;
     private bool _solidColorAuto;
     private bool _micaTintEnabled;
+    private FlowGradientPalette _flowPalette;
+    private bool _flowPaletteAuto;
+    private readonly IReadOnlyList<ShellFlowOption> _flowPaletteOptions;
     private IReadOnlyList<RgbColor> _autoSeeds = [];
     private IReadOnlyList<ShellColorOption> _solidColorOptions;
     private AmbientTheme _currentTheme = AmbientTheme.Dark;
@@ -76,6 +81,11 @@ public sealed partial class ShellBackgroundViewModel : ObservableObject
         var settings = store.Load();
         _mode = settings.Mode;
         _micaTintEnabled = settings.MicaTintEnabled;
+        _flowPalette = Enum.IsDefined(settings.FlowPalette) && settings.FlowPalette != FlowGradientPalette.Cover
+            ? settings.FlowPalette
+            : FlowGradientPalette.Indigo;
+        _flowPaletteAuto = settings.FlowPaletteAuto;
+        _flowPaletteOptions = BuildFlowPaletteOptions();
         _manualDarkSolidColorArgb = settings.SolidColorArgb;
         _manualLightSolidColorArgb = settings.LightSolidColorArgb;
         _customDarkSolidColorArgb = settings.CustomSolidColorArgb;
@@ -126,7 +136,7 @@ public sealed partial class ShellBackgroundViewModel : ObservableObject
         _ => _mode,
     };
 
-    /// <summary>给下拉框用的下标：0 封面取色，1 Mica，2 自定义图片，3 纯色。</summary>
+    /// <summary>给下拉框用的下标：0 封面取色，1 Mica，2 自定义图片，3 纯色，4 流动渐变。</summary>
     public int ModeIndex
     {
         get => _mode switch
@@ -134,6 +144,7 @@ public sealed partial class ShellBackgroundViewModel : ObservableObject
             ShellBackgroundMode.Mica => 1,
             ShellBackgroundMode.CustomImage => 2,
             ShellBackgroundMode.SolidColor => 3,
+            ShellBackgroundMode.FlowGradient => 4,
             _ => 0,
         };
         set
@@ -143,6 +154,7 @@ public sealed partial class ShellBackgroundViewModel : ObservableObject
                 1 => ShellBackgroundMode.Mica,
                 2 => ShellBackgroundMode.CustomImage,
                 3 => ShellBackgroundMode.SolidColor,
+                4 => ShellBackgroundMode.FlowGradient,
                 _ => ShellBackgroundMode.CoverAmbient,
             };
 
@@ -152,6 +164,88 @@ public sealed partial class ShellBackgroundViewModel : ObservableObject
 
     /// <summary>当前是否使用纯色背景。</summary>
     public bool IsSolid => _mode == ShellBackgroundMode.SolidColor;
+
+    /// <summary>当前是否使用流动渐变背景。</summary>
+    public bool IsFlowGradient => _mode == ShellBackgroundMode.FlowGradient;
+
+    /// <summary>流动渐变固定配色列表（带三色渐变色卡）。</summary>
+    public IReadOnlyList<ShellFlowOption> FlowPaletteOptions => _flowPaletteOptions;
+
+    /// <summary>流动渐变是否跟随当前封面自动取色。</summary>
+    public bool FlowPaletteAuto
+    {
+        get => _flowPaletteAuto;
+        set
+        {
+            if (_flowPaletteAuto == value) return;
+
+            _flowPaletteAuto = value;
+            Persist();
+            OnPropertyChanged(nameof(FlowPaletteAuto));
+            OnPropertyChanged(nameof(IsManualFlowPalette));
+            OnPropertyChanged(nameof(EffectiveFlowPalette));
+        }
+    }
+
+    /// <summary>当前是否允许手动选择固定流动配色。</summary>
+    public bool IsManualFlowPalette => !_flowPaletteAuto;
+
+    /// <summary>实际生效的流动渐变配色。</summary>
+    public FlowGradientPalette EffectiveFlowPalette
+        => _flowPaletteAuto ? FlowGradientPalette.Cover : _flowPalette;
+
+    /// <summary>流动渐变模式的固定配色预设。</summary>
+    public FlowGradientPalette FlowPalette
+    {
+        get => _flowPalette;
+        set
+        {
+            if (!Enum.IsDefined(value) || value == FlowGradientPalette.Cover) value = FlowGradientPalette.Indigo;
+            if (_flowPalette == value) return;
+
+            _flowPalette = value;
+            Persist();
+            OnPropertyChanged(nameof(FlowPalette));
+            OnPropertyChanged(nameof(FlowPaletteIndex));
+            OnPropertyChanged(nameof(EffectiveFlowPalette));
+        }
+    }
+
+    /// <summary>给设置页下拉框用的流动配色下标（0–7）。</summary>
+    public int FlowPaletteIndex
+    {
+        get
+        {
+            for (var i = 0; i < FlowGradientPalettes.Presets.Count; i++)
+            {
+                if (FlowGradientPalettes.Presets[i].Palette == _flowPalette) return i;
+            }
+            return 0;
+        }
+        set
+        {
+            if (value < 0 || value >= FlowGradientPalettes.Presets.Count) return;
+            FlowPalette = FlowGradientPalettes.Presets[value].Palette;
+        }
+    }
+
+    private static IReadOnlyList<ShellFlowOption> BuildFlowPaletteOptions()
+    {
+        var list = new List<ShellFlowOption>(FlowGradientPalettes.Presets.Count);
+        foreach (var (palette, name, seeds) in FlowGradientPalettes.Presets)
+        {
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0),
+                EndPoint = new Windows.Foundation.Point(1, 1),
+            };
+            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, seeds[0].R, seeds[0].G, seeds[0].B), Offset = 0 });
+            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, seeds[1].R, seeds[1].G, seeds[1].B), Offset = 0.5 });
+            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, seeds[2].R, seeds[2].G, seeds[2].B), Offset = 1 });
+            list.Add(new ShellFlowOption(name, palette, brush));
+        }
+        return list;
+    }
 
     /// <summary>当前是否使用 Mica；设置页据此显示着色开关。</summary>
     public bool IsMicaSelected => _mode == ShellBackgroundMode.Mica;
@@ -383,6 +477,7 @@ public sealed partial class ShellBackgroundViewModel : ObservableObject
         OnPropertyChanged(nameof(EffectiveMode));
         OnPropertyChanged(nameof(ModeIndex));
         OnPropertyChanged(nameof(IsSolid));
+        OnPropertyChanged(nameof(IsFlowGradient));
         OnPropertyChanged(nameof(IsCustomImage));
         OnPropertyChanged(nameof(IsMicaSelected));
 
@@ -596,6 +691,8 @@ public sealed partial class ShellBackgroundViewModel : ObservableObject
             LightCustomSolidColorArgb = _customLightSolidColorArgb,
             SolidColorAuto = _solidColorAuto,
             MicaTintEnabled = _micaTintEnabled,
+            FlowPalette = _flowPalette,
+            FlowPaletteAuto = _flowPaletteAuto,
         });
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs args)

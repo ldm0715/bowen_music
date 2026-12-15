@@ -64,6 +64,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private readonly IReadOnlyList<FontOption> _fontOptions;
     private readonly List<(Border Dot, uint Color)> _colorDots = [];
     private readonly List<(Border Dot, uint Color)> _solidColorDots = [];
+    private readonly List<(Border Dot, FlowGradientPalette Palette)> _flowColorDots = [];
     private Border? _customSolidColorDot;
     private readonly List<(Border Dot, uint Color)> _shellDots = [];
     private Border? _customShellDot;
@@ -280,6 +281,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             FontPicker.SelectedIndexProperty, OnLyricsFontPickerSelectionChanged);
         BuildColorPalette();
         BuildSolidColorPalette();
+        BuildFlowColorPalette();
         BuildShellPalette();
         _paletteLoader = new CoverPaletteLoader(
             (Application.Current.Resources["BowenLoggerFactory"] as ILoggerFactory)?.CreateLogger<CoverPaletteLoader>());
@@ -689,11 +691,13 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _spectrum.IsPaused = _canvas.IsPaused;
         ReflectionView.IsPaused = _canvas.IsPaused;
         var solid = Lyrics.BackgroundMode == LyricsBackgroundMode.SolidColor;
+        var flow = Lyrics.BackgroundMode == LyricsBackgroundMode.FlowGradient;
         var mica = UsesMicaBackdrop && _immersiveEntranceCompleted;
         var micaTint = mica && Lyrics.MicaTintEnabled;
-        var coverActive = !solid && !mica;
-        var ambientActive = !solid && (!mica || micaTint);
+        var coverActive = !solid && !mica && !flow;
+        var ambientActive = !solid && !flow && (!mica || micaTint);
         BackdropView.IsPaused = _canvas.IsPaused || !coverActive;
+        FlowBackdropView.IsPaused = _canvas.IsPaused || !flow;
         // 过渡仅暂停绘制；真正进入后台才释放设备和纹理，避免全屏切换反复重建。
         var releaseResources = !Lyrics.IsOpen || !_windowVisible || !_window.IsWindowVisible || _window.IsMinimized;
         _canvas.IsResourceSuspended = releaseResources;
@@ -701,6 +705,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         ReflectionView.IsResourceSuspended = releaseResources;
         BackdropView.IsResourceSuspended = releaseResources || !coverActive;
         AmbientView.IsResourceSuspended = releaseResources || !ambientActive || UsesCustomImage;
+        FlowBackdropView.IsResourceSuspended = releaseResources || !flow;
         UpdateVinylSpin();
         UpdateCassetteSpin();
     }
@@ -751,14 +756,17 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         var mica = UsesMicaBackdrop && _immersiveEntranceCompleted;
         var custom = UsesCustomImage;
         var solid = Lyrics.BackgroundMode == LyricsBackgroundMode.SolidColor;
-        BackdropView.Visibility = mica || solid ? Visibility.Collapsed : Visibility.Visible;
-        // 只在真正会显示背景层时换源。切到 Mica / 纯色会挂起画布，
+        var flow = Lyrics.BackgroundMode == LyricsBackgroundMode.FlowGradient;
+        BackdropView.Visibility = mica || solid || flow ? Visibility.Collapsed : Visibility.Visible;
+        FlowBackdropView.Visibility = flow ? Visibility.Visible : Visibility.Collapsed;
+        if (flow) FlowBackdropView.Palette = Lyrics.EffectiveFlowPalette;
+        // 只在真正会显示背景层时换源。切到 Mica / 纯色 / 流动渐变会挂起画布，
         // 此时清空来源只会白白触发一次解码，来回切换就会反复分配纹理。
         if (custom)
         {
             BackdropView.LocalPath = BackgroundImagePath;
         }
-        else if (!solid && !UsesMicaBackdrop)
+        else if (!solid && !flow && !UsesMicaBackdrop)
         {
             BackdropView.LocalPath = string.Empty;
         }
@@ -768,7 +776,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         BackdropView.FocusX = custom ? Lyrics.BackgroundImageFocusX : 0.5;
         BackdropView.FocusY = custom ? Lyrics.BackgroundImageFocusY : 0.5;
         BackdropView.Zoom = custom ? Lyrics.BackgroundImageZoom : 1;
-        AmbientView.Visibility = (!mica && !custom && !solid) || (mica && Lyrics.MicaTintEnabled)
+        AmbientView.Visibility = (!mica && !custom && !solid && !flow) || (mica && Lyrics.MicaTintEnabled)
             ? Visibility.Visible
             : Visibility.Collapsed;
         AmbientView.Opacity = mica && Lyrics.MicaTintEnabled ? 0.9 : 0.18;
@@ -2707,6 +2715,62 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         }
     }
 
+    private void BuildFlowColorPalette()
+    {
+        foreach (var (palette, name, seeds) in FlowGradientPalettes.Presets)
+        {
+            var value = palette;
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0),
+                EndPoint = new Windows.Foundation.Point(1, 1),
+            };
+            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, seeds[0].R, seeds[0].G, seeds[0].B), Offset = 0 });
+            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, seeds[1].R, seeds[1].G, seeds[1].B), Offset = 0.5 });
+            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(255, seeds[2].R, seeds[2].G, seeds[2].B), Offset = 1 });
+
+            var dot = new Border
+            {
+                Width = 18,
+                Height = 18,
+                CornerRadius = new CornerRadius(9),
+                Background = brush,
+                VerticalAlignment = VerticalAlignment.Center,
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x80, 0x80, 0x80)),
+                BorderThickness = new Thickness(1),
+            };
+
+            var button = new Button
+            {
+                Content = dot,
+                Width = 28,
+                Height = 28,
+                MinWidth = 0,
+                Padding = new Thickness(5),
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(14),
+                Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)),
+            };
+            button.Click += (_, _) => Lyrics.SetFlowPalette(value, auto: false);
+            ToolTipService.SetToolTip(button, name);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"流动配色：{name}");
+            _flowColorDots.Add((dot, value));
+            FlowColorPalette.Children.Add(button);
+        }
+    }
+
+    private void UpdateFlowColorSelection()
+    {
+        foreach (var (dot, palette) in _flowColorDots)
+        {
+            var selected = !Lyrics.FlowPaletteAuto && Lyrics.FlowPalette == palette;
+            dot.BorderBrush = new SolidColorBrush(selected
+                ? Color.FromArgb(0xFF, 0x00, 0xD9, 0xA0)
+                : Color.FromArgb(0x66, 0x80, 0x80, 0x80));
+            dot.BorderThickness = new Thickness(selected ? 2 : 1);
+        }
+    }
+
     /// <summary>播放器外壳的预设色板，与纯色背景共用同一组深色。</summary>
     private void BuildShellPalette()
     {
@@ -3071,6 +3135,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
                 LyricsBackgroundMode.Mica when MainWindow.IsMicaSupported => 1,
                 LyricsBackgroundMode.CustomImage => 2,
                 LyricsBackgroundMode.SolidColor => 3,
+                LyricsBackgroundMode.FlowGradient => 4,
                 _ => 0,
             };
             var customBackground = Lyrics.BackgroundMode == LyricsBackgroundMode.CustomImage;
@@ -3090,6 +3155,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             CoverBlurAmountValue.Text = ((int)Math.Round(Lyrics.CoverBlurAmount)).ToString();
             var solidBackground = Lyrics.BackgroundMode == LyricsBackgroundMode.SolidColor;
             SolidColorPanel.Visibility = solidBackground ? Visibility.Visible : Visibility.Collapsed;
+            var flowBackground = Lyrics.BackgroundMode == LyricsBackgroundMode.FlowGradient;
+            FlowPalettePanel.Visibility = flowBackground ? Visibility.Visible : Visibility.Collapsed;
+            FlowPaletteAutoToggle.IsOn = Lyrics.FlowPaletteAuto;
+            UpdateFlowColorSelection();
             var micaTint = Lyrics.BackgroundMode == LyricsBackgroundMode.Mica && MainWindow.IsMicaSupported;
             MicaTintPanel.Visibility = micaTint ? Visibility.Visible : Visibility.Collapsed;
             MicaTintToggle.IsOn = Lyrics.MicaTintEnabled;
@@ -3186,6 +3255,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             1 => LyricsBackgroundMode.Mica,
             2 => LyricsBackgroundMode.CustomImage,
             3 => LyricsBackgroundMode.SolidColor,
+            4 => LyricsBackgroundMode.FlowGradient,
             _ => LyricsBackgroundMode.CoverBlur,
         };
         Lyrics.SetBackgroundMode(mode);
@@ -3204,6 +3274,12 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         {
             _ = RefreshSolidColorAsync();
         }
+    }
+
+    private void OnFlowPaletteAutoToggled(object sender, RoutedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetFlowPalette(Lyrics.FlowPalette, auto: FlowPaletteAutoToggle.IsOn);
     }
 
     private async void OnPickBackgroundImageClick(object sender, RoutedEventArgs args)
@@ -3798,7 +3874,9 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             or nameof(LyricsViewModel.BackgroundColorArgb)
             or nameof(LyricsViewModel.BackgroundCustomColorArgb)
             or nameof(LyricsViewModel.BackgroundColorAuto)
-            or nameof(LyricsViewModel.MicaTintEnabled))
+            or nameof(LyricsViewModel.MicaTintEnabled)
+            or nameof(LyricsViewModel.FlowPalette)
+            or nameof(LyricsViewModel.FlowPaletteAuto))
         {
             if (Lyrics.BackgroundMode == LyricsBackgroundMode.SolidColor && Lyrics.BackgroundColorAuto)
             {

@@ -234,7 +234,7 @@
                                     </controls:SettingsRow.RightContent>
                                 </controls:SettingsRow>
                                 <Border Style="{StaticResource BowenSettingsRowDivider}" />
-                                <controls:SettingsRow Description="封面取色 / Mica / 自定义图片 / 纯色；Mica 需要 Windows 11" Header="窗口背景">
+                                <controls:SettingsRow Description="封面取色 / Mica / 自定义图片 / 纯色 / 流动渐变；Mica 需要 Windows 11" Header="窗口背景">
                                     <controls:SettingsRow.RightContent>
                                         <ComboBox
                                             x:Name="ShellBackgroundCombo"
@@ -245,10 +245,47 @@
                                             <ComboBoxItem x:Name="ShellMicaItem" Content="Mica" />
                                             <ComboBoxItem Content="自定义图片" />
                                             <ComboBoxItem Content="纯色" />
+                                            <ComboBoxItem Content="流动渐变" />
                                         </ComboBox>
                                     </controls:SettingsRow.RightContent>
                                 </controls:SettingsRow>
                                 <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                <StackPanel Visibility="{x:Bind local:Formats.Visible(ViewModel.ShellBackground.IsFlowGradient), Mode=OneWay}">
+                                    <controls:SettingsRow Description="选择固定流动配色；开启下方跟随封面时自动按封面取色" Header="流动配色">
+                                        <controls:SettingsRow.RightContent>
+                                            <ComboBox
+                                                ItemsSource="{x:Bind ViewModel.ShellBackground.FlowPaletteOptions, Mode=OneWay}"
+                                                SelectedIndex="{x:Bind ViewModel.ShellBackground.FlowPaletteIndex, Mode=TwoWay}"
+                                                IsEnabled="{x:Bind ViewModel.ShellBackground.IsManualFlowPalette, Mode=OneWay}"
+                                                AutomationProperties.Name="流动配色">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ShellFlowOption">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <Border
+                                                                Width="14"
+                                                                Height="14"
+                                                                CornerRadius="3"
+                                                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                                                BorderThickness="1"
+                                                                Background="{x:Bind Brush}" />
+                                                            <TextBlock Text="{x:Bind Name}" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </controls:SettingsRow.RightContent>
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                    <controls:SettingsRow Description="开启后按当前封面自动取色，关闭后使用上方固定配色" Header="跟随封面">
+                                        <controls:SettingsRow.RightContent>
+                                            <ToggleSwitch
+                                                IsOn="{x:Bind ViewModel.ShellBackground.FlowPaletteAuto, Mode=TwoWay}"
+                                                MinWidth="0" OffContent="" OnContent=""
+                                                AutomationProperties.Name="流动渐变跟随封面" />
+                                        </controls:SettingsRow.RightContent>
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource BowenSettingsRowDivider}" />
+                                </StackPanel>
                                 <StackPanel Visibility="{x:Bind local:Formats.Visible(ViewModel.ShellBackground.IsMicaSelected), Mode=OneWay}">
                                     <controls:SettingsRow Description="在系统 Mica 上叠一层当前封面主色；灰阶或无封面时为默认蓝灰。关闭后回到系统 Mica 原色" Header="Mica 着色">
                                         <controls:SettingsRow.RightContent>

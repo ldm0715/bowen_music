@@ -3311,6 +3311,10 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         PlayingBars.SetWindowRendering(ShellRoot.XamlRoot, _windowVisible && !_renderActivity.IsSuspended);
         ShellBackdrop.IsResourceSuspended = ShellBackdrop.Visibility != Visibility.Visible
             || !_windowVisible || _renderActivity.IsMinimized;
+        ShellFlowLayer.IsResourceSuspended = ShellFlowLayer.Visibility != Visibility.Visible
+            || !_windowVisible || _renderActivity.IsMinimized;
+        ShellFlowLayer.IsPaused = ShellFlowLayer.Visibility != Visibility.Visible
+            || !_windowVisible || _renderActivity.IsSuspended;
     }
 
     private void ReleaseBackgroundCaches()
@@ -3642,6 +3646,14 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+        ShellFlowLayer.Visibility = mode == ShellBackgroundMode.FlowGradient
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        if (mode == ShellBackgroundMode.FlowGradient)
+        {
+            ShellFlowLayer.Palette = _shellBackground.EffectiveFlowPalette;
+        }
+
         ShellImageLayer.Visibility = custom
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -3909,6 +3921,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         {
             ShellSolidLayer.Visibility = Visibility.Collapsed;
             ShellBackdrop.Visibility = Visibility.Collapsed;
+            ShellFlowLayer.Visibility = Visibility.Collapsed;
         }
 
         UpdateShellResourceState();

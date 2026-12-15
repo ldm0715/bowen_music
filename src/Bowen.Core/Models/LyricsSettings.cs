@@ -60,6 +60,9 @@ public enum LyricsBackgroundMode
 
     /// <summary>纯色。尚未实现，仅占位。</summary>
     SolidColor = 3,
+
+    /// <summary>封面驱动的流动渐变。</summary>
+    FlowGradient = 4,
 }
 
 /// <summary>
@@ -347,6 +350,12 @@ public sealed record LyricsSettings
     /// <summary>Mica 之上是否叠一层封面主色，避免暗色下纯黑。</summary>
     public bool MicaTintEnabled { get; set; } = true;
 
+    /// <summary>流动渐变模式的固定配色预设；关闭跟随封面时生效。</summary>
+    public FlowGradientPalette FlowPalette { get; set; } = FlowGradientPalette.Indigo;
+
+    /// <summary>流动渐变是否跟随当前封面自动取色。</summary>
+    public bool FlowPaletteAuto { get; set; } = true;
+
     /// <summary>
     /// 自定义背景图片的文件名，位于应用数据目录的 <c>backgrounds</c> 下。
     /// </summary>
@@ -480,6 +489,10 @@ public sealed record LyricsSettings
             : DefaultOffsetPercent,
         CoverStyle = Enum.IsDefined(CoverStyle) ? CoverStyle : LyricsCoverStyle.Cover,
         BackgroundMode = Enum.IsDefined(BackgroundMode) ? BackgroundMode : LyricsBackgroundMode.CoverBlur,
+        FlowPalette = Enum.IsDefined(FlowPalette) && FlowPalette != FlowGradientPalette.Cover
+            ? FlowPalette
+            : FlowGradientPalette.Indigo,
+        FlowPaletteAuto = FlowPaletteAuto,
 
         CoverBlurDim = double.IsFinite(CoverBlurDim)
             ? Math.Clamp(CoverBlurDim, MinimumCoverBlurDim, MaximumCoverBlurDim)

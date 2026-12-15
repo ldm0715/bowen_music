@@ -291,6 +291,7 @@
         -->
         <Border x:Name="ShellSurfaceBorder" Grid.RowSpan="3" Background="{ThemeResource AppSurfaceBrush}" />
         <controls:AmbientBackdrop x:Name="ShellBackdrop" Grid.RowSpan="3" />
+        <controls:FlowGradientBackdrop x:Name="ShellFlowLayer" Grid.RowSpan="3" Visibility="Collapsed" />
         <!--
             纯色背景层。与底色层、氛围层互斥，由 MainWindow.ApplyShellBackgroundLayers 控制。
             放在氛围层之上、内容之下，切换模式时不需要动底色层的 ThemeResource。

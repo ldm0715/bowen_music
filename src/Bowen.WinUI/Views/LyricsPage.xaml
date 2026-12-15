@@ -249,6 +249,7 @@
         <Grid x:Name="BackdropLayer" Background="#0B1222">
             <controls:LyricsBackdrop x:Name="BackdropView" CoverUri="{x:Bind Player.CurrentCoverUri, Mode=OneWay}" />
             <controls:AmbientBackdrop x:Name="AmbientView" Opacity="0.18" />
+            <controls:FlowGradientBackdrop x:Name="FlowBackdropView" ForceDark="True" Visibility="Collapsed" />
             <!-- 自定义图片的暗度蒙版：必须在图片之上，Grid.Background 画在子元素后面压不到。 -->
             <Border x:Name="BackgroundDimLayer" IsHitTestVisible="False" Background="Black" Opacity="0" />
             <Border IsHitTestVisible="False">
@@ -2024,8 +2025,30 @@
                                     <ComboBoxItem x:Name="LyricsBackgroundMicaItem" Content="Mica" />
                                     <ComboBoxItem Content="自定义图片" />
                                     <ComboBoxItem Content="纯色" />
+                                    <ComboBoxItem Content="流动渐变" />
                                 </ComboBox>
                             </Grid>
+
+                            <StackPanel x:Name="FlowPalettePanel" Spacing="8" Visibility="Collapsed">
+                                <StackPanel x:Name="FlowColorPalette" Orientation="Horizontal" Spacing="4"
+                                    HorizontalAlignment="Center" Margin="0,4,0,0" />
+
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="跟随封面" FontSize="{StaticResource FontSizeBody}"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                        <TextBlock Text="按当前封面自动取色" FontSize="{StaticResource FontSizeCaption}"
+                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    </StackPanel>
+                                    <ToggleSwitch x:Name="FlowPaletteAutoToggle" Grid.Column="1"
+                                        MinWidth="0" OffContent="" OnContent=""
+                                        Toggled="OnFlowPaletteAutoToggled" AutomationProperties.Name="流动渐变跟随封面" />
+                                </Grid>
+                            </StackPanel>
 
                             <StackPanel x:Name="CoverBlurPanel" Spacing="8" Visibility="Collapsed">
                                 <StackPanel Spacing="6">

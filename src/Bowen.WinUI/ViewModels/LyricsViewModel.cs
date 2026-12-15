@@ -107,6 +107,8 @@ public sealed partial class LyricsViewModel : ObservableObject
         CoverBlurDim = loaded.CoverBlurDim;
         CoverBlurAmount = loaded.CoverBlurAmount;
         MicaTintEnabled = loaded.MicaTintEnabled;
+        FlowPalette = loaded.FlowPalette;
+        FlowPaletteAuto = loaded.FlowPaletteAuto;
         BackgroundImageFile = loaded.BackgroundImageFile;
         BackgroundImageDim = loaded.BackgroundImageDim;
         BackgroundImageBlur = loaded.BackgroundImageBlur;
@@ -253,6 +255,13 @@ public sealed partial class LyricsViewModel : ObservableObject
 
     /// <summary>Mica 之上是否叠一层封面主色。</summary>
     public bool MicaTintEnabled { get; private set; } = true;
+
+    public FlowGradientPalette FlowPalette { get; private set; } = FlowGradientPalette.Indigo;
+
+    public bool FlowPaletteAuto { get; private set; } = true;
+
+    public FlowGradientPalette EffectiveFlowPalette
+        => FlowPaletteAuto ? FlowGradientPalette.Cover : FlowPalette;
 
     /// <summary>自定义背景图片的文件名，位于应用数据目录的 backgrounds 下。</summary>
     public string BackgroundImageFile { get; private set; } = string.Empty;
@@ -673,6 +682,23 @@ public sealed partial class LyricsViewModel : ObservableObject
         Persist();
     }
 
+    /// <summary>流动渐变固定配色与跟随封面开关。</summary>
+    public void SetFlowPalette(FlowGradientPalette palette, bool auto)
+    {
+        if (!Enum.IsDefined(palette) || palette == FlowGradientPalette.Cover) palette = FlowGradientPalette.Indigo;
+        if (FlowPalette == palette && FlowPaletteAuto == auto)
+        {
+            return;
+        }
+
+        FlowPalette = palette;
+        FlowPaletteAuto = auto;
+        OnPropertyChanged(nameof(FlowPalette));
+        OnPropertyChanged(nameof(FlowPaletteAuto));
+        OnPropertyChanged(nameof(EffectiveFlowPalette));
+        Persist();
+    }
+
     /// <summary>歌词页选定背景图片：记录文件名、初始暗度与裁剪，一并落盘。</summary>
     public void SetBackgroundImage(string fileName, double dim, double focusX, double focusY, double zoom)
     {
@@ -946,6 +972,8 @@ public sealed partial class LyricsViewModel : ObservableObject
         CoverBlurDim = CoverBlurDim,
         CoverBlurAmount = CoverBlurAmount,
         MicaTintEnabled = MicaTintEnabled,
+        FlowPalette = FlowPalette,
+        FlowPaletteAuto = FlowPaletteAuto,
         BackgroundImageFile = BackgroundImageFile,
         BackgroundImageDim = BackgroundImageDim,
         BackgroundImageBlur = BackgroundImageBlur,

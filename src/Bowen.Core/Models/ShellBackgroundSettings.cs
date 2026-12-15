@@ -19,6 +19,9 @@ public enum ShellBackgroundMode
 
     /// <summary>纯色，可跟随当前封面自动取色。</summary>
     SolidColor = 3,
+
+    /// <summary>封面驱动的流动渐变。</summary>
+    FlowGradient = 4,
 }
 
 /// <summary>
@@ -98,6 +101,12 @@ public sealed record ShellBackgroundSettings
 
     /// <summary>Mica 之上是否叠一层封面主色，避免暗色下纯黑。</summary>
     public bool MicaTintEnabled { get; set; } = true;
+
+    /// <summary>流动渐变模式的固定配色预设；关闭跟随封面时生效。</summary>
+    public FlowGradientPalette FlowPalette { get; set; } = FlowGradientPalette.Indigo;
+
+    /// <summary>流动渐变是否跟随当前封面自动取色。</summary>
+    public bool FlowPaletteAuto { get; set; } = true;
 
     /// <summary>深色主题的纯色预设。全部压到低明度，保证白色文字可读。</summary>
     public static readonly (uint Argb, string Name)[] DarkSolidPresets =
