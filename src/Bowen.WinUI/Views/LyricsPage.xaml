@@ -1536,6 +1536,7 @@
                         <Button.Flyout>
                             <Flyout
                                 x:Name="EffectsFlyout"
+                                Closed="OnEffectsFlyoutClosed"
                                 Opened="OnEffectsFlyoutOpened"
                                 Opening="OnEffectsFlyoutOpening"
                                 Placement="Top">
@@ -1828,7 +1829,7 @@
                                                 </Grid>
                                             </Button>
 
-                                            <Button Click="OnFullscreenEffectsToggleClick" Style="{StaticResource ShareMenuRowStyle}">
+                                            <Button Click="OnFullscreenEffectsClick" Style="{StaticResource ShareMenuRowStyle}">
                                                 <Grid ColumnSpacing="10">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="Auto" />
@@ -1837,17 +1838,10 @@
                                                     </Grid.ColumnDefinitions>
                                                     <controls:Icon Data="{StaticResource IconEqualizer}" Size="16" VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1" Text="音效" VerticalAlignment="Center" />
-                                                    <controls:Icon x:Name="FullscreenEffectsChevron" Data="{StaticResource IconChevronDown}"
+                                                    <controls:Icon Grid.Column="2" Data="{StaticResource IconChevronRight}"
                                                         Size="12" Opacity="0.65" VerticalAlignment="Center" />
                                                 </Grid>
                                             </Button>
-                                            <Border x:Name="FullscreenEffectsHost" Padding="6,4" Visibility="Collapsed">
-                                                <controls:AudioEffectsPanel
-                                                    x:Name="FullscreenEffectsPanel"
-                                                    MinWidth="320"
-                                                    FlyoutCloseRequested="OnFullscreenEffectsFlyoutCloseRequested"
-                                                    ViewModel="{x:Bind Effects}" />
-                                            </Border>
 
                                             <Button Click="OnFullscreenQualityToggleClick" Style="{StaticResource ShareMenuRowStyle}"
                                                 IsEnabled="{x:Bind Player.CanChangeQuality, Mode=OneWay}">

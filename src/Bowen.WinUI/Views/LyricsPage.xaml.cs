@@ -206,6 +206,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private bool _pointerOverChrome;
     private bool _volumePopupOpen;
     private bool _moreFlyoutOpen;
+    private bool _effectsFlyoutOpen;
     private bool _shareFlyoutOpen;
     private FrameworkElement? _progressThumb;
     private Rectangle? _progressTrack;
@@ -629,11 +630,13 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         Lyrics.PropertyChanged -= OnLyricsChanged;
         _volumePopupOpen = false;
         _moreFlyoutOpen = false;
+        _effectsFlyoutOpen = false;
         _shareFlyoutOpen = false;
         CloseAppearance(restoreFocus: false, immediate: true);
         MoreFlyout.Hide();
         AppleMoreFlyout.Hide();
         FullscreenMoreFlyout.Hide();
+        EffectsFlyout.Hide();
         ShareFlyout.Hide();
         _progressSeeking = _keyboardSeeking = false;
         _appleProgressSeeking = _appleKeyboardSeeking = false;
@@ -1938,7 +1941,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     {
         _chromeTimer.Stop();
         if (Comments.IsOpen || !Lyrics.IsOpen || !_windowVisible || _window.IsRenderingSuspended || !_chromeVisible || _pointerOverChrome
-            || _progressSeeking || _keyboardSeeking || _volumePopupOpen || _moreFlyoutOpen || _shareFlyoutOpen
+            || _progressSeeking || _keyboardSeeking || _volumePopupOpen || _moreFlyoutOpen || _effectsFlyoutOpen || _shareFlyoutOpen
             || _appearanceOpen || HasChromeKeyboardFocus()) return;
         _chromeTimer.Start();
     }
@@ -1953,7 +1956,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void HideChrome()
     {
         if (Comments.IsOpen || !Lyrics.IsOpen || !_windowVisible || _window.IsRenderingSuspended || _pointerOverChrome
-            || _progressSeeking || _keyboardSeeking || _volumePopupOpen || _moreFlyoutOpen || _shareFlyoutOpen
+            || _progressSeeking || _keyboardSeeking || _volumePopupOpen || _moreFlyoutOpen || _effectsFlyoutOpen || _shareFlyoutOpen
             || _appearanceOpen || HasChromeKeyboardFocus())
             return;
         SetChromeVisibility(false);
@@ -2258,16 +2261,22 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
     private void OnEffectsFlyoutOpening(object? sender, object e)
     {
+        _effectsFlyoutOpen = true;
         var viewportWidth = AppDialogs.GetViewportSize(XamlRoot).Width;
         EffectsPanel.Width = Math.Clamp(Math.Floor(viewportWidth * 0.30), 320, 560);
         ApplyFlyoutTheme(EffectsPanel);
+        ShowChrome();
     }
 
     private void OnEffectsFlyoutOpened(object? sender, object e) => ApplyFlyoutTheme(EffectsPanel);
 
-    private void OnEffectsFlyoutCloseRequested(object? sender, EventArgs e) => EffectsFlyout.Hide();
+    private void OnEffectsFlyoutClosed(object? sender, object e)
+    {
+        _effectsFlyoutOpen = false;
+        ScheduleChromeHide();
+    }
 
-    private void OnFullscreenEffectsFlyoutCloseRequested(object? sender, EventArgs e) => FullscreenMoreFlyout.Hide();
+    private void OnEffectsFlyoutCloseRequested(object? sender, EventArgs e) => EffectsFlyout.Hide();
 
     /// <summary>
     /// 弹层跟随主窗口主题，而不是继承歌词页固定的深色（评论面板与外观面板同理，见 <see cref="SyncPanelThemes"/>）。
@@ -2303,7 +2312,6 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void OnFullscreenMoreFlyoutOpening(object? sender, object e)
     {
         _moreFlyoutOpen = true;
-        FullscreenEffectsHost.Visibility = Visibility.Collapsed;
         FullscreenQualityHost.Visibility = Visibility.Collapsed;
         FullscreenMoreMenu.Initialize();
         var hasLyrics = !Lyrics.Document.IsEmpty && !Lyrics.IsLoading;
@@ -2317,7 +2325,6 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void OnFullscreenMoreFlyoutClosed(object? sender, object e)
     {
         _moreFlyoutOpen = false;
-        FullscreenEffectsHost.Visibility = Visibility.Collapsed;
         FullscreenQualityHost.Visibility = Visibility.Collapsed;
         FullscreenMoreMenu.Reset();
         ScheduleChromeHide();
@@ -2340,18 +2347,17 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         OnCommentsClick(sender, args);
     }
 
-    private void OnFullscreenEffectsToggleClick(object sender, RoutedEventArgs args)
+    private void OnFullscreenEffectsClick(object sender, RoutedEventArgs args)
     {
-        var open = FullscreenEffectsHost.Visibility != Visibility.Visible;
-        FullscreenEffectsHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        if (open) FullscreenQualityHost.Visibility = Visibility.Collapsed;
+        FullscreenMoreFlyout.Hide();
+        ShowChrome();
+        EffectsFlyout.ShowAt(FullscreenMoreButton);
     }
 
     private void OnFullscreenQualityToggleClick(object sender, RoutedEventArgs args)
     {
         var open = FullscreenQualityHost.Visibility != Visibility.Visible;
         FullscreenQualityHost.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        if (open) FullscreenEffectsHost.Visibility = Visibility.Collapsed;
     }
 
     private void OnFullscreenQualitySelected(object? sender, EventArgs e)
