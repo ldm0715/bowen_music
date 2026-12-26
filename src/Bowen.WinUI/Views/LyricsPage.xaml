@@ -357,8 +357,7 @@
                     <ColumnDefinition x:Name="LeftStageColumn" Width="2*" />
                     <ColumnDefinition Width="3*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel x:Name="LeftStagePanel" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Visibility="{x:Bind local:Formats.Visible(Player.HasTrack), Mode=OneWay}">
+                <StackPanel x:Name="LeftStagePanel" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Canvas x:Name="CoverDeck" Width="320" Height="320" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <controls:AlbumCoverReflection x:Name="ReflectionView" Width="320" Height="176" Canvas.Top="322"
                         Opacity="0.25" CoverUri="{x:Bind Player.CurrentCoverUri, Mode=OneWay}" />

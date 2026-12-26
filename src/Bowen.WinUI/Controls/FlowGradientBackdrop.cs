@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Numerics;
 using Bowen.Core.Media;
 using Bowen.Core.Models;
@@ -7,6 +8,7 @@ using Bowen.WinUI.Services;
 using Bowen.WinUI.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
@@ -15,21 +17,13 @@ using Windows.UI;
 namespace Bowen.WinUI.Controls;
 
 /// <summary>
-/// 封面驱动的流动渐变背景；全部由 Composition 合成器在 GPU 上驱动，稳态几乎零 CPU 占用。
+/// 封面驱动的流动渐变背景。低频更新光斑位置，换色时由合成器平滑过渡。
 /// </summary>
 public sealed class FlowGradientBackdrop : UserControl
 {
     private static readonly TimeSpan ColorTransitionDuration = TimeSpan.FromMilliseconds(850);
 
-    private readonly record struct BlobSpec(
-        Vector2 RelativeSize,
-        Vector3 Offset0,
-        Vector3 Offset1,
-        Vector3 Offset2,
-        float MaxScale,
-        double PeriodSeconds);
-
-    private static readonly BlobSpec[] BlobSpecs =
+    private static readonly FlowGradientMotion[] BlobSpecs =
     [
         new(
             new Vector2(1.40f, 1.45f),
@@ -60,7 +54,7 @@ public sealed class FlowGradientBackdrop : UserControl
         public required CompositionColorGradientStop CenterStop { get; init; }
         public required CompositionColorGradientStop MidStop { get; init; }
         public required CompositionColorGradientStop OuterStop { get; init; }
-        public required BlobSpec Spec { get; init; }
+        public required FlowGradientMotion Spec { get; init; }
     }
 
     private readonly CoverPaletteLoader _loader;
@@ -72,7 +66,8 @@ public sealed class FlowGradientBackdrop : UserControl
     private bool _loaded;
     private bool _isPaused;
     private bool _resourcesSuspended;
-    private bool _motionRunning;
+    private readonly Stopwatch _motionClock = new();
+    private DispatcherQueueTimer? _motionTimer;
 
     private Compositor? _compositor;
     private ContainerVisual? _root;
@@ -189,6 +184,7 @@ public sealed class FlowGradientBackdrop : UserControl
         }
 
         StopMotion();
+        _motionClock.Reset();
 
         if (_root is not null)
         {
@@ -272,7 +268,7 @@ public sealed class FlowGradientBackdrop : UserControl
     {
         if (_compositor is null || _blobs is null) return;
         var shouldRun = _loaded && !_resourcesSuspended && !_isPaused && AppMotion.IsEnabled;
-        if (shouldRun == _motionRunning) return;
+        if (shouldRun == _motionClock.IsRunning) return;
 
         if (shouldRun) StartMotion();
         else StopMotion();
@@ -280,47 +276,32 @@ public sealed class FlowGradientBackdrop : UserControl
 
     private void StartMotion()
     {
-        if (_compositor is not { } compositor || _blobs is null) return;
-        var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0f), new Vector2(0.58f, 1f));
-
-        foreach (var blob in _blobs)
-        {
-            var spec = blob.Spec;
-            var offsetAnim = compositor.CreateVector3KeyFrameAnimation();
-            offsetAnim.InsertKeyFrame(0f, spec.Offset0);
-            offsetAnim.InsertKeyFrame(0.35f, spec.Offset1, ease);
-            offsetAnim.InsertKeyFrame(0.70f, spec.Offset2, ease);
-            offsetAnim.InsertKeyFrame(1f, spec.Offset0, ease);
-            offsetAnim.Duration = TimeSpan.FromSeconds(spec.PeriodSeconds);
-            offsetAnim.IterationBehavior = AnimationIterationBehavior.Forever;
-            blob.Visual.StartAnimation(nameof(Visual.RelativeOffsetAdjustment), offsetAnim);
-
-            var scaleAnim = compositor.CreateVector3KeyFrameAnimation();
-            scaleAnim.InsertKeyFrame(0f, Vector3.One);
-            scaleAnim.InsertKeyFrame(0.5f, new Vector3(spec.MaxScale, spec.MaxScale, 1f), ease);
-            scaleAnim.InsertKeyFrame(1f, Vector3.One, ease);
-            scaleAnim.Duration = TimeSpan.FromSeconds(spec.PeriodSeconds * 0.85);
-            scaleAnim.IterationBehavior = AnimationIterationBehavior.Forever;
-            blob.Visual.StartAnimation(nameof(Visual.Scale), scaleAnim);
-        }
-
-        _motionRunning = true;
+        // 光斑一圈需要 14 到 20 秒。持续的合成动画会在每次屏幕刷新时重合成整个窗口。
+        _motionTimer ??= DispatcherQueue.CreateTimer();
+        _motionTimer.Interval = TimeSpan.FromMilliseconds(100);
+        _motionTimer.Tick += OnMotionTick;
+        _motionClock.Start();
+        _motionTimer.Start();
     }
 
     private void StopMotion()
     {
-        if (_blobs is not null)
-        {
-            foreach (var blob in _blobs)
-            {
-                blob.Visual.StopAnimation(nameof(Visual.RelativeOffsetAdjustment));
-                blob.Visual.StopAnimation(nameof(Visual.Scale));
-                blob.Visual.RelativeOffsetAdjustment = blob.Spec.Offset0;
-                blob.Visual.Scale = Vector3.One;
-            }
-        }
+        if (!_motionClock.IsRunning || _motionTimer is null) return;
+        _motionTimer.Stop();
+        _motionTimer.Tick -= OnMotionTick;
+        _motionClock.Stop();
+    }
 
-        _motionRunning = false;
+    private void OnMotionTick(DispatcherQueueTimer sender, object args)
+    {
+        if (!_motionClock.IsRunning || _blobs is null) return;
+        var seconds = _motionClock.Elapsed.TotalSeconds;
+        foreach (var blob in _blobs)
+        {
+            var (offset, scale) = blob.Spec.Sample(seconds);
+            blob.Visual.RelativeOffsetAdjustment = offset;
+            blob.Visual.Scale = scale;
+        }
     }
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs args)

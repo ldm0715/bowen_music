@@ -440,8 +440,6 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         SyncTranslation();
         _pointerTimer.Start();
         UpdatePointerLocation();
-        _mp3ClockTimer.Start();
-        UpdateMp3StatusBar();
         BeginCoverEntrance();
     }
 
@@ -710,7 +708,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             || Lyrics.PageLayout == LyricsPageLayout.AppleMusic
             || !Lyrics.ShowClassicSpectrum;
         _spectrum.IsPaused = _canvas.IsPaused || spectrumHidden;
-        ReflectionView.IsPaused = _canvas.IsPaused;
+        ReflectionView.IsPaused = _canvas.IsPaused || !ShowReflection;
         var solid = Lyrics.BackgroundMode == LyricsBackgroundMode.SolidColor;
         var flow = Lyrics.BackgroundMode == LyricsBackgroundMode.FlowGradient;
         var mica = UsesMicaBackdrop && _immersiveEntranceCompleted;
@@ -723,10 +721,19 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         var releaseResources = !Lyrics.IsOpen || !_windowVisible || !_window.IsWindowVisible || _window.IsMinimized;
         _canvas.IsResourceSuspended = releaseResources;
         _spectrum.IsResourceSuspended = releaseResources || spectrumHidden;
-        ReflectionView.IsResourceSuspended = releaseResources;
+        ReflectionView.IsResourceSuspended = releaseResources || !ShowReflection;
         BackdropView.IsResourceSuspended = releaseResources || !coverActive;
         AmbientView.IsResourceSuspended = releaseResources || !ambientActive || UsesCustomImage;
         FlowBackdropView.IsResourceSuspended = releaseResources || !flow;
+        if (!_canvas.IsPaused && CoverStageVisible && Lyrics.CoverStyle == LyricsCoverStyle.Mp3)
+        {
+            if (!_mp3ClockTimer.IsRunning)
+            {
+                UpdateMp3StatusBar();
+                _mp3ClockTimer.Start();
+            }
+        }
+        else _mp3ClockTimer.Stop();
         UpdateVinylSpin();
         UpdateCassetteSpin();
     }
@@ -905,14 +912,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         }
         if (args.PropertyName == nameof(PlayerViewModel.HasTrack))
         {
-            if (IsFullscreenStyleActive)
-            {
-                LeftStagePanel.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                LeftStagePanel.Visibility = Player.HasTrack ? Visibility.Visible : Visibility.Collapsed;
-            }
+            LeftStagePanel.Visibility = CoverStageVisible ? Visibility.Visible : Visibility.Collapsed;
+            ReflectionView.Visibility = ShowReflection ? Visibility.Visible : Visibility.Collapsed;
+            UpdatePause();
+            UpdateMp3Screen();
+            UpdateCassetteTapeAmount();
         }
         if (args.PropertyName == nameof(PlayerViewModel.CurrentTrackId))
         {
@@ -989,7 +993,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     /// <summary>把播放状态写进随身听的屏幕、进度条与音量轮。</summary>
     private void UpdateMp3Screen()
     {
-        if (Lyrics.CoverStyle != LyricsCoverStyle.Mp3) return;
+        if (!CoverStageVisible || Lyrics.CoverStyle != LyricsCoverStyle.Mp3) return;
 
         Mp3TitleText.Text = Player.Title;
         Mp3ArtistText.Text = Player.ArtistText;
@@ -1050,6 +1054,9 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
     /// <summary>当前是否处于「全屏专用样式」生效态：仅沉浸全屏且开启开关时为 true。</summary>
     private bool IsFullscreenStyleActive => _window.IsLyricsFullscreen && Lyrics.UseFullscreenStyle;
+    private bool CoverStageVisible => !IsFullscreenStyleActive && Player.HasTrack;
+    private bool ShowReflection => CoverStageVisible && Lyrics.CoverStyle == LyricsCoverStyle.Cover
+        && Lyrics.PageLayout != LyricsPageLayout.AppleMusic;
 
     /// <summary>切换歌词页整体布局：全屏专用样式优先，其次在经典与 Apple Music 间切换。</summary>
     private void ApplyPageLayout()
@@ -1066,9 +1073,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
         LeftStageColumn.Width = fullscreenStyle ? new GridLength(0) : new GridLength(2, GridUnitType.Star);
         MainStage.ColumnSpacing = fullscreenStyle ? 0 : 28;
-        LeftStagePanel.Visibility = fullscreenStyle
-            ? Visibility.Collapsed
-            : (Player.HasTrack ? Visibility.Visible : Visibility.Collapsed);
+        LeftStagePanel.Visibility = CoverStageVisible ? Visibility.Visible : Visibility.Collapsed;
 
         var showClassicSpectrum = !fullscreenStyle && !apple && Lyrics.ShowClassicSpectrum;
         var hideClassicProgress = !fullscreenStyle && !apple && !Lyrics.ShowClassicProgress;
@@ -1220,8 +1225,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         VinylDisc.Visibility = vinyl ? Visibility.Visible : Visibility.Collapsed;
         VinylSpindle.Visibility = vinyl ? Visibility.Visible : Visibility.Collapsed;
         TonearmHost.Visibility = vinyl ? Visibility.Visible : Visibility.Collapsed;
-        var hideReflection = vinyl || mp3 || cassette || Lyrics.PageLayout == LyricsPageLayout.AppleMusic;
-        ReflectionView.Visibility = hideReflection ? Visibility.Collapsed : Visibility.Visible;
+        ReflectionView.Visibility = ShowReflection ? Visibility.Visible : Visibility.Collapsed;
         Mp3DeviceBack.Visibility = mp3 ? Visibility.Visible : Visibility.Collapsed;
         CassetteDeviceBack.Visibility = cassette ? Visibility.Visible : Visibility.Collapsed;
         CassetteDeviceFront.Visibility = cassette ? Visibility.Visible : Visibility.Collapsed;
@@ -1446,7 +1450,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         // 而丢了之后状态已经记成「在转」，后续调用会提前返回。Loaded 时的布局会再进来一次。
         // 入场飞行期间不转：共享封面按中心标签的外框落位，旋转中的方形包围盒会被放大。
         // 跳转等待声音接上时也不转：这时歌词已经卡住，唱片还在转就是没和播放状态对齐。
-        var shouldSpin = IsLoaded && Lyrics.CoverStyle == LyricsCoverStyle.Vinyl && !_entranceActive
+        var shouldSpin = IsLoaded && CoverStageVisible && Lyrics.CoverStyle == LyricsCoverStyle.Vinyl && !_entranceActive
             && Player.IsPlaying && !Player.IsSeekPending
             && Lyrics.IsOpen && _windowVisible && !_window.IsRenderingSuspended;
         if (shouldSpin == _vinylSpinning) return;
@@ -1481,7 +1485,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     /// </remarks>
     private void UpdateCassetteSpin()
     {
-        var shouldSpin = IsLoaded && Lyrics.CoverStyle == LyricsCoverStyle.Cassette && !_entranceActive
+        var shouldSpin = IsLoaded && CoverStageVisible && Lyrics.CoverStyle == LyricsCoverStyle.Cassette && !_entranceActive
             && Player.IsPlaying && !Player.IsSeekPending
             && Lyrics.IsOpen && _windowVisible && !_window.IsRenderingSuspended;
         if (shouldSpin == _cassetteSpinning) return;
@@ -1660,7 +1664,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     /// <summary>按播放进度更新两侧带量：供带轮变薄、收带轮变厚，履带跟着改斜率。</summary>
     private void UpdateCassetteTapeAmount()
     {
-        if (Lyrics.CoverStyle != LyricsCoverStyle.Cassette) return;
+        if (!CoverStageVisible || Lyrics.CoverStyle != LyricsCoverStyle.Cassette) return;
         var duration = Player.DurationSeconds;
         var progress = duration > 0 ? Math.Clamp(Player.PositionSeconds / duration, 0, 1) : 0;
         // 物理映射：满盘 1.0、空盘缩到轮毂外沿。开头收带轮是空的，播完供带轮变空。
@@ -4221,6 +4225,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         if (args.PropertyName == nameof(LyricsViewModel.CoverStyle))
         {
             ApplyCoverStyle();
+            UpdatePause();
             if (_appearanceOpen) SyncAppearanceControls();
             return;
         }
@@ -4583,7 +4588,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
     private void UpdateAppleMusicTime()
     {
-        if (Lyrics.PageLayout != LyricsPageLayout.AppleMusic) return;
+        if (IsFullscreenStyleActive || Lyrics.PageLayout != LyricsPageLayout.AppleMusic) return;
         var duration = Math.Max(0, Player.DurationSeconds);
         var current = _appleProgressSeeking || _appleKeyboardSeeking
             ? ApplePositionSlider.Value
