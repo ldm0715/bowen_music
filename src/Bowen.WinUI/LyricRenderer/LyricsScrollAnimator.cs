@@ -34,37 +34,52 @@ internal sealed class LyricsScrollAnimator
     public bool HasMoved { get; private set; }
 
     public double Target { get; private set; }
+    private int _gapBeforeUnit = -1;
+    private double _gapHeight;
+
+    // 只把间奏之前的整句向上移，保持原文、译文和点击区域的相对位置。
+    private double TargetFor(int unit) => unit < _gapBeforeUnit ? Target + _gapHeight : Target;
 
     /// <summary>整份排版重建时立即落位，不做动画。</summary>
-    public void Reset(int[] unitOfLine, float[] unitTops, float[] unitHeights, double target)
+    public void Reset(int[] unitOfLine, float[] unitTops, float[] unitHeights, double target,
+        int gapBeforeUnit = -1, double gapHeight = 0)
     {
         _unitOfLine = unitOfLine;
         _unitTops = unitTops;
         _unitHeights = unitHeights;
+        Target = target;
+        _gapBeforeUnit = gapBeforeUnit;
+        _gapHeight = gapHeight;
 
         var units = unitOfLine.Length == 0 ? 0 : unitOfLine[^1] + 1;
         _springs = new LyricSpring[units];
 
         for (var unit = 0; unit < units; unit++)
         {
-            _springs[unit] = new LyricSpring(target);
+            _springs[unit] = new LyricSpring(TargetFor(unit));
         }
 
-        Target = target;
         IsAnimating = HasMoved = false;
     }
 
-    /// <param name="target">新的滚动偏移，所有单元共用。</param>
+    /// <param name="target">新的基础滚动偏移。</param>
     /// <param name="anchorLine">播放行下标，内部换算成它所属的单元。</param>
     /// <param name="stagger">是否按句错峰。浏览时不启用，整块一起跟手。</param>
-    public void Retarget(double target, int anchorLine, bool stagger = true)
+    /// <param name="gapBeforeUnit">在该单元前为间奏留位，负数表示没有间奏。</param>
+    /// <param name="gapHeight">为间奏预留的高度。</param>
+    public void Retarget(double target, int anchorLine, bool stagger = true,
+        int gapBeforeUnit = -1, double gapHeight = 0)
     {
-        if (target == Target)
+        if (target == Target && gapBeforeUnit == _gapBeforeUnit && gapHeight == _gapHeight)
         {
             return;
         }
 
+        // 展开或收起间奏行时两侧同步移动，避免上一句挡住圆点。
+        if (gapBeforeUnit != _gapBeforeUnit) stagger = false;
         Target = target;
+        _gapBeforeUnit = gapBeforeUnit;
+        _gapHeight = gapHeight;
         var anchorUnit = anchorLine >= 0 && anchorLine < _unitOfLine.Length
             ? _unitOfLine[anchorLine]
             : 0;
@@ -73,7 +88,7 @@ internal sealed class LyricsScrollAnimator
 
         for (var unit = 0; unit < _springs.Length; unit++)
         {
-            _springs[unit].SetTarget(target, delay);
+            _springs[unit].SetTarget(TargetFor(unit), delay);
 
             // 下一个单元的顶边进入视口后，延迟才开始累加。
             var nextTop = unit + 1 < _springs.Length

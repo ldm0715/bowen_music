@@ -128,6 +128,35 @@ public sealed class LyricsScrollAnimatorTests
     }
 
     [Fact]
+    public void Interlude_OpensAndClosesWithoutSplittingPairedLines()
+    {
+        var animator = Create();
+        animator.Retarget(0, 2, gapBeforeUnit: 1, gapHeight: 90);
+        Advance(animator, 0.15);
+        Assert.InRange(animator.OffsetAt(0), 1, 89);
+        Assert.Equal(animator.OffsetAt(0), animator.OffsetAt(1));
+        Assert.Equal(0, animator.OffsetAt(2));
+        Advance(animator, 2);
+        Assert.Equal(90, animator.OffsetAt(0));
+        animator.Retarget(156, 2);
+        Advance(animator, 2);
+        for (var i = 0; i < PairMap.Length; i++) Assert.Equal(156, animator.OffsetAt(i));
+    }
+
+    [Fact]
+    public void SeekIntoInterlude_ImmediatelyReservesSpace()
+    {
+        var animator = Create();
+        animator.Reset(PairMap, PairTops, PairHeights, 100, gapBeforeUnit: 2, gapHeight: 75);
+        Assert.Equal(175, animator.OffsetAt(3));
+        Assert.Equal(100, animator.OffsetAt(4));
+        Assert.False(animator.IsAnimating);
+        animator.Retarget(100, 4, stagger: false);
+        Advance(animator, 2);
+        Assert.Equal(100, animator.OffsetAt(3));
+    }
+
+    [Fact]
     public void CountTracksTheDocumentLineCount()
     {
         Assert.Equal(PairMap.Length, Create().Count);

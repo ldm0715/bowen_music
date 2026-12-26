@@ -40,6 +40,9 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     // 当前句若紧跟译文，译文跟随原文的演唱进度扫色。
     private bool _hasTranslation;
     private double _translationProgress;
+    private LyricGap? _gap;
+    private Vector3 _dotOpacities;
+    private bool _dotsAnimating;
     private Color _played = Color.FromArgb(242, 255, 255, 255);
     // 当前行未唱文字的基准白；实际透明度在绘制时乘 InactiveLineOpacity，
     // 与未播放行保持一致，避免一行变成当前行时反而变暗。
@@ -286,6 +289,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     public bool NeedsContinuousFrames(bool playing)
     {
         if (IsMotionAnimating) return true;
+        if (_gap.HasValue) return playing && !IsBrowsing && _dotsAnimating;
         var snapshot = _device?.Snapshot;
         if (!playing || IsBrowsing || _document.Kind != LyricKind.WordByWord
             || snapshot is not { Count: > 0 } || CurrentIndex < 0 || CurrentIndex >= snapshot.Count) return false;
@@ -310,6 +314,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         var rebuilt = EnsureLayout();
         if (_device?.Snapshot is not { Count: > 0 } snapshot || _height <= 0)
         {
+            _gap = null;
             CurrentIndex = -1;
             _scaleAnimating = false;
             if (_scroll.Count > 0) _scroll.Reset([], [], [], 0);
@@ -324,25 +329,42 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         // 垂直偏移按歌词区域高度换算成 DIP，叠加在焦点线上。
         var focusY = _height * settings.PlayingLineTopOffsetFactor;
         var verticalOffset = VerticalOffsetPixels;
-        var unit = snapshot.UnitOfLine[current];
-        var target = snapshot.UnitCenters[unit] - focusY - verticalOffset;
         var wasAnimating = IsMotionAnimating;
         var seconds = _lastFrame == default ? 1.0 / 60 : Math.Clamp((now - _lastFrame).TotalSeconds, 0, 1);
         _lastFrame = now;
-        if (rebuilt || _lastJump != jumpCount || _scroll.Count != snapshot.Count)
+        var reset = rebuilt || _lastJump != jumpCount || _scroll.Count != snapshot.Count;
+        if (reset || now >= _browseUntil) _browseTarget = null;
+
+        var previousGap = _gap;
+        _gap = IsBrowsing ? null : LyricGap.At(snapshot.Document, current, _position);
+        changed |= previousGap != _gap;
+        var dots = Vector3.Zero;
+        var anchor = _gap?.NextLine ?? current;
+        var unit = snapshot.UnitOfLine[anchor];
+        var target = snapshot.UnitCenters[unit] - focusY - verticalOffset;
+        var gapBeforeUnit = -1;
+        var gapHeight = 0.0;
+        // 临近开唱先收起圆点，让下一句滑到焦点，仍按原时间戳开始高亮。
+        if (_gap is { } gap && gap.ShowDotsAt(_position))
         {
-            _browseTarget = null;
-            _scroll.Reset(snapshot.UnitOfLine, snapshot.UnitTops, snapshot.UnitHeights, target);
+            gapBeforeUnit = unit;
+            var rowHeight = settings.BaseFontSize * settings.LineHeight;
+            gapHeight = rowHeight + settings.LineGap;
+            target = snapshot.UnitTops[unit] - rowHeight / 2 - settings.LineGap - focusY - verticalOffset;
+            for (var dot = 0; dot < 3; dot++) dots[dot] = (float)gap.DotOpacity(dot, _position);
+        }
+        _dotsAnimating = dots != _dotOpacities;
+        _dotOpacities = dots;
+        changed |= _dotsAnimating;
+
+        if (reset)
+        {
+            _scroll.Reset(snapshot.UnitOfLine, snapshot.UnitTops, snapshot.UnitHeights, target, gapBeforeUnit, gapHeight);
             _lastJump = jumpCount;
         }
-        else if (_browseTarget.HasValue && now >= _browseUntil)
+        else if (!IsBrowsing)
         {
-            _browseTarget = null;
-            _scroll.Retarget(target, current);
-        }
-        else if (!_browseTarget.HasValue && (current != CurrentIndex || Math.Abs(target - _scroll.Target) > 0.5))
-        {
-            _scroll.Retarget(target, current);
+            _scroll.Retarget(target, anchor, gapBeforeUnit: gapBeforeUnit, gapHeight: gapHeight);
         }
         CurrentIndex = current;
         // 从静止/休眠刚起步的新动画不把休眠累积的间隔灌进弹簧，防止首帧跳变并吞掉错峰延迟。
@@ -360,7 +382,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         for (var i = 0; i < snapshot.Count; i++)
         {
             // 浏览时不放大任何行：焦点只归鼠标，行本身不再承担强调。
-            var active = !IsBrowsing && i == current && _position >= snapshot.Document.Lines[i].Start;
+            var active = !IsBrowsing && !_gap.HasValue && i == current && _position >= snapshot.Document.Lines[i].Start;
             var scaleTarget = active ? activeScale : settings.InactiveLineScale;
             var previousScale = _scales[i];
             (_scales[i], _scaleVelocities[i]) = LyricMotionMath.AdvanceSpring(
@@ -383,7 +405,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         // 译文跟读原文的整句进度：进度每帧变化都要提交，否则行内没有音节可触发重绘。
         var hadTranslation = _hasTranslation;
         var previousTranslationProgress = _translationProgress;
-        _hasTranslation = !IsBrowsing && current >= 0
+        _hasTranslation = !IsBrowsing && !_gap.HasValue && current >= 0
             && snapshot.UnitHasTranslation[snapshot.UnitOfLine[current]];
         _translationProgress = _hasTranslation
             ? TranslationProgress(snapshot.Document.Lines[current], _position)
@@ -405,7 +427,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         if (hovered >= 0)
         {
             selectedUnit = snapshot.UnitOfLine[hovered];
-            var activeUnit = !IsBrowsing && CurrentIndex >= 0 && CurrentIndex < snapshot.Count
+            var activeUnit = !IsBrowsing && !_gap.HasValue && CurrentIndex >= 0 && CurrentIndex < snapshot.Count
                 && _position >= snapshot.Document.Lines[CurrentIndex].Start
                 ? snapshot.UnitOfLine[CurrentIndex]
                 : -1;
@@ -441,7 +463,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
                 }
                 if (!keepActive) line.ReleaseActiveResources();
                 createdResources |= EnsurePlainImage(line);
-                var active = index == CurrentIndex && _position >= snapshot.Document.Lines[index].Start;
+                var active = !_gap.HasValue && index == CurrentIndex && _position >= snapshot.Document.Lines[index].Start;
                 // 译文紧跟在原文后面，跟着当前句一起扫色，避免被误认成下一句。
                 // 不能要求位置已到译文行行首：译文的时间戳借的是下一句原文的行首，
                 // 原文演唱期间它自己的 Start 还没到。
@@ -499,12 +521,32 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
                 }
             }
             session.Transform = previousTransform;
+            if (_dotOpacities != Vector3.Zero) DrawGapDots(session);
         }
 
         // 本帧主绘制很轻时，在空闲预算里分步预热下一句和即将进入视口的下沿行，每帧最多做一小步。
         if (!createdResources && !IsBrowsing && nextUnit >= 0)
         {
             PrewarmStep(snapshot, nextUnit);
+        }
+    }
+
+    private void DrawGapDots(CanvasDrawingSession session)
+    {
+        var (origin, width) = HorizontalLayoutBounds;
+        var radius = (float)Math.Min(settings.BaseFontSize / 8, width / 8);
+        var spacing = radius * 3;
+        var center = settings.Alignment switch
+        {
+            LyricsAlignment.Center => origin + (float)width / 2,
+            LyricsAlignment.Right => origin + (float)width - spacing - radius,
+            _ => origin + spacing + radius,
+        };
+        var y = (float)(_height * settings.PlayingLineTopOffsetFactor + VerticalOffsetPixels);
+        for (var dot = 0; dot < 3; dot++)
+        {
+            var color = WithOpacity(_played, _dotOpacities[dot]);
+            session.FillCircle(center + (dot - 1) * spacing, y, radius, color);
         }
     }
 
