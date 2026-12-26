@@ -336,6 +336,8 @@ public sealed class LyricsSettingsStoreTests : IDisposable
 
     [Theory]
     [InlineData(-1, LyricsSettings.MinimumEdgeBlurRatio)]
+    [InlineData(0, 0)]
+    [InlineData(0.2, 0.2)]
     [InlineData(0.9, LyricsSettings.MaximumEdgeBlurRatio)]
     public void EdgeBlurRatio_IsClamped(double stored, double expected)
     {

@@ -38,8 +38,7 @@ namespace Bowen.WinUI;
 /// 而 <c>Frame.Content</c> 不接受重复挂载同一个实例。理由见 <c>INavigationService</c> 的说明。
 /// </para>
 /// <para>
-/// <b>侧栏高亮跟的是「根页」而不是「当前页」</b>：从「我喜欢的」点进一个歌单详情时，
-/// 详情压在栈上、根仍是「我喜欢的」，侧栏就该继续高亮「我喜欢的」。
+/// 侧栏只高亮当前常规页面对应的入口。进入无对应入口的页面时清空选中，返回时恢复。
 /// </para>
 /// </remarks>
 public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHandleProvider
@@ -1019,10 +1018,6 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// <summary>
     /// 标题栏那颗齿轮。<b>压栈</b>而不是换根：从「发现」进去，返回就该回到「发现」。
     /// </summary>
-    /// <remarks>
-    /// 压栈还有个附带效果：侧栏高亮留在原来那一项（<c>Root</c> 没变），
-    /// 与详情页的语义一致 —— 设置是从当前地方临时打开的一层，不是侧栏上的一个位置。
-    /// </remarks>
     private void OnSettingsClick(object sender, RoutedEventArgs e)
         => _navigation.Navigate<SettingsPage>();
 
@@ -4019,7 +4014,9 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         ApplyTitleBarDragRegion();
         // 外壳已经整块藏起：把常规宿主换成退出沉浸时的落点，用户看不见这次换页。
         // 少了这一步，从歌词页点进专辑再退回歌词后，退出歌词会先露出那张专辑页。
+        var previousPage = PageHost.Content;
         _navigation.SettleShellUnderImmersive();
+        if (!ReferenceEquals(previousPage, PageHost.Content)) SyncSelection();
         // 外壳收好后再让歌词页切 Mica，否则入场过程中会透出后面的外壳页面。
         if (page is LyricsPage lyrics) lyrics.OnImmersiveEntranceCompleted();
     }
@@ -4068,35 +4065,29 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         page.LayoutUpdated += OnLayoutUpdated;
     }
 
-    /// <summary>中部固定导航区对应的侧栏项。</summary>
-    private NavigationViewItem? CurrentNavItem => _navigation.Root switch
-    {
-        FavoritesPage => FavoritesItem,
-        RecentPage => RecentItem,
-        _ => null,
-    };
-
-    /// <summary>当前根页对应的顶部功能键；非顶部候选页返回 null。</summary>
-    private string? CurrentRootFeatureKey => _navigation.Root switch
-    {
-        DiscoverPage => DiscoverTag,
-        BangListPage => BangsTag,
-        LibraryPage => LibraryTag,
-        CollectedAlbumsPage => CollectedAlbumsTag,
-        FollowedArtistsPage => FollowedArtistsTag,
-        AudioMemoryPage => AudioMemoryTag,
-        _ => null,
-    };
-
-    /// <summary>
-    /// 把侧栏高亮同步到当前根页，顶部快捷区 / 中部固定区 / 底部歌单区三者严格互斥。
-    /// </summary>
+    /// <summary>按常规宿主中的页面同步快捷区、固定导航和歌单列表的选中状态。</summary>
     private void SyncSelection()
     {
-        var rootArtistId = (_navigation.Root as ArtistDetailPage)?.ViewModel.Artist.Id;
-        var matchedTop = _sidebarShortcuts.SetActiveSelection(CurrentRootFeatureKey, rootArtistId);
+        // 歌词和 MV 覆盖在常规页面上，进出动画期间保持下层页面的高亮。
+        var page = PageHost.Content;
+        var featureKey = page switch
+        {
+            DiscoverPage => DiscoverTag,
+            BangListPage => BangsTag,
+            LibraryPage => LibraryTag,
+            CollectedAlbumsPage => CollectedAlbumsTag,
+            FollowedArtistsPage => FollowedArtistsTag,
+            AudioMemoryPage => AudioMemoryTag,
+            _ => null,
+        };
+        _sidebarShortcuts.SetActiveSelection(featureKey, (page as ArtistDetailPage)?.ViewModel.Artist.Id);
 
-        Nav.SelectedItem = matchedTop ? null : CurrentNavItem;
-        FooterPlaylistList.SelectPlaylist(matchedTop ? null : (_navigation.Root as PlaylistDetailPage)?.ViewModel.Playlist.Id);
+        Nav.SelectedItem = page switch
+        {
+            FavoritesPage => FavoritesItem,
+            RecentPage => RecentItem,
+            _ => null,
+        };
+        FooterPlaylistList.SelectPlaylist((page as PlaylistDetailPage)?.ViewModel.Playlist.Id);
     }
 }

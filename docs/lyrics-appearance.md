@@ -135,8 +135,8 @@
   所以行距为 0 时相邻行也不会重叠。行距、字号、对齐、字体都参与排版缓存键；
   原文与译文之间的间距由「译文间距」单独控制（0–32 DIP，默认 6），
   与普通行距互不牵连。改动会重建整份排版并重新对齐当前行。
-- **边缘模糊**：按行中心离视口上 / 下边缘的距离取整数模糊级，中部清晰，越靠近边缘越糊；
-  浏览时锚点行与鼠标悬停行不模糊。模糊级取整数，滚动时不会每帧重建位图。
+- **边缘模糊**默认覆盖视口上下各 30%。按行中心到最近边缘的距离线性增加模糊量，
+  取整数级以复用位图。浏览时锚点行与鼠标悬停行保持清晰。
 - **封面模糊暗度与强度**：暗度是叠在背景层上的黑色蒙版，与自定义图片的暗度走同一条
   `BackgroundDimLayer`；强度直接改 `LyricsBackdrop.BlurDip`。两者只在「封面模糊」模式显示，
   不读写自定义图片的暗度 / 模糊字段。
@@ -157,7 +157,7 @@
 | `SyncTranslationHighlight` | bool | 译文是否跟随原文同步扫色，默认 `true` |
 | `TranslationFontScale` | number | 0.5–1，译文相对歌词字号的缩放，默认 `0.72` |
 | `TranslationLineGap` | number | 0–32，译文与原文之间的 DIP，默认 `6` |
-| `EdgeBlurRatio` | number | 0–0.5，视口上下边缘的模糊范围，默认 `0.2` |
+| `EdgeBlurRatio` | number | 0–0.5，视口上下边缘的模糊范围，默认 `0.3` |
 | `CoverStyle` | string | `Cover` / `Vinyl`，默认 `Cover` |
 | `BackgroundMode` | string | `CoverBlur` / `Mica` / `CustomImage` / `SolidColor`，默认 `CoverBlur` |
 | `CoverBlurDim` | number | 0–0.8，封面模糊背景的黑色暗度，默认 `0.2` |

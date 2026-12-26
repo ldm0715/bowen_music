@@ -603,8 +603,8 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         var edge = Math.Min(center, _height - center);
         var t = Math.Clamp(1 - (edge / range), 0, 1);
 
-        // 平方让中部保持更大的清晰区域，模糊集中在贴近边缘的一两行。
-        return (float)Math.Round(t * t * settings.FarBlurAmount);
+        // 在设定范围内线性加深模糊，避免靠近清晰区的几行取整后都变为零。
+        return (float)Math.Round(t * settings.FarBlurAmount, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>

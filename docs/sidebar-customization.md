@@ -200,7 +200,7 @@ public sealed record SidebarSettings
 
 **三区互斥高亮规则（`MainWindow.SyncSelection`）**：
 
-| 当前 `_navigation.Root` | 高亮区域 | 其它两区 |
+| 当前 `PageHost.Content` | 高亮区域 | 其它两区 |
 | --- | --- | --- |
 | 命中顶部已显示的 `Feature` 格 | 顶部对应格 | `Nav.SelectedItem = null`（收起 `SelectionPill`），底部取消选中 |
 | `ArtistDetailPage` 且 `Artist.Id` 命中顶部 `Artist` 格 | 顶部对应歌手格 | 同上 |
@@ -227,4 +227,5 @@ public sealed record SidebarSettings
 - [ ] 未登录启动时，顶部需登录功能格隐藏、中部只留「最近播放」、底部隐藏；登录后全部自动恢复且配置不丢。
 - [ ] 切换账号后，底部自建/收藏歌单正确刷新，不残留上一账号数据。
 - [ ] 顶部功能格 / 歌手格、中部 2 项、底部歌单三区切换时高亮严格互斥，无双高亮或 `SelectionPill` 残影。
+- [ ] 从侧栏页面进入搜索、设置或无对应入口的详情页时高亮清空，返回后恢复。从搜索进入已固定歌手或当前列表中的歌单时，只高亮对应项。
 - [ ] 启动页设为未固定的「收藏的专辑」或「音波回忆」时正常打开、不崩溃、侧栏无误高亮。

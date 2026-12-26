@@ -96,8 +96,7 @@ public interface INavigationService : INotifyPropertyChanged
     /// </summary>
     /// <remarks>
     /// 带参详情页（榜详情、歌单详情）走这个重载 —— 页面构造要业务 id，DI 解析不出来。
-    /// 与 <see cref="NavigateRoot(Page)"/> 的区别只在于是压栈还是换根：
-    /// 详情页压栈（侧栏高亮留在原来的根），侧栏项才换根。
+    /// 详情页压栈后可以返回上一页。点击侧栏项时用 <see cref="NavigateRoot(Page)"/> 换根。
     /// </remarks>
     void Navigate(Page page);
 
@@ -126,13 +125,7 @@ public interface INavigationService : INotifyPropertyChanged
     /// <summary>当前页。</summary>
     Page? Current { get; }
 
-    /// <summary>
-    /// 根页：侧栏该高亮的那一项。**栈底即根**（栈空时就是当前页）。
-    /// </summary>
-    /// <remarks>
-    /// 从「我喜欢的」点进一个歌单详情时，<see cref="Current"/> 是详情页、<see cref="Root"/>
-    /// 仍是「我喜欢的」—— 侧栏要跟着高亮的是后者。
-    /// </remarks>
+    /// <summary>返回栈底的页面。栈为空时等于当前页。</summary>
     Page? Root { get; }
 
     /// <summary>回到上一个页面。栈空时什么都不做。</summary>

@@ -173,27 +173,18 @@ public sealed partial class SidebarShortcutsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSignedIn));
     }
 
-    /// <summary>同步顶部宫格的选中态，返回是否有项命中高亮。</summary>
-    public bool SetActiveSelection(string? featureKey, long? artistId)
+    /// <summary>同步顶部宫格的选中态，未命中时清除高亮。</summary>
+    public void SetActiveSelection(string? featureKey, long? artistId)
     {
         _activeFeatureKey = featureKey;
         _activeArtistId = artistId;
 
-        var matched = false;
         foreach (var item in VisibleShortcuts)
         {
-            var selected = (item.IsFeature && featureKey is not null &&
-                            string.Equals(item.FeatureKey, featureKey, StringComparison.OrdinalIgnoreCase))
-                           || (item.IsArtist && artistId is { } id && item.ArtistId == id);
-
-            item.IsSelected = selected;
-            if (selected)
-            {
-                matched = true;
-            }
+            item.IsSelected = (item.IsFeature && featureKey is not null &&
+                string.Equals(item.FeatureKey, featureKey, StringComparison.OrdinalIgnoreCase))
+                || (item.IsArtist && artistId is { } id && item.ArtistId == id);
         }
-
-        return matched;
     }
 
     /// <summary>检查某项是否已被固定。</summary>

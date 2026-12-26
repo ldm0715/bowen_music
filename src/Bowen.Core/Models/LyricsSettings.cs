@@ -150,8 +150,8 @@ public sealed record LyricsSettings
     /// <summary>视口边缘模糊范围上限，占视口高度的比例。</summary>
     public const double MaximumEdgeBlurRatio = 0.5;
 
-    /// <summary>默认让视口上下各 20% 的范围逐渐模糊。</summary>
-    public const double DefaultEdgeBlurRatio = 0.2;
+    /// <summary>默认让视口上下各 30% 的范围逐渐模糊。</summary>
+    public const double DefaultEdgeBlurRatio = 0.3;
 
     /// <summary>封面模糊背景的黑色暗度下限。</summary>
     public const double MinimumCoverBlurDim = 0;
@@ -301,7 +301,7 @@ public sealed record LyricsSettings
     public double TranslationLineGap { get; set; } = DefaultTranslationLineGap;
 
     /// <summary>
-    /// 视口边缘模糊范围，占视口高度的比例，0–0.5；默认 0.2。
+    /// 视口边缘模糊范围，占视口高度的比例，0–0.5；默认 0.3。
     /// </summary>
     /// <remarks>
     /// 歌词在视口中部保持清晰，越靠近上下边缘越模糊；0 表示不按边缘模糊。
