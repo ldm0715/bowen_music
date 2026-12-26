@@ -43,6 +43,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.True(loaded.ShowTranslation);
         Assert.Equal(string.Empty, loaded.MiniPlayerFontFamily);
         Assert.Equal(LyricsSettings.DefaultFontSize, loaded.FontSize);
+        Assert.Equal(1.2, loaded.MaximizedFontScale);
         Assert.Equal(LyricsAlignment.Left, loaded.Alignment);
         Assert.Equal(LyricsPageLayout.Default, loaded.PageLayout);
         Assert.Equal(LyricsSettings.DefaultHighlightColor, loaded.HighlightColorArgb);
@@ -86,6 +87,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
             FontFamily = "Microsoft YaHei UI",
             MiniPlayerFontFamily = "SimSun",
             FontSize = 56,
+            MaximizedFontScale = 1.25,
             Alignment = LyricsAlignment.Center,
             PageLayout = LyricsPageLayout.AppleMusic,
             HighlightColorArgb = 0xFF4D9CFF,
@@ -125,6 +127,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.Equal("Microsoft YaHei UI", loaded.FontFamily);
         Assert.Equal("SimSun", loaded.MiniPlayerFontFamily);
         Assert.Equal(56d, loaded.FontSize);
+        Assert.Equal(1.25, loaded.MaximizedFontScale);
         Assert.Equal(LyricsAlignment.Center, loaded.Alignment);
         Assert.Equal(LyricsPageLayout.AppleMusic, loaded.PageLayout);
         Assert.Equal(0xFF4D9CFFu, loaded.HighlightColorArgb);
@@ -169,6 +172,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         Assert.Contains("\"ShowTranslation\"", json, StringComparison.Ordinal);
         Assert.Contains("\"MiniPlayerFontFamily\"", json, StringComparison.Ordinal);
         Assert.Contains("\"FontSize\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"MaximizedFontScale\"", json, StringComparison.Ordinal);
         Assert.Contains("\"Alignment\"", json, StringComparison.Ordinal);
         Assert.Contains("\"PageLayout\"", json, StringComparison.Ordinal);
         Assert.Contains("\"HighlightColorArgb\"", json, StringComparison.Ordinal);
@@ -220,6 +224,7 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         var loaded = NewStore().Load();
 
         Assert.Equal(LyricsSettings.DefaultFontSize, loaded.FontSize);
+        Assert.Equal(LyricsSettings.DefaultMaximizedFontScale, loaded.MaximizedFontScale);
         Assert.Equal(LyricsAlignment.Left, loaded.Alignment);
         Assert.Equal(LyricsPageLayout.Default, loaded.PageLayout);
         Assert.Equal(LyricsSettings.DefaultHighlightColor, loaded.HighlightColorArgb);
@@ -302,6 +307,37 @@ public sealed class LyricsSettingsStoreTests : IDisposable
         NewStore().Save(new LyricsSettings { FontSize = stored });
 
         Assert.Equal(expected, NewStore().Load().FontSize);
+    }
+
+    [Theory]
+    [InlineData(0.8, 1)]
+    [InlineData(1, 1)]
+    [InlineData(1.35, 1.35)]
+    [InlineData(1.75, 1.75)]
+    [InlineData(2, 2)]
+    [InlineData(2.1, 2)]
+    [InlineData(double.NaN, LyricsSettings.DefaultMaximizedFontScale)]
+    public void MaximizedFontScale_IsNormalizedIndependently(double stored, double expected)
+    {
+        NewStore().Save(new LyricsSettings { FontSize = 42, MaximizedFontScale = stored, FullscreenFontSize = 72 });
+
+        var loaded = NewStore().Load();
+        Assert.Equal(expected, loaded.MaximizedFontScale);
+        Assert.Equal(42, loaded.FontSize);
+        Assert.Equal(72, loaded.FullscreenFontSize);
+    }
+
+    [Theory]
+    [InlineData(48, 1.2, 58)]
+    [InlineData(50, 1.15, 58)]
+    [InlineData(50, 1.25, 63)]
+    [InlineData(48.5, 1, 48.5)]
+    [InlineData(80, 1.4, 112)]
+    [InlineData(48, 2, 96)]
+    [InlineData(80, 2, 160)]
+    public void MaximizedFontSize_ScalesFromBaseSize(double size, double scale, double expected)
+    {
+        Assert.Equal(expected, LyricsSettings.GetMaximizedFontSize(size, scale));
     }
 
     [Theory]

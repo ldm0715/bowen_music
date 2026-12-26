@@ -158,6 +158,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private const int CassetteTickCount = 24;
     private readonly SolidColorBrush _cassetteTickBrush = new(Color.FromArgb(0x70, 0x6B, 0x72, 0x78));
     private bool? _fullscreen;
+    private double _appliedFontSize;
     private readonly ILogger<LyricsPage> _logger;
     private readonly BackgroundImageStore _backgroundImages;
     private readonly IClipboardService _clipboard;
@@ -693,6 +694,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
                 _layoutPending = false;
                 UpdateLayoutSizing();
             }
+            else ApplyLyricsFontSize();
             UpdatePause();
             _pointerTimer.Start();
             UpdatePointerLocation();
@@ -1830,8 +1832,9 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         try
         {
             if (args.DidPresenterChange && _fullscreen != _window.IsLyricsFullscreen) SyncFullscreen();
+            else if (args.DidPresenterChange || args.DidSizeChange) ApplyLyricsFontSize();
         }
-        catch (Exception exception) { _logger.LogError(exception, "同步歌词全屏状态失败"); }
+        catch (Exception exception) { _logger.LogError(exception, "同步歌词窗口状态失败"); }
     }
 
     private void SyncFullscreen()
@@ -3237,6 +3240,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
                 : LyricsSettings.MaximumFontSize;
             LyricsFontSizeSlider.Value = activeFontSize;
             LyricsFontSizeValue.Text = ((int)Math.Round(activeFontSize)).ToString();
+            LyricsFontSizeLabel.Text = fullscreenStyle ? "全屏字号" : "基础字号";
+            MaximizedFontScalePanel.Visibility = _window.IsLyricsFullscreen ? Visibility.Collapsed : Visibility.Visible;
+            var scalePercent = Math.Round(Lyrics.MaximizedFontScale * 100);
+            MaximizedFontScaleSlider.Value = scalePercent;
+            MaximizedFontScaleValue.Text = $"{scalePercent}%（{Lyrics.MaximizedFontSize}）";
             LyricsLineGapSlider.Value = activeLineGap;
             LyricsLineGapValue.Text = ((int)Math.Round(activeLineGap)).ToString();
             LyricsTranslationSyncToggle.IsOn = Lyrics.SyncTranslationHighlight;
@@ -3294,8 +3302,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         };
         SummaryCoverBackgroundText.Text = $"{coverText} · {backgroundText}";
 
-        var activeFontSize = IsFullscreenStyleActive ? Lyrics.FullscreenFontSize : Lyrics.FontSize;
-        SummaryFontColorText.Text = $"{(int)Math.Round(activeFontSize)}";
+        SummaryFontColorText.Text = Math.Round(EffectiveFontSize).ToString();
 
         var alignText = Lyrics.Alignment switch
         {
@@ -3596,6 +3603,12 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             Lyrics.SetFontSize(args.NewValue);
     }
 
+    private void OnMaximizedFontScaleChanged(object sender, RangeBaseValueChangedEventArgs args)
+    {
+        if (_syncingAppearance || !_appearanceOpen) return;
+        Lyrics.SetMaximizedFontScale(args.NewValue / 100);
+    }
+
     private void OnLyricsLineGapChanged(object sender, RangeBaseValueChangedEventArgs args)
     {
         if (_syncingAppearance || !_appearanceOpen) return;
@@ -3679,6 +3692,12 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             Lyrics.SetFullscreenFontSize(LyricsSettings.DefaultFullscreenFontSize);
         else
             Lyrics.SetFontSize(LyricsSettings.DefaultFontSize);
+    }
+
+    private void OnResetMaximizedFontScaleClick(object sender, RoutedEventArgs args)
+    {
+        if (!_appearanceOpen) return;
+        Lyrics.SetMaximizedFontScale(LyricsSettings.DefaultMaximizedFontScale);
     }
 
     private void OnResetLineGapClick(object sender, RoutedEventArgs args)
@@ -4107,11 +4126,32 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private static Color ToColor(uint argb) => Color.FromArgb(
         (byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
 
+    private double EffectiveFontSize
+    {
+        get
+        {
+            if (_window.IsLyricsFullscreen)
+                return Lyrics.UseFullscreenStyle ? Lyrics.FullscreenFontSize : Lyrics.FontSize;
+
+            return _window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized }
+                ? Lyrics.MaximizedFontSize
+                : Lyrics.FontSize;
+        }
+    }
+
+    private void ApplyLyricsFontSize()
+    {
+        var fontSize = EffectiveFontSize;
+        if (_appliedFontSize == fontSize) return;
+        _appliedFontSize = fontSize;
+        _canvas.SetFontSize(fontSize);
+        if (_appearanceOpen) SummaryFontColorText.Text = Math.Round(fontSize).ToString();
+    }
+
     /// <summary>把当前外观偏好下发给 Win2D 画布。</summary>
     private void ApplyLyricsAppearance()
     {
         var fullscreenStyle = IsFullscreenStyleActive;
-        var fontSize = fullscreenStyle ? Lyrics.FullscreenFontSize : Lyrics.FontSize;
         var lineGap = fullscreenStyle ? Lyrics.FullscreenLineGap : Lyrics.LineGap;
         var horizontalOffset = fullscreenStyle ? Lyrics.FullscreenHorizontalOffsetPercent : Lyrics.HorizontalOffsetPercent;
         var verticalOffset = fullscreenStyle ? Lyrics.FullscreenVerticalOffsetPercent : Lyrics.VerticalOffsetPercent;
@@ -4119,7 +4159,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             ? LyricsAlignment.Center
             : Lyrics.Alignment;
 
-        _canvas.SetFontSize(fontSize);
+        ApplyLyricsFontSize();
         _canvas.SetFontFamily(Lyrics.FontFamily);
         _canvas.SetLineGap(lineGap);
         _canvas.SetSyncTranslationHighlight(Lyrics.SyncTranslationHighlight);
@@ -4227,6 +4267,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
         if (args.PropertyName is nameof(LyricsViewModel.FontFamily)
             or nameof(LyricsViewModel.FontSize)
+            or nameof(LyricsViewModel.MaximizedFontScale)
             or nameof(LyricsViewModel.Alignment)
             or nameof(LyricsViewModel.HighlightColorArgb)
             or nameof(LyricsViewModel.LineGap)

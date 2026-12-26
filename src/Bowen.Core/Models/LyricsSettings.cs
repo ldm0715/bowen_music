@@ -108,14 +108,19 @@ public sealed record LyricsSettings
     /// </remarks>
     public string MiniPlayerFontFamily { get; set; } = string.Empty;
 
-    /// <summary>全屏歌词字号下限（DIP）。</summary>
+    /// <summary>歌词基础字号下限（DIP）。</summary>
     public const double MinimumFontSize = 24;
 
-    /// <summary>全屏歌词字号上限（DIP）。</summary>
+    /// <summary>歌词基础字号上限（DIP）。</summary>
     public const double MaximumFontSize = 80;
 
-    /// <summary>全屏歌词默认字号（DIP）。</summary>
+    /// <summary>歌词默认基础字号（DIP）。</summary>
     public const double DefaultFontSize = 48;
+
+    public const double MinimumMaximizedFontScale = 1;
+    public const double MaximumMaximizedFontScale = 2;
+    public const double DefaultMaximizedFontScale = 1.2;
+    public const double MaximumMaximizedFontSize = MaximumFontSize * MaximumMaximizedFontScale;
 
     /// <summary>行距下限（DIP）。0 表示只保留文本自身行高。</summary>
     public const double MinimumLineGap = 0;
@@ -270,8 +275,11 @@ public sealed record LyricsSettings
         (0xFF37D67A, "绿色"), (0xFFFF4D4F, "红色"),
     ];
 
-    /// <summary>全屏歌词字号，DIP。</summary>
+    /// <summary>歌词基础字号，DIP。</summary>
     public double FontSize { get; set; } = DefaultFontSize;
+
+    /// <summary>仅在窗口最大化时应用的字号倍率。</summary>
+    public double MaximizedFontScale { get; set; } = DefaultMaximizedFontScale;
 
     /// <summary>全屏歌词的横向对齐方式。</summary>
     public LyricsAlignment Alignment { get; set; } = LyricsAlignment.Left;
@@ -428,6 +436,18 @@ public sealed record LyricsSettings
     /// <summary>默认设置：显示译文、跟随系统字体、白色高亮。</summary>
     public static LyricsSettings Default { get; } = new();
 
+    public static double NormalizeMaximizedFontScale(double scale) => double.IsFinite(scale)
+        ? Math.Clamp(scale, MinimumMaximizedFontScale, MaximumMaximizedFontScale)
+        : DefaultMaximizedFontScale;
+
+    /// <summary>最大化时按基础字号计算，关闭放大时保留原值。</summary>
+    public static double GetMaximizedFontSize(double fontSize, double scale)
+    {
+        // 用十进制保留百分比的精度，确保 50 的 115% 按 57.5 舍入。
+        if (scale == 1) return fontSize;
+        return (double)Math.Round((decimal)fontSize * (decimal)scale, MidpointRounding.AwayFromZero);
+    }
+
     /// <summary>规范化字体名与数值范围。</summary>
     /// <remarks>
     /// 逐项夹取，不整份退回默认：某一项写坏了，不该把字体、对齐、颜色一起抹掉。
@@ -442,6 +462,8 @@ public sealed record LyricsSettings
         FontSize = double.IsFinite(FontSize) && FontSize > 0
             ? Math.Clamp(FontSize, MinimumFontSize, MaximumFontSize)
             : DefaultFontSize,
+
+        MaximizedFontScale = NormalizeMaximizedFontScale(MaximizedFontScale),
 
         LineGap = double.IsFinite(LineGap)
             ? Math.Clamp(LineGap, MinimumLineGap, MaximumLineGap)

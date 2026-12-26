@@ -85,6 +85,7 @@ public sealed partial class LyricsViewModel : ObservableObject
         FontFamily = loaded.FontFamily;
         MiniPlayerFontFamily = loaded.MiniPlayerFontFamily;
         FontSize = loaded.FontSize;
+        MaximizedFontScale = loaded.MaximizedFontScale;
         Alignment = loaded.Alignment;
         HighlightColorArgb = loaded.HighlightColorArgb;
         LineGap = loaded.LineGap;
@@ -189,8 +190,12 @@ public sealed partial class LyricsViewModel : ObservableObject
     /// </remarks>
     public string MiniPlayerFontFamily { get; private set; } = string.Empty;
 
-    /// <summary>全屏歌词字号，DIP。</summary>
+    /// <summary>歌词基础字号，DIP。</summary>
     public double FontSize { get; private set; } = LyricsSettings.DefaultFontSize;
+
+    public double MaximizedFontScale { get; private set; } = LyricsSettings.DefaultMaximizedFontScale;
+
+    public double MaximizedFontSize => LyricsSettings.GetMaximizedFontSize(FontSize, MaximizedFontScale);
 
     /// <summary>全屏歌词的横向对齐方式。</summary>
     public LyricsAlignment Alignment { get; private set; } = LyricsAlignment.Left;
@@ -391,6 +396,16 @@ public sealed partial class LyricsViewModel : ObservableObject
 
         FontSize = fontSize;
         OnPropertyChanged(nameof(FontSize));
+        Persist();
+    }
+
+    public void SetMaximizedFontScale(double scale)
+    {
+        scale = LyricsSettings.NormalizeMaximizedFontScale(scale);
+        if (Math.Abs(MaximizedFontScale - scale) < 0.001) return;
+
+        MaximizedFontScale = scale;
+        OnPropertyChanged(nameof(MaximizedFontScale));
         Persist();
     }
 
@@ -976,6 +991,7 @@ public sealed partial class LyricsViewModel : ObservableObject
         FontFamily = FontFamily,
         MiniPlayerFontFamily = MiniPlayerFontFamily,
         FontSize = FontSize,
+        MaximizedFontScale = MaximizedFontScale,
         Alignment = Alignment,
         HighlightColorArgb = HighlightColorArgb,
         LineGap = LineGap,

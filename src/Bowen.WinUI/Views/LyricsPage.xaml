@@ -2392,7 +2392,7 @@
                                             <StackPanel Spacing="6">
                                                 <Grid>
                                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                        <TextBlock Text="字体大小" FontSize="{StaticResource FontSizeBody}"
+                                                        <TextBlock x:Name="LyricsFontSizeLabel" Text="基础字号" FontSize="{StaticResource FontSizeBody}"
                                                             Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                                         <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetFontSizeClick"
                                                             AutomationProperties.Name="恢复默认字号" ToolTipService.ToolTip="恢复默认字号">
@@ -2414,6 +2414,24 @@
                                                         ValueChanged="OnLyricsFontSizeChanged" AutomationProperties.Name="歌词字号" />
                                                     <TextBlock Grid.Column="2" Text="A+" Style="{StaticResource LyricsValueTextStyle}" />
                                                 </Grid>
+                                            </StackPanel>
+
+                                            <StackPanel x:Name="MaximizedFontScalePanel" Spacing="6">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <TextBlock Text="最大化字号" FontSize="{StaticResource FontSizeBody}"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Style="{StaticResource LyricsResetButtonStyle}" Click="OnResetMaximizedFontScaleClick"
+                                                            AutomationProperties.Name="恢复默认最大化字号倍率" ToolTipService.ToolTip="恢复默认最大化字号倍率">
+                                                            <controls:Icon Data="{StaticResource IconRefresh}" Size="{StaticResource SizeIconSm}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="MaximizedFontScaleValue" HorizontalAlignment="Right"
+                                                        Style="{StaticResource LyricsValueTextStyle}" />
+                                                </Grid>
+                                                <Slider x:Name="MaximizedFontScaleSlider" Minimum="100" Maximum="200"
+                                                    StepFrequency="5" SmallChange="5" LargeChange="10" Style="{StaticResource LyricsSliderStyle}"
+                                                    ValueChanged="OnMaximizedFontScaleChanged" AutomationProperties.Name="窗口最大化时的歌词字号百分比" />
                                             </StackPanel>
 
                                             <StackPanel Spacing="6">

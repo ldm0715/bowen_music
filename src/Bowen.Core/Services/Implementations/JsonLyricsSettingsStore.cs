@@ -56,6 +56,7 @@ public sealed class JsonLyricsSettingsStore : ILyricsSettingsStore
             loaded = loaded with
             {
                 FontSize = Has("FontSize") ? loaded.FontSize : LyricsSettings.DefaultFontSize,
+                MaximizedFontScale = Has("MaximizedFontScale") ? loaded.MaximizedFontScale : LyricsSettings.DefaultMaximizedFontScale,
                 Alignment = Has("Alignment") ? loaded.Alignment : LyricsAlignment.Left,
                 HighlightColorArgb = Has("HighlightColorArgb") ? loaded.HighlightColorArgb : LyricsSettings.DefaultHighlightColor,
                 LineGap = Has("LineGap") ? loaded.LineGap : LyricsSettings.DefaultLineGap,
