@@ -2247,13 +2247,17 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void OnMoreFlyoutOpening(object? sender, object e)
     {
         _moreFlyoutOpen = true;
-        MoreMenu.Initialize();
-
-        // ShowChrome 内部会调 ScheduleChromeHide，而后者见 _moreFlyoutOpen 为真就停表返回。
         ShowChrome();
+        PrepareMoreMenu(MoreMenu);
+    }
 
-        // popup 还没建出来时只能先设内容那层；presenter 的底色等 Opened 再补。
-        ApplyFlyoutTheme(MoreMenu);
+    private void PrepareMoreMenu(TrackActionsMenu menu, FrameworkElement? content = null)
+    {
+        content ??= menu;
+        ApplyFlyoutTheme(content);
+        menu.Initialize();
+        // 首次定位前测量当前曲目的操作项，切到歌单选择页后仍可按内容调整大小。
+        content.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
     }
 
     private void OnMoreFlyoutOpened(object? sender, object e) => ApplyFlyoutTheme(MoreMenu);
@@ -2297,8 +2301,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void OnAppleMoreFlyoutOpening(object? sender, object e)
     {
         _moreFlyoutOpen = true;
-        AppleMoreMenu.Initialize();
-        ApplyFlyoutTheme(AppleMoreMenu);
+        _chromeTimer.Stop();
+        PrepareMoreMenu(AppleMoreMenu);
     }
 
     private void OnAppleMoreFlyoutOpened(object? sender, object e) => ApplyFlyoutTheme(AppleMoreMenu);
@@ -2316,11 +2320,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     {
         _moreFlyoutOpen = true;
         FullscreenQualityHost.Visibility = Visibility.Collapsed;
-        FullscreenMoreMenu.Initialize();
         var hasLyrics = !Lyrics.Document.IsEmpty && !Lyrics.IsLoading;
         FullscreenMakePosterButton.IsEnabled = hasLyrics;
         ShowChrome();
-        ApplyFlyoutTheme(FullscreenMorePanel);
+        PrepareMoreMenu(FullscreenMoreMenu, FullscreenMorePanel);
     }
 
     private void OnFullscreenMoreFlyoutOpened(object? sender, object e) => ApplyFlyoutTheme(FullscreenMorePanel);

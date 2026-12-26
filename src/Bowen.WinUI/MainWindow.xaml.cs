@@ -157,6 +157,9 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// </remarks>
     private bool _exitRequested;
 
+    private bool _captionRefreshPending;
+    private nint _captionInputWindow;
+
     /// <summary>
     /// 本次托盘命令要求收起菜单（目前只有「设置」）。
     /// </summary>
@@ -348,6 +351,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         Activated += (_, args) =>
         {
             if (args.WindowActivationState == WindowActivationState.Deactivated) DismissSearchUi();
+            else if (_captionRefreshPending) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, RefreshCaptionHover);
         };
 
         // 先同步保存的档位，再订阅选择事件，避免初始化时把设置改成第一个选项。
@@ -1122,8 +1126,64 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         args.Cancel = true;
 
-        // 隐藏而不是最小化：最小化会在任务栏留一个按钮，那就不是「到托盘」了。
+        // 标题栏输入可能由子窗口接收，隐藏后就无法再从鼠标位置找到它。
+        _captionInputWindow = NativeMethods.GetCursorPos(out var point) ? GetCaptionInputWindow(point) : 0;
         AppWindow.Hide();
+    }
+
+    private nint GetCaptionInputWindow(NativeMethods.NativePoint point)
+    {
+        if (IsLyricsFullscreen) return 0;
+        var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        var target = NativeMethods.WindowFromPoint(point);
+        if (target == 0 || NativeMethods.GetAncestor(target, NativeMethods.GaRoot) != handle) return 0;
+        if (!NativeMethods.ScreenToClient(handle, ref point)) return 0;
+
+        try
+        {
+            var source = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+            foreach (var kind in CaptionButtonKinds)
+            {
+                foreach (var rect in source.GetRegionRects(kind))
+                {
+                    if (point.X >= rect.X && point.X < rect.X + rect.Width
+                        && point.Y >= rect.Y && point.Y < rect.Y + rect.Height) return target;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"读取标题栏按钮位置失败：{ex.Message}");
+        }
+        return 0;
+    }
+
+    private void RefreshCaptionHover()
+    {
+        if (!_captionRefreshPending || _closed || !AppWindow.IsVisible || IsMinimized) return;
+        var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        if (NativeMethods.GetForegroundWindow() != handle) return;
+
+        _captionRefreshPending = false;
+        var input = _captionInputWindow;
+        _captionInputWindow = 0;
+        if (IsLyricsFullscreen || _hiddenCaptionPresenter is not null || NativeMethods.GetCapture() != 0) return;
+        if (!NativeMethods.GetCursorPos(out var point) || GetCaptionInputWindow(point) != 0) return;
+
+        // 只更新本窗口的指针状态，不移动系统光标，也不改变键盘焦点。
+        if (input != 0 && input != handle && NativeMethods.GetAncestor(input, NativeMethods.GaRoot) == handle)
+            RefreshCaptionPointer(input, point);
+        RefreshCaptionPointer(handle, point);
+    }
+
+    private static void RefreshCaptionPointer(nint window, NativeMethods.NativePoint point)
+    {
+        var underPointer = NativeMethods.WindowFromPoint(point) == window;
+        if (!NativeMethods.ScreenToClient(window, ref point)) return;
+        var coordinates = (point.X & 0xffff) | (point.Y << 16);
+        NativeMethods.SendMessage(window, NativeMethods.WmMouseMove, 0, coordinates);
+        if (!underPointer) NativeMethods.SendMessage(window, NativeMethods.WmMouseLeave, 0, 0);
+        NativeMethods.SendMessage(window, NativeMethods.WmNcMouseLeave, 0, 0);
     }
 
     /// <summary>托盘菜单的「退出」。结束进程只走这一条路，重启也从这里收尾。</summary>
@@ -1232,8 +1292,8 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     [RelayCommand]
     private void ShowMainWindow()
     {
+        if (!AppWindow.IsVisible) _captionRefreshPending = true;
         AppWindow.Show(activateWindow: true);
-
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
         if (NativeMethods.IsIconic(handle))
@@ -1243,6 +1303,8 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         NativeMethods.SetForegroundWindow(handle);
         Activate();
+        // 已激活的窗口可能不再触发 Activated，两个入口共用一次刷新。
+        if (_captionRefreshPending) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, RefreshCaptionHover);
     }
 
     /// <summary>播放操作只执行命令，保持托盘菜单打开，便于连续切歌或暂停。</summary>

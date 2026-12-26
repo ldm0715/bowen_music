@@ -104,10 +104,11 @@ public sealed partial class TrackActionsMenu : UserControl
         _ => true,
     };
 
-    /// <summary>Flyout 打开时调：拉一次喜欢状态。</summary>
+    /// <summary>定位弹层前同步两面的显隐，仅曲目行菜单需要刷新喜欢状态。</summary>
     public void Initialize()
     {
-        if (ViewModel is { } viewModel)
+        Bindings.Update();
+        if (Scope == TrackMenuScope.Row && ViewModel is { } viewModel)
         {
             _ = viewModel.InitializeAsync();
         }

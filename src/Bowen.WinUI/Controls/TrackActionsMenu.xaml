@@ -42,6 +42,15 @@
             ScrollViewer.VerticalScrollBarVisibility="Disabled"
             ScrollViewer.VerticalScrollMode="Disabled"
             Visibility="{x:Bind local:Formats.VisibleWhenFalse(ViewModel.IsPickingPlaylist), Mode=OneWay}">
+            <!-- 操作项最多七行，首次测量时全部排好，避免弹层打开后再按列表尺寸移动。 -->
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel />
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection />
+            </ListView.ItemContainerTransitions>
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                     <Setter Property="MinWidth" Value="0" />

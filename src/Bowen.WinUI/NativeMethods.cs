@@ -338,6 +338,10 @@ internal static class NativeMethods
     /// <summary><c>WM_ERASEBKGND</c>。</summary>
     internal const uint WmEraseBackground = 0x0014;
 
+    internal const uint WmMouseMove = 0x0200;
+    internal const uint WmNcMouseLeave = 0x02A2;
+    internal const uint WmMouseLeave = 0x02A3;
+
     /// <summary>
     /// <c>WM_QUERYENDSESSION</c>：系统正在注销或关机。
     /// </summary>
