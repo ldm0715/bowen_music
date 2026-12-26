@@ -5,6 +5,28 @@ public static class LyricRefreshSchedule
 {
     public static readonly TimeSpan AnimationInterval = TimeSpan.FromSeconds(1.0 / 60);
 
+    // 覆盖一次 50 ms 休眠和播放时钟的速率校正，临近换行时提前恢复高频采样。
+    private static readonly TimeSpan WakeLead = TimeSpan.FromMilliseconds(80);
+
+    public static bool IsTransitionNear(LyricDocument document, int sourceIndex, TimeSpan position, LyricGap? gap)
+    {
+        if (gap is { } pause)
+        {
+            var next = pause.ShowDotsAt(position) ? pause.ScrollStart : pause.End;
+            return next > position && next - position <= WakeLead;
+        }
+
+        var lines = document.Lines;
+        if (sourceIndex < 0 || sourceIndex >= lines.Count) return false;
+        var index = sourceIndex;
+        if (lines[index].Start <= position)
+        {
+            index++;
+            while (index < lines.Count && lines[index].IsTranslation) index++;
+        }
+        return index < lines.Count && lines[index].Start > position && lines[index].Start - position <= WakeLead;
+    }
+
     public static TimeSpan? NextUpdateDelay(LyricDocument document, TimeSpan position, bool playing,
         bool animateHighlight, bool overflowing)
     {

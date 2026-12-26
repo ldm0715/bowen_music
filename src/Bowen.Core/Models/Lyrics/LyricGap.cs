@@ -45,7 +45,9 @@ public readonly record struct LyricGap(int NextLine, TimeSpan Start, TimeSpan En
         return line.End < nextStart ? line.End : line.Start + UntimedLineDuration;
     }
 
-    public bool ShowDotsAt(TimeSpan position) => position < End - ScrollLead;
+    public TimeSpan ScrollStart => End - ScrollLead;
+
+    public bool ShowDotsAt(TimeSpan position) => position < ScrollStart;
 
     public double DotOpacity(int index, TimeSpan position)
     {

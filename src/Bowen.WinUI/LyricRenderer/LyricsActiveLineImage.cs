@@ -11,11 +11,11 @@ namespace Bowen.WinUI.LyricRenderer;
 /// <summary>同一整行排版缓存字形；逐字只更新颜色，长音另用自己的排版做发光、放大与上浮。</summary>
 internal sealed class LyricsActiveLineImage : IDisposable
 {
-    private readonly CanvasRenderTarget _mask, _colors, _result;
+    private readonly CanvasRenderTarget _colors, _result;
     private readonly AlphaMaskEffect _image;
     private readonly GaussianBlurEffect? _lineGlow;
     private readonly Rect _lineGlowBounds;
-    private readonly CanvasLinearGradientBrush[] _brushes;
+    private readonly CanvasLinearGradientBrush? _sweep;
     private readonly double[] _progress;
     private readonly List<(int Glyph, CanvasRenderTarget Image, GaussianBlurEffect Glow, Rect Bounds,
         LyricsLongSyllable Syllable)> _glows = [];
@@ -27,7 +27,7 @@ internal sealed class LyricsActiveLineImage : IDisposable
     private bool _painted;
 
     public LyricsActiveLineImage(CanvasDevice device, LyricsLineLayout line, LyricsRenderSettings settings,
-        Color played, Color unplayed, float dpi, bool wordByWord)
+        Color played, Color unplayed, float dpi)
     {
         Dpi = dpi;
         _settings = settings;
@@ -36,12 +36,9 @@ internal sealed class LyricsActiveLineImage : IDisposable
         _featherRatio = settings.SweepFeatherRatio;
         var mask = line.GlyphMask ?? throw new InvalidOperationException("歌词行必须先建立共同字形遮罩");
         _bounds = mask.Bounds;
-        var left = _bounds.Left;
-        var top = _bounds.Top;
-        _mask = mask.Mask;
         _colors = mask.CreateTarget();
         _result = mask.CreateTarget();
-        _image = new AlphaMaskEffect { Source = _colors, AlphaMask = _mask };
+        _image = new AlphaMaskEffect { Source = _colors, AlphaMask = mask.Mask };
         if (settings.ActiveLineLiftEnabled && settings.ActiveLineGlowOpacity > 0.01f)
         {
             _lineGlow = new GaussianBlurEffect
@@ -62,52 +59,54 @@ internal sealed class LyricsActiveLineImage : IDisposable
         }
         _lineLeft = double.IsFinite(lineLeft) ? lineLeft : _bounds.X;
         _lineWidth = double.IsFinite(lineRight) ? Math.Max(0, lineRight - lineLeft) : _bounds.Width;
-        _brushes = new CanvasLinearGradientBrush[line.Glyphs.Length];
-        _progress = new double[_brushes.Length];
+        _progress = new double[line.Glyphs.Length];
         Array.Fill(_progress, double.NaN);
-        for (var index = 0; index < _brushes.Length; index++)
-            _brushes[index] = new CanvasLinearGradientBrush(device, played, unplayed);
-        if (!wordByWord || line.LongSyllables.Length == 0) return;
-        // 发光来自完整行中相同的文字像素，不再单独排版/重画长音文字。
-        using var glowColor = new CanvasRenderTarget(device, (float)_bounds.Width, (float)_bounds.Height, dpi);
-        using (var session = glowColor.CreateDrawingSession()) session.Clear(played);
-        var fullGlowImage = new AlphaMaskEffect { Source = glowColor, AlphaMask = _mask };
-        try
-        {
-            foreach (var syllable in line.LongSyllables)
-            {
-                var glyphIndex = Array.FindIndex(line.Glyphs, glyph => glyph.Start == syllable.CharStart);
-                var region = syllable.Bounds;
-                var cropped = new CanvasRenderTarget(device, (float)Math.Max(1, region.Width),
-                    (float)Math.Max(1, region.Height), dpi);
-                using (var session = cropped.CreateDrawingSession())
-                {
-                    session.Clear(Color.FromArgb(0, 0, 0, 0));
-                    session.DrawImage(fullGlowImage, (float)(left - region.X), (float)(top - region.Y));
-                }
-                var glow = new GaussianBlurEffect
-                {
-                    Source = cropped,
-                    BlurAmount = (float)(settings.BaseFontSize * settings.LongSyllableGlowRatio),
-                    BorderMode = EffectBorderMode.Soft,
-                    CacheOutput = true,
-                };
-                // 长音字单独排版绘制，扫色画刷挂在这份排版上。
-                syllable.Brush ??= new CanvasLinearGradientBrush(device, played, unplayed);
-                syllable.Layout.SetBrush(0, syllable.CharCount, syllable.Brush);
-                // Soft 边界的模糊输出会向四周扩出约 3 倍模糊半径；图层必须按这个范围开，
-                // 只按字形矩形裁会把光晕切掉，只剩框内一团色块。
-                _glows.Add((glyphIndex, cropped, glow,
-                    glow.GetBounds(device, Matrix3x2.Identity), syllable));
-            }
-        }
-        finally { fullGlowImage.Dispose(); }
+        if (_progress.Length > 0) _sweep = new CanvasLinearGradientBrush(device, played, unplayed);
     }
 
     public float Dpi { get; }
 
-    public void Draw(CanvasDrawingSession session, LyricLine text, LyricsLineLayout line,
-        TimeSpan position, bool wordByWord, double? lineProgress = null)
+    private void PrepareNextGlow(LyricsLineLayout line)
+    {
+        // 首次扫色前复用颜色层裁出长音字，避免为发光另分配一张整行纹理。
+        if (_glows.Count == 0)
+        {
+            using var paint = _colors.CreateDrawingSession();
+            paint.Clear(_played);
+        }
+        var device = line.GlyphMask!.Device;
+        var syllable = line.LongSyllables[_glows.Count];
+        var glyphIndex = Array.IndexOf(line.Glyphs, syllable.Glyph);
+        var region = syllable.Bounds;
+        var cropped = new CanvasRenderTarget(device, (float)Math.Max(1, region.Width),
+            (float)Math.Max(1, region.Height), Dpi);
+        using (var session = cropped.CreateDrawingSession())
+        {
+            session.Clear(Color.FromArgb(0, 0, 0, 0));
+            session.DrawImage(_image, (float)(_bounds.Left - region.X), (float)(_bounds.Top - region.Y));
+        }
+        var glow = new GaussianBlurEffect
+        {
+            Source = cropped,
+            BlurAmount = (float)(_settings.BaseFontSize * _settings.LongSyllableGlowRatio),
+            BorderMode = EffectBorderMode.Soft,
+            CacheOutput = true,
+        };
+        syllable.Brush ??= new CanvasLinearGradientBrush(device, _played, _unplayed);
+        syllable.Layout.SetBrush(0, syllable.CharCount, syllable.Brush);
+        _glows.Add((glyphIndex, cropped, glow, glow.GetBounds(device, Matrix3x2.Identity), syllable));
+    }
+
+    public bool PrewarmStep(LyricLine text, LyricsLineLayout line, bool wordByWord)
+    {
+        if (_painted) return false;
+        if (_glows.Count < line.LongSyllables.Length) PrepareNextGlow(line);
+        else UpdateImage(text, line, text.Start, wordByWord, text.IsTranslation ? 0 : null);
+        return true;
+    }
+
+    private void UpdateImage(LyricLine text, LyricsLineLayout line, TimeSpan position, bool wordByWord,
+        double? lineProgress)
     {
         var changed = !_painted;
         for (var index = 0; index < line.Glyphs.Length; index++)
@@ -123,10 +122,6 @@ internal sealed class LyricsActiveLineImage : IDisposable
             if (_progress[index] == progress) continue;
             _progress[index] = progress;
             changed = true;
-            var feather = Math.Max(1, glyph.Bounds.Width * _featherRatio);
-            var edge = glyph.Bounds.X - feather / 2 + progress * (glyph.Bounds.Width + feather);
-            _brushes[index].StartPoint = new Vector2((float)(edge - feather / 2), 0);
-            _brushes[index].EndPoint = new Vector2((float)(edge + feather / 2), 0);
         }
         if (changed)
         {
@@ -139,8 +134,16 @@ internal sealed class LyricsActiveLineImage : IDisposable
                 for (var index = 0; index < line.Glyphs.Length; index++)
                 {
                     var region = line.Glyphs[index].Bounds;
-                    if (region.Width > 0 && region.Height > 0)
-                        paint.FillRectangle(region, _brushes[index]);
+                    if (region.Width <= 0 || region.Height <= 0) continue;
+                    // 只有扫色边界内的字需要渐变，其余字直接用端点颜色。
+                    var progress = _progress[index];
+                    if (progress <= 0 || progress >= 1)
+                    {
+                        paint.FillRectangle(region, progress <= 0 ? _unplayed : _played);
+                        continue;
+                    }
+                    SetSweep(_sweep!, region, progress);
+                    paint.FillRectangle(region, _sweep!);
                 }
                 // 正在缩放/上浮的长音字由独立排版绘制，先从主纹理里挖掉，避免原位留下重影。
                 // 整个过程都在 changed 里，挖孔集合与当前进度一一对应。
@@ -160,6 +163,14 @@ internal sealed class LyricsActiveLineImage : IDisposable
             }
             _painted = true;
         }
+    }
+
+    public void Draw(CanvasDrawingSession session, LyricLine text, LyricsLineLayout line,
+        TimeSpan position, bool wordByWord, double? lineProgress = null)
+    {
+        // 跳转可能直接命中尚未预热完的行。
+        while (_glows.Count < line.LongSyllables.Length) PrepareNextGlow(line);
+        UpdateImage(text, line, position, wordByWord, lineProgress);
         foreach (var (glyphIndex, _, glow, glowBounds, _) in _glows)
         {
             if (glyphIndex < 0) continue;
@@ -207,15 +218,20 @@ internal sealed class LyricsActiveLineImage : IDisposable
             * Matrix3x2.CreateTranslation(0, (float)lift);
     }
 
+    private void SetSweep(CanvasLinearGradientBrush brush, Rect bounds, double progress)
+    {
+        var feather = Math.Max(1, bounds.Width * _featherRatio);
+        var edge = bounds.X - feather / 2 + progress * (bounds.Width + feather);
+        brush.StartPoint = new Vector2((float)(edge - feather / 2), 0);
+        brush.EndPoint = new Vector2((float)(edge + feather / 2), 0);
+    }
+
     private void DrawLiftedSyllable(CanvasDrawingSession session, LyricsLongSyllable syllable,
         double progress, double pulse)
     {
         if (syllable.Brush is not { } brush) return;
         var bounds = syllable.Bounds;
-        var feather = Math.Max(1, bounds.Width * _featherRatio);
-        var edge = bounds.X - feather / 2 + progress * (bounds.Width + feather);
-        brush.StartPoint = new Vector2((float)(edge - feather / 2), 0);
-        brush.EndPoint = new Vector2((float)(edge + feather / 2), 0);
+        SetSweep(brush, bounds, progress);
         var previous = session.Transform;
         session.Transform = LiftTransform(bounds, pulse) * previous;
         var origin = syllable.Layout.LayoutBounds;
@@ -230,7 +246,7 @@ internal sealed class LyricsActiveLineImage : IDisposable
             glow.Dispose();
             image.Dispose();
         }
-        foreach (var brush in _brushes) brush.Dispose();
+        _sweep?.Dispose();
         _lineGlow?.Dispose();
         _image.Dispose();
         _colors.Dispose();

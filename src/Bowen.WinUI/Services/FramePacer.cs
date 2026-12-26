@@ -25,18 +25,26 @@ internal sealed class FramePacer : IDisposable
     public void Reset() => _deadline = Stopwatch.GetTimestamp();
     public void SetFrameRate(double framesPerSecond) => _frameTicks = Stopwatch.Frequency / framesPerSecond;
 
-    public bool WaitForNextFrame()
+    public bool WaitForNextFrame(bool restartIfLate = false)
     {
         var now = Stopwatch.GetTimestamp();
-        _deadline += _frameTicks;
-        // 长帧之后跳过已经错过的时间槽；不挤占 CPU 补画过时帧。
-        if (_deadline <= now) _deadline += (Math.Floor((now - _deadline) / _frameTicks) + 1) * _frameTicks;
+        _deadline = NextDeadline(_deadline, now, _frameTicks, restartIfLate);
+        if (_deadline == now) return true;
         var dueTime = -(long)Math.Ceiling((_deadline - now) * TimeSpan.TicksPerSecond / Stopwatch.Frequency);
         if (!SetWaitableTimer(_timer, ref dueTime, 0, 0, 0, false))
             throw new Win32Exception(Marshal.GetLastWin32Error(), "无法设置帧计时器");
         var result = WaitForMultipleObjects((uint)_handles.Length, _handles, false, uint.MaxValue);
         if (result == uint.MaxValue) throw new Win32Exception(Marshal.GetLastWin32Error(), "等待帧计时器失败");
         return result == 0;
+    }
+
+    internal static double NextDeadline(double previous, double now, double frameTicks, bool restartIfLate)
+    {
+        var next = previous + frameTicks;
+        if (next > now) return next;
+        // 歌词滚动超时后立即按最新位置绘制，后续帧从此刻重新计时，避免连续补帧。
+        if (restartIfLate) return now;
+        return next + (Math.Floor((now - next) / frameTicks) + 1) * frameTicks;
     }
 
     public void Dispose() => _timer.Dispose();

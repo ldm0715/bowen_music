@@ -16,6 +16,39 @@ public sealed class LyricRefreshScheduleTests
     ], LyricKind.WordByWord);
 
     [Fact]
+    public void TransitionWindow_CoversFirstAndNextLineOnlyNearTheirStarts()
+    {
+        Assert.False(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 0, TimeSpan.FromSeconds(4), null));
+        Assert.True(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 0, TimeSpan.FromSeconds(4.95), null));
+        Assert.False(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 0, TimeSpan.FromSeconds(5), null));
+        Assert.True(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 0, TimeSpan.FromSeconds(19.95), null));
+        Assert.False(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 1, TimeSpan.FromSeconds(20), null));
+        Assert.False(LyricRefreshSchedule.IsTransitionNear(LyricDocument.Empty, -1, TimeSpan.Zero, null));
+    }
+
+    [Fact]
+    public void TransitionWindow_SkipsTranslationTimestamps()
+    {
+        var document = new LyricDocument([
+            new(TimeSpan.Zero, TimeSpan.FromSeconds(4), "one", []),
+            new(TimeSpan.FromSeconds(2), TimeSpan.Zero, "一", []) { IsTranslation = true },
+            new(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4), "two", []),
+        ], LyricKind.LineByLine);
+        Assert.False(LyricRefreshSchedule.IsTransitionNear(document, 0, TimeSpan.FromSeconds(1.95), null));
+        Assert.True(LyricRefreshSchedule.IsTransitionNear(document, 0, TimeSpan.FromSeconds(3.95), null));
+    }
+
+    [Fact]
+    public void TransitionWindow_CoversDotCollapseAndSingingAfterGap()
+    {
+        var gap = new LyricGap(1, TimeSpan.FromSeconds(7.4), TimeSpan.FromSeconds(20));
+        Assert.False(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 0, TimeSpan.FromSeconds(10), gap));
+        Assert.True(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 0, TimeSpan.FromSeconds(19.6), gap));
+        Assert.False(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 0, TimeSpan.FromSeconds(19.7), gap));
+        Assert.True(LyricRefreshSchedule.IsTransitionNear(WordLyrics, 0, TimeSpan.FromSeconds(19.95), gap));
+    }
+
+    [Fact]
     public void EmptyOrPausedLyrics_DoNotWakeTheRenderer()
     {
         Assert.Null(Delay(LyricDocument.Empty, 0));

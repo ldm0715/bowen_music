@@ -285,10 +285,11 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
     }
 
     public bool IsMotionAnimating => _scroll.IsAnimating || _scaleAnimating;
+    public bool IsTransitionNear { get; private set; }
 
     public bool NeedsContinuousFrames(bool playing)
     {
-        if (IsMotionAnimating) return true;
+        if (IsMotionAnimating || (playing && IsTransitionNear)) return true;
         if (_gap.HasValue) return playing && !IsBrowsing && _dotsAnimating;
         var snapshot = _device?.Snapshot;
         if (!playing || IsBrowsing || _document.Kind != LyricKind.WordByWord
@@ -314,6 +315,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         var rebuilt = EnsureLayout();
         if (_device?.Snapshot is not { Count: > 0 } snapshot || _height <= 0)
         {
+            IsTransitionNear = false;
             _gap = null;
             CurrentIndex = -1;
             _scaleAnimating = false;
@@ -337,6 +339,9 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
 
         var previousGap = _gap;
         _gap = IsBrowsing ? null : LyricGap.At(snapshot.Document, current, _position);
+        IsTransitionNear = !IsBrowsing && LyricRefreshSchedule.IsTransitionNear(_document, current, _position, _gap);
+        var start = snapshot.Document.Lines[current].Start;
+        changed |= previousPosition < start && _position >= start;
         changed |= previousGap != _gap;
         var dots = Vector3.Zero;
         var anchor = _gap?.NextLine ?? current;
@@ -416,9 +421,9 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         return changed || rebuilt || _scroll.HasMoved || current != previousIndex || wasBrowsing != IsBrowsing;
     }
 
-    public void Draw(CanvasDrawingSession session)
+    public bool Draw(CanvasDrawingSession session)
     {
-        if (_creator is null || _device?.Snapshot is not { Count: > 0 } snapshot || _height <= 0) return;
+        if (_creator is null || _device?.Snapshot is not { Count: > 0 } snapshot || _height <= 0) return false;
         EnsureMask();
         var hovered = _pointerY.HasValue ? LineIndexAt(_pointerY.Value) : -1;
         // 选中底按「句」铺：鼠标划过原文或译文，整句（原文 + 译文）一起被包住。
@@ -439,9 +444,6 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         var currentUnit = !IsBrowsing && CurrentIndex >= 0 && CurrentIndex < snapshot.Count
             ? snapshot.UnitOfLine[CurrentIndex]
             : -1;
-        var nextUnit = currentUnit >= 0 && currentUnit + 1 < snapshot.UnitTops.Length
-            ? currentUnit + 1
-            : -1;
         var createdResources = false;
         using (session.CreateLayer(_edgeBrush!))
         {
@@ -450,18 +452,17 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
                 var line = snapshot.Lines[index];
                 var top = snapshot.Tops[index] - _scroll.OffsetAt(index);
                 var lineUnit = snapshot.UnitOfLine[index];
-                // 当前句（含同步扫色的译文）与已预热的下一句保留活动层资源，避免译文行每帧被释放重建，
-                // 也避免切到下一句的第一帧冷启动。
-                var keepActive = !IsBrowsing && (lineUnit == currentUnit || lineUnit == nextUnit);
+                // 上一句留到提交后分行释放。连续跳句时仍限制缓存范围。
+                if (line.ActivePrepared && (IsBrowsing || Math.Abs(lineUnit - currentUnit) > 1))
+                    line.ReleaseActiveResources();
                 // 只保留视口附近的纹理；已经播放过的行不会累积整首歌的 GPU 位图和长音缓存。
                 if (top + line.Height < -settings.BaseFontSize || top > _height + settings.BaseFontSize)
                 {
                     var margin = settings.BaseFontSize * settings.ViewportMarginLines;
-                    if (top + line.Height < -margin || top > _height + margin) line.ReleaseDrawingResources();
-                    else if (!keepActive) line.ReleaseActiveResources();
+                    if (line.GlyphMask is not null && (top + line.Height < -margin || top > _height + margin))
+                        line.ReleaseDrawingResources();
                     continue;
                 }
-                if (!keepActive) line.ReleaseActiveResources();
                 createdResources |= EnsurePlainImage(line);
                 var active = !_gap.HasValue && index == CurrentIndex && _position >= snapshot.Document.Lines[index].Start;
                 // 译文紧跟在原文后面，跟着当前句一起扫色，避免被误认成下一句。
@@ -524,11 +525,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             if (_dotOpacities != Vector3.Zero) DrawGapDots(session);
         }
 
-        // 本帧主绘制很轻时，在空闲预算里分步预热下一句和即将进入视口的下沿行，每帧最多做一小步。
-        if (!createdResources && !IsBrowsing && nextUnit >= 0)
-        {
-            PrewarmStep(snapshot, nextUnit);
-        }
+        return createdResources;
     }
 
     private void DrawGapDots(CanvasDrawingSession session)
@@ -696,7 +693,7 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         var text = snapshot.Document.Lines[index];
         var wordByWord = snapshot.Document.Kind == LyricKind.WordByWord;
         var created = EnsureActivePrepared(rendered, text, wordByWord);
-        created |= EnsureActiveImage(rendered, wordByWord);
+        created |= EnsureActiveImage(rendered);
         rendered.ActiveImage!.Draw(session, text, rendered, _position, wordByWord, lineProgress);
         return created;
     }
@@ -709,23 +706,35 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
         return true;
     }
 
-    private bool EnsureActiveImage(LyricsLineLayout rendered, bool wordByWord)
+    private bool EnsureActiveImage(LyricsLineLayout rendered)
     {
         if (rendered.ActiveImage is not null && rendered.ActiveImage.Dpi == _dpi) return false;
         rendered.ActiveImage?.Dispose();
         rendered.ActiveImage = new LyricsActiveLineImage(_creator!, rendered, settings,
-            _played, WithOpacity(_unplayed, settings.InactiveLineOpacity), _dpi, wordByWord);
+            _played, WithOpacity(_unplayed, settings.InactiveLineOpacity), _dpi);
         return true;
     }
 
     /// <summary>
-    /// 在空闲帧里分步预热下一句活动层与即将滚入视口底部的行，每帧最多做一小步。
+    /// 在提交后或静止时，每次只回收一行或准备一项绘制资源。
     /// </summary>
-    private void PrewarmStep(LyricsLayoutSnapshot snapshot, int nextUnit)
+    public void MaintainCache()
     {
+        if (IsBrowsing || _device?.Snapshot is not { Count: > 0 } snapshot || CurrentIndex < 0) return;
+        var currentUnit = snapshot.UnitOfLine[CurrentIndex];
+        for (var i = CurrentIndex - 1; i >= 0 && snapshot.UnitOfLine[i] >= currentUnit - 1; i--)
+        {
+            if (snapshot.UnitOfLine[i] == currentUnit || !snapshot.Lines[i].ActivePrepared) continue;
+            snapshot.Lines[i].ReleaseActiveResources();
+            return;
+        }
+
+        // 前奏期间 CurrentIndex 已指向第一句，先准备它自身。
+        var nextUnit = _position < snapshot.Document.Lines[CurrentIndex].Start ? currentUnit : currentUnit + 1;
+        if (nextUnit >= snapshot.UnitTops.Length) return;
         var wordByWord = snapshot.Document.Kind == LyricKind.WordByWord;
         var margin = settings.BaseFontSize * settings.ViewportMarginLines;
-        for (var index = 0; index < snapshot.Count; index++)
+        for (var index = 0; index < snapshot.Count && snapshot.UnitOfLine[index] <= nextUnit; index++)
         {
             if (snapshot.UnitOfLine[index] != nextUnit) continue;
             var text = snapshot.Document.Lines[index];
@@ -736,7 +745,8 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             if (top + line.Height < -margin || top > _height + margin) continue;
             if (EnsurePlainImage(line)) return;
             if (EnsureActivePrepared(line, text, wordByWord)) return;
-            if (EnsureActiveImage(line, wordByWord)) return;
+            if (EnsureActiveImage(line)) return;
+            if (line.ActiveImage!.PrewarmStep(text, line, wordByWord)) return;
         }
 
         var warmed = 0;
@@ -747,6 +757,8 @@ internal sealed class LyricsRenderer(LyricsRenderSettings settings, ILogger<Lyri
             if (top <= _height + settings.BaseFontSize || top > _height + margin) continue;
             warmed++;
             if (EnsurePlainImage(line)) return;
+            var blurAmount = EdgeBlurAmount(top, line.Height);
+            if (blurAmount > 0 && EnsureBlurredImage(line, blurAmount)) return;
         }
     }
 

@@ -142,12 +142,12 @@ internal sealed class LyricsRenderLoop
                     wokeFromIdle = true;
                 }
                 if (Volatile.Read(ref _paused) != 0) continue;
-                // 刚从休眠醒来时先检查并绘制本帧，避免按旧的 60 Hz 白等一整帧；
-                // 连续动画期间再按当前实际动画状态限帧（滚动 120 Hz，仅扫色 60 Hz）。
+                // 换行前提前提高采样频率，画面没变化时仍跳过提交。
                 if (!wokeFromIdle)
                 {
-                    timer.SetFrameRate(_renderer.IsMotionAnimating ? 120 : 60);
-                    if (!timer.WaitForNextFrame()) break;
+                    var fast = _renderer.IsMotionAnimating || _renderer.IsTransitionNear;
+                    timer.SetFrameRate(fast ? 120 : 60);
+                    if (!timer.WaitForNextFrame(restartIfLate: fast) || _stop.IsCancellationRequested) break;
                     if (Volatile.Read(ref _paused) != 0) continue;
                 }
                 wokeFromIdle = false;
@@ -215,35 +215,54 @@ internal sealed class LyricsRenderLoop
         _renderer.SetDocument(input.Document);
         var commanded = false;
         while (_commands.TryDequeue(out var command)) { command(_renderer); commanded = true; }
+        var previousIndex = _renderer.CurrentIndex;
+        var wasNear = _renderer.IsTransitionNear;
         var changed = _renderer.Update(_clock.Position, _animationClock.Elapsed, _clock.JumpCount);
+        var switched = previousIndex != _renderer.CurrentIndex;
 
         // 换歌：EnsureLayout 已经把旧文档的排版与逐行位图释放掉，再让常驻设备
         // 把这些不再使用的缓存还给驱动。不这么做的话，切一首涨一首，页面开着就一直往上走。
         if (documentChanged) BackgroundCanvasDeviceLease.TrimShared();
 
-        if (!resized && !commanded && !changed) return;
-        using (var session = CanvasComposition.CreateDrawingSession(_surface,
-            new Rect(0, 0, Math.Ceiling(_width * _scale), Math.Ceiling(_height * _scale)), (float)(_scale * 96)))
+        var draw = resized || commanded || changed;
+        var created = false;
+        if (draw)
         {
+            using var session = CanvasComposition.CreateDrawingSession(_surface,
+                new Rect(0, 0, Math.Ceiling(_width * _scale), Math.Ceiling(_height * _scale)), (float)(_scale * 96));
             session.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
-            _renderer.Draw(session);
+            created = _renderer.Draw(session);
         }
-        if (_diagnostics) RecordFrame(drawStarted);
+
+        // 提交当前画面后再做缓存维护，留出至少半帧余量。换行前后优先保证出帧。
+        var submitted = Stopwatch.GetTimestamp();
+        var budget = 1000.0 / (_renderer.IsMotionAnimating ? 120 : 60);
+        if (!switched && !wasNear && !_renderer.IsTransitionNear && !created
+            && Stopwatch.GetElapsedTime(drawStarted, submitted).TotalMilliseconds < budget / 2)
+            _renderer.MaintainCache();
+        if (!draw) return;
+        if (_diagnostics) RecordFrame(drawStarted, submitted, switched, created);
         if (_browsing == _renderer.IsBrowsing) return;
         _browsing = _renderer.IsBrowsing;
         _browsingChanged(_browsing);
     }
 
-    private void RecordFrame(long drawStarted)
+    private void RecordFrame(long drawStarted, long submitted, bool switched, bool created)
     {
         if (_statsStarted == 0) _statsStarted = drawStarted;
         var elapsed = Stopwatch.GetElapsedTime(drawStarted).TotalMilliseconds;
+        var interval = _previousDraw == 0 ? 0 : Stopwatch.GetElapsedTime(_previousDraw, drawStarted).TotalMilliseconds;
+        if (switched || elapsed > 16 || (_renderer.IsMotionAnimating && interval > 20))
+        {
+            _logger.LogInformation("歌词行 {Line}，换行 {Switched}，帧间隔 {Interval:F2} ms，提交耗时 {Draw:F2} ms，缓存维护 {Cache:F2} ms，绘制时更新资源 {Created}",
+                _renderer.CurrentIndex, switched, interval, Stopwatch.GetElapsedTime(drawStarted, submitted).TotalMilliseconds,
+                Stopwatch.GetElapsedTime(submitted).TotalMilliseconds, created);
+        }
         _statsDrawMilliseconds += elapsed;
         _drawTimes.Add(elapsed);
         _statsMaxMilliseconds = Math.Max(_statsMaxMilliseconds, elapsed);
         if (_previousDraw != 0)
         {
-            var interval = Stopwatch.GetElapsedTime(_previousDraw, drawStarted).TotalMilliseconds;
             _statsMaxFrameInterval = Math.Max(_statsMaxFrameInterval, interval);
             _frameIntervals.Add(interval);
         }
