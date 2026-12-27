@@ -125,6 +125,9 @@ public interface INavigationService : INotifyPropertyChanged
     /// <summary>当前页。</summary>
     Page? Current { get; }
 
+    /// <summary>常规宿主当前展示的页面，进入沉浸页时保留。</summary>
+    Page? ShellPage { get; }
+
     /// <summary>返回栈底的页面。栈为空时等于当前页。</summary>
     Page? Root { get; }
 

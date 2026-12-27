@@ -114,7 +114,7 @@
                             Height="28"
                             controls:Motion.SharedCoverKey="{x:Bind local:Formats.ArtistCoverKey(ViewModel.HeaderArtistId), Mode=OneWay}"
                             DisplayName="{x:Bind ViewModel.Album.ArtistText, Mode=OneWay}"
-                            ProfilePicture="{x:Bind local:Formats.CoverSource(ViewModel.Album.ArtistCover), Mode=OneWay}" />
+                            controls:CachedAvatar.Source="{x:Bind local:Formats.CoverSource(ViewModel.Album.ArtistCover), Mode=OneWay}" />
                         <TextBlock
                             VerticalAlignment="Center"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"

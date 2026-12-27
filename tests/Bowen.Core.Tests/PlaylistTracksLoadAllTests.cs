@@ -1,4 +1,5 @@
 using Bowen.Core.Api;
+using System.Collections.Specialized;
 using Bowen.Core.Api.Paging;
 using Bowen.Core.Models;
 using Bowen.Core.Tests.Support;
@@ -75,6 +76,22 @@ public sealed class PlaylistTracksLoadAllTests
     }
 
     /// <summary>一页一页拉到服务端给空页为止。</summary>
+    [Fact]
+    public async Task LoadAll_BatchesTheFirstPageAndAppendsTheNextPage()
+    {
+        var viewModel = ViewModelOver(new PagedSource([1, 2, 3], [4, 5]));
+        var changes = new List<(NotifyCollectionChangedAction Action, int Count)>();
+        viewModel.Tracks.CollectionChanged += (_, args) =>
+        {
+            if (viewModel.Tracks.Count > 0) changes.Add((args.Action, viewModel.Tracks.Count));
+        };
+
+        Assert.True(await viewModel.LoadAllAsync(cancellationToken: Ct));
+
+        Assert.Equal([(NotifyCollectionChangedAction.Reset, 3), (NotifyCollectionChangedAction.Add, 4),
+            (NotifyCollectionChangedAction.Add, 5)], changes);
+    }
+
     [Fact]
     public async Task LoadAll_LaysEveryPageUntilTheEmptyOne()
     {

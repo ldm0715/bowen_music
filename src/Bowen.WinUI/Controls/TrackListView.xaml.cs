@@ -10,6 +10,7 @@ using Bowen.WinUI.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -201,6 +202,10 @@ public sealed partial class TrackListView : UserControl
     private bool _syncingFromDrag;
     private int _pendingDragOldIndex = -1;
     private TrackRow? _pendingDragRow;
+    private MenuFlyout? _reorderMenu;
+    private TrackRow? _reorderMenuRow;
+    private int _currentIndex = -1;
+    private TrackListQuickActionState? _quickActionState;
 
     public TrackListView()
     {
@@ -215,7 +220,6 @@ public sealed partial class TrackListView : UserControl
         Rows.CollectionChanged += OnRowsCollectionChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        List.LayoutUpdated += OnListLayoutUpdated;
     }
 
     /// <summary>用户点了某一行。参数是被点的曲目。<b>多选态下不触发</b>，那时点行是勾选。</summary>
@@ -228,8 +232,10 @@ public sealed partial class TrackListView : UserControl
 
     public event EventHandler<(Track Track, TrackMoveDirection Direction)>? TrackQuickMoveRequested;
 
+    private readonly ResettableCollection<TrackRow> _rows = new();
+
     /// <summary>投影出来的行。绑到内部 <c>ListView.ItemsSource</c>。</summary>
-    public ObservableCollection<TrackRow> Rows { get; } = [];
+    public ObservableCollection<TrackRow> Rows => _rows;
 
     public object? ItemsSource
     {
@@ -354,12 +360,8 @@ public sealed partial class TrackListView : UserControl
     /// <summary>全选<b>已加载</b>的行。之后滚出来的新行不会被自动选上，计数会跟着变大。</summary>
     public void SelectAll()
     {
-        foreach (var row in Rows)
-        {
-            _selected.Add(row);
-            row.IsSelected = true;
-        }
-
+        _selected.UnionWith(Rows);
+        SyncRealizedRows();
         SyncSelectionState();
     }
 
@@ -373,11 +375,7 @@ public sealed partial class TrackListView : UserControl
 
         _selected.Clear();
 
-        foreach (var row in Rows)
-        {
-            row.IsSelected = false;
-        }
-
+        SyncRealizedRows();
         SyncSelectionState();
     }
 
@@ -431,7 +429,7 @@ public sealed partial class TrackListView : UserControl
             try
             {
                 Rows.Move(e.OldStartingIndex, e.NewStartingIndex);
-                RefreshOrdinals();
+                RefreshMovedRange(e.OldStartingIndex, e.NewStartingIndex);
             }
             finally
             {
@@ -440,28 +438,24 @@ public sealed partial class TrackListView : UserControl
 
             return;
         }
-        // 只有「追加」能安全地增量处理：序号不变、滚动位置不丢。
-        //
-        // 其余动作（删除 / 移动 / 重置）都会让后面所有行的序号变掉，而序号是 init 属性，
-        // 改不了 —— 所以整表重建。重建会重置滚动位置，但那几种情况本来就伴随列表大改，
-        // 而滚动续加载走的是追加这条路径，不受影响。
-        if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null && Rows.Count > 0)
+        // 只对末尾追加走增量路径，保留已有行的选择和滚动位置。
+        if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null
+            && e.NewStartingIndex == Rows.Count)
         {
             foreach (var item in e.NewItems)
             {
                 if (ToRow(item, Rows.Count + 1) is { } row)
                 {
-                    // 追加只初始化新行；每个 CollectionChanged 都扫描已加载的
-                    // 全部曲目会让分页开销随总结果数平方增长。
-                    row.IsCurrent = row.Source.Id == _nowPlaying?.CurrentTrackId;
-                    row.IsSelectionMode = IsSelectionMode;
-                    row.IsReordering = IsReordering;
-                    _syncingRows = true; try { Rows.Add(row); } finally { _syncingRows = false; }
+                    if (_currentIndex < 0 && row.Source.Id == _nowPlaying?.CurrentTrackId)
+                        _currentIndex = Rows.Count;
+                    _syncingRows = true;
+                    try { Rows.Add(row); }
+                    finally { _syncingRows = false; }
                 }
             }
 
             // 行数变了，「是不是全选」可能跟着变（新行默认没选中）。
-            SyncSelectionState();
+            if (IsSelectionMode && (IsAllSelected || e.NewStartingIndex == 0)) SyncSelectionState();
             SyncQuickActions();
 
             return;
@@ -475,31 +469,37 @@ public sealed partial class TrackListView : UserControl
         // 重建会换掉全部 TrackRow，选择集合里存的旧引用随之失效 —— 直接丢掉。
         // 这也是「刷新前必须先退出多选」那条约定的由来：留着计数就是错的。
         CancelPendingFlash();
+        CloseReorderMenu();
+        StopLocateFlash();
         _selected.Clear();
-        _pendingDragOldIndex = -1; _pendingDragRow = null; _syncingRows = true; try { Rows.Clear(); } finally { _syncingRows = false; }
-
-        if (ItemsSource is IEnumerable items)
+        _pendingDragOldIndex = -1;
+        _pendingDragRow = null;
+        _currentIndex = -1;
+        _syncingRows = true;
+        try
         {
-            var ordinal = 1;
-
-            foreach (var item in items)
-            {
-                if (ToRow(item, ordinal) is { } row)
-                {
-                    // 重建时列表可能正处在多选态（换了 ItemsSource 但没退出），新行要跟上。
-                    row.IsSelectionMode = IsSelectionMode;
-                    row.IsReordering = IsReordering;
-                    _syncingRows = true; try { Rows.Add(row); } finally { _syncingRows = false; }
-                    ordinal++;
-                }
-            }
+            _rows.ReplaceAll(ProjectRows());
         }
-
-        // 重建时每一行都是新对象，IsPointerOver 天然回到 false ——
-        // 容器回收时 PointerExited 可能没送达，留下的悬停态就是这么清掉的。
-        SyncCurrent();
+        finally
+        {
+            _syncingRows = false;
+        }
         SyncSelectionState();
         SyncQuickActions();
+    }
+
+    private IEnumerable<TrackRow> ProjectRows()
+    {
+        if (ItemsSource is not IEnumerable items) yield break;
+        var ordinal = 1;
+        var current = _nowPlaying?.CurrentTrackId;
+        foreach (var item in items)
+        {
+            if (ToRow(item, ordinal) is not { } row) continue;
+            if (_currentIndex < 0 && row.Source.Id == current) _currentIndex = ordinal - 1;
+            yield return row;
+            ordinal++;
+        }
     }
 
     /// <summary>
@@ -575,6 +575,7 @@ public sealed partial class TrackListView : UserControl
 
         ApplyQuickActionsLayout();
         EnsureScrollViewerAttached();
+        if (_scrollViewer is null) List.LayoutUpdated += OnListLayoutUpdated;
         SyncCurrent();
         SyncQuickActions();
     }
@@ -593,6 +594,8 @@ public sealed partial class TrackListView : UserControl
             _viewMode = null;
         }
 
+        List.LayoutUpdated -= OnListLayoutUpdated;
+        CloseReorderMenu();
         DetachScrollViewer();
         CancelPendingFlash();
         StopLocateFlash();
@@ -625,21 +628,36 @@ public sealed partial class TrackListView : UserControl
         }
     }
 
-    /// <summary>
-    /// 把「当前是哪一首」刷到各行上。
-    /// </summary>
-    /// <remarks>
-    /// 直接线性扫一遍，不去遍历可视化树找容器 —— 后者是 O(可见行数) 且要和虚拟化回收赛跑，
-    /// 而这里 n 只是列表长度，且每次切歌才触发一次。
-    /// </remarks>
+    /// <summary>定位取首次出现的曲目，重复出现的行仍各自显示播放标记。</summary>
     private void SyncCurrent()
     {
         var current = _nowPlaying?.CurrentTrackId;
-
-        foreach (var row in Rows)
+        _currentIndex = -1;
+        if (current.HasValue)
         {
-            row.IsCurrent = current is not null && row.Source.Id == current;
+            for (var i = 0; i < Rows.Count; i++)
+            {
+                if (Rows[i].Source.Id != current.Value) continue;
+                _currentIndex = i;
+                break;
+            }
         }
+        SyncRealizedRows();
+    }
+
+    private void SyncRealizedRows()
+    {
+        if (List.ItemsPanelRoot is not Panel panel) return;
+        foreach (var child in panel.Children)
+            if (child is ListViewItem { Content: TrackRow row }) SyncRow(row);
+    }
+
+    private void SyncRow(TrackRow row)
+    {
+        row.IsSelectionMode = IsSelectionMode;
+        row.IsReordering = IsReordering;
+        row.IsSelected = _selected.Contains(row);
+        row.IsCurrent = row.Source.Id == _nowPlaying?.CurrentTrackId;
     }
 
     // ── 右下角快捷操作栏 ───────────────────────────────────────────────────
@@ -682,6 +700,7 @@ public sealed partial class TrackListView : UserControl
 
         if (_scrollViewer is not null)
         {
+            List.LayoutUpdated -= OnListLayoutUpdated;
             _scrollViewer.ViewChanged += OnScrollViewerViewChanged;
             SyncQuickActions();
         }
@@ -714,26 +733,14 @@ public sealed partial class TrackListView : UserControl
 
     private void SyncQuickActions()
     {
-        var currentIndex = FindCurrentRowIndex();
         var offset = _scrollViewer?.VerticalOffset ?? 0;
-        var state = TrackListQuickActions.Evaluate(ShowQuickActions, Rows.Count, currentIndex, offset);
+        var state = TrackListQuickActions.Evaluate(ShowQuickActions, Rows.Count, _currentIndex, offset);
+        if (state == _quickActionState) return;
+        _quickActionState = state;
 
         QuickActionsBar.Visibility = state.IsBarVisible ? Visibility.Visible : Visibility.Collapsed;
         ScrollToTopButton.IsEnabled = state.CanScrollTop;
         LocateCurrentButton.IsEnabled = state.CanLocateCurrent;
-    }
-
-    private int FindCurrentRowIndex()
-    {
-        for (var i = 0; i < Rows.Count; i++)
-        {
-            if (Rows[i].IsCurrent)
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 
     private void OnScrollToTopClick(object sender, RoutedEventArgs e)
@@ -744,8 +751,8 @@ public sealed partial class TrackListView : UserControl
 
     private void OnLocateCurrentClick(object sender, RoutedEventArgs e)
     {
-        var targetIndex = FindCurrentRowIndex();
-        if (targetIndex < 0)
+        var targetIndex = _currentIndex;
+        if (targetIndex < 0 || targetIndex >= Rows.Count)
         {
             return;
         }
@@ -1053,34 +1060,22 @@ public sealed partial class TrackListView : UserControl
 
     private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
-        // 回收时要连菜单状态一起清：容器接着会去装别的曲目，
-        // 留着 IsMenuOpen 会让那一行的「更多」按钮一直显示。
-        //
-        // ★ 唯独**不要清 IsSelected**。它是行（数据对象）的状态，不是容器的 ——
-        //   容器去装另一行时 x:Bind 自然重读那一行的值，本来就不会串。
-        //   顺手清一下反而会把滚出视野的勾选全丢掉。
-        if (args.InRecycleQueue && args.Item is TrackRow row)
+        // 选择保存在列表中，容器换行时只同步这一个数据项。
+        if (args.Item is TrackRow row)
         {
-            row.IsPointerOver = false;
-            row.IsMenuOpen = false;
+            if (args.InRecycleQueue)
+            {
+                if (ReferenceEquals(row, _reorderMenuRow)) CloseReorderMenu();
+                row.IsPointerOver = false;
+                row.IsMenuOpen = false;
+            }
+            else SyncRow(row);
         }
 
-        // 容器复用或回收时清理定位闪烁层，避免高亮残留到别的行上。
-        if (args.ItemContainer is ListViewItem container
-            && FindDescendantByName<Border>(container, "LocateFlashLayer") is { } layer)
-        {
-            if (args.InRecycleQueue || !ReferenceEquals(args.Item, _flashingRow))
-            {
-                if (ReferenceEquals(_flashingLayer, layer))
-                {
-                    StopLocateFlash();
-                }
-                else
-                {
-                    ResetFlashLayer(layer);
-                }
-            }
-        }
+        if (_flashingLayer is not null && args.ItemContainer is ListViewItem container
+            && (args.InRecycleQueue || !ReferenceEquals(args.Item, _flashingRow))
+            && ReferenceEquals(_flashingLayer, FindDescendantByName<Border>(container, "LocateFlashLayer")))
+            StopLocateFlash();
     }
 
     private void OnItemClick(object sender, ItemClickEventArgs e)
@@ -1115,21 +1110,11 @@ public sealed partial class TrackListView : UserControl
     private static void OnIsSelectionModeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListView)d).ApplySelectionMode();
 
-    /// <summary>
-    /// 把多选态下发给每一行。进出多选都清空选择 —— 进多选从零开始，退多选本来就该丢掉。
-    /// </summary>
+    /// <summary>进出多选都清空选择，只刷新已实现的行。</summary>
     private void ApplySelectionMode()
     {
-        var on = IsSelectionMode;
-
         _selected.Clear();
-
-        foreach (var row in Rows)
-        {
-            row.IsSelectionMode = on;
-            row.IsSelected = false;
-        }
-
+        SyncRealizedRows();
         SyncSelectionState();
     }
 
@@ -1162,10 +1147,8 @@ public sealed partial class TrackListView : UserControl
         _pendingDragOldIndex = -1;
         _pendingDragRow = null;
 
-        foreach (var row in Rows)
-        {
-            row.IsReordering = on;
-        }
+        if (!on) CloseReorderMenu();
+        SyncRealizedRows();
     }
 
     private void OnRowsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -1192,7 +1175,7 @@ public sealed partial class TrackListView : UserControl
             _pendingDragOldIndex = -1;
             _pendingDragRow = null;
 
-            RefreshOrdinals();
+            RefreshMovedRange(oldIndex, newIndex);
 
             if (oldIndex >= 0 && newIndex >= 0 && oldIndex != newIndex)
             {
@@ -1209,25 +1192,54 @@ public sealed partial class TrackListView : UserControl
         }
     }
 
-    private void RefreshOrdinals()
+    private void RefreshMovedRange(int oldIndex, int newIndex)
     {
-        for (var i = 0; i < Rows.Count; i++)
+        var first = Math.Min(oldIndex, newIndex);
+        var last = Math.Max(oldIndex, newIndex);
+        if (first < 0 || last >= Rows.Count) return;
+        var current = _nowPlaying?.CurrentTrackId;
+        if (_currentIndex >= first && _currentIndex <= last) _currentIndex = -1;
+        for (var i = first; i <= last; i++)
         {
             Rows[i].Ordinal = i + 1;
+            if (_currentIndex < 0 && Rows[i].Source.Id == current) _currentIndex = i;
         }
     }
 
-    private void OnQuickMoveTopClick(object sender, RoutedEventArgs e) => RaiseQuickMove(sender, TrackMoveDirection.Top);
-    private void OnQuickMoveUpClick(object sender, RoutedEventArgs e) => RaiseQuickMove(sender, TrackMoveDirection.Up);
-    private void OnQuickMoveDownClick(object sender, RoutedEventArgs e) => RaiseQuickMove(sender, TrackMoveDirection.Down);
-    private void OnQuickMoveBottomClick(object sender, RoutedEventArgs e) => RaiseQuickMove(sender, TrackMoveDirection.Bottom);
-
-    private void RaiseQuickMove(object sender, TrackMoveDirection direction)
+    private void OnReorderMenuClick(object sender, RoutedEventArgs args)
     {
-        if (sender is FrameworkElement { Tag: TrackRow row })
+        if (!IsReordering || sender is not Button { DataContext: TrackRow row } button) return;
+        _reorderMenu ??= CreateReorderMenu();
+        _reorderMenuRow = row;
+        _reorderMenu.ShowAt(button);
+    }
+
+    private MenuFlyout CreateReorderMenu()
+    {
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        menu.Closed += (_, _) => _reorderMenuRow = null;
+        AddItem("置顶", "\uE898", TrackMoveDirection.Top);
+        AddItem("上移", "\uE74A", TrackMoveDirection.Up);
+        AddItem("下移", "\uE74B", TrackMoveDirection.Down);
+        AddItem("置底", "\uE896", TrackMoveDirection.Bottom);
+        return menu;
+
+        void AddItem(string text, string glyph, TrackMoveDirection direction)
         {
-            TrackQuickMoveRequested?.Invoke(this, (row.Source, direction));
+            var item = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph } };
+            item.Click += (_, _) =>
+            {
+                if (IsReordering && _reorderMenuRow is { } row)
+                    TrackQuickMoveRequested?.Invoke(this, (row.Source, direction));
+            };
+            menu.Items.Add(item);
         }
+    }
+
+    private void CloseReorderMenu()
+    {
+        _reorderMenuRow = null;
+        _reorderMenu?.Hide();
     }
 
     private void SyncSelectionState()

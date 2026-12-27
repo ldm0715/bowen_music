@@ -128,7 +128,7 @@ internal sealed class CoverTransitionAnimator : IDisposable
                 _origins.Remove(next);
                 _origins.Add(next, new Origin(new WeakReference<Page>(current), new WeakReference<FrameworkElement>(sourceElement), key));
             }
-            return _preparedNavigation = new NavigationCover(source, next, key, null, backwards,
+            return _preparedNavigation = new NavigationCover(source, next, key, new WeakReference<FrameworkElement>(detail), backwards,
                 IsLyrics: next is Views.LyricsPage);
         }
         return null;
@@ -161,7 +161,8 @@ internal sealed class CoverTransitionAnimator : IDisposable
 
     internal async Task PlayNavigationAsync(NavigationCover navigation)
     {
-        if (navigation.ToPlayer) return;
+        // 滚动恢复期间可能已经切到另一页。
+        if (navigation.ToPlayer || !ReferenceEquals(navigation, _preparedNavigation)) return;
         var version = _navigationVersion;
         var page = navigation.Page;
         if (!page.IsLoaded)
@@ -186,7 +187,7 @@ internal sealed class CoverTransitionAnimator : IDisposable
             // 弹窗关闭后的头像、已被回收复用的列表项，都不能作为返回落点。
             if (IsWithin(preferred, page) && Motion.GetSharedCoverKey(preferred) == navigation.Key) target = preferred;
         }
-        target ??= FindVisibleCover(page.Content as DependencyObject, navigation.Key);
+        target ??= FindVisibleCover(page, navigation.Key);
         // 新页面刚挂上树时 Loaded 早于首次 arrange：页头封面此刻还没有尺寸，上面那次查找必然落空，
         // 于是整段动画被静默跳过（症状是「有时候点歌单没有封面放大，过一会再点又有了」）。
         // 这里补上等待，与播放条下坠那条路径同一套处理。
@@ -301,7 +302,7 @@ internal sealed class CoverTransitionAnimator : IDisposable
                 // 又发生了一次导航：这一轮已经作废，别把旧封面飞到新页面上。
                 Finish(null);
             }
-            else if (FindVisibleCover(page.Content as DependencyObject, key) is { } cover)
+            else if (FindVisibleCover(page, key) is { } cover)
             {
                 Finish(cover);
             }
@@ -470,13 +471,11 @@ internal sealed class CoverTransitionAnimator : IDisposable
 
     private FrameworkElement? FindVisibleCover(DependencyObject? root, string key)
     {
-        if (root is null) return null;
-        if (root is FrameworkElement element && Motion.GetSharedCoverKey(root) == key && Visible(element)) return element;
-        if (root is UIElement { Visibility: Visibility.Collapsed }) return null;
-        // 只读取已实现的视觉树，不调用 ScrollIntoView，不强制实现离屏容器。
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        if (root is null || string.IsNullOrEmpty(key)) return null;
+        // 等待落点期间每轮布局都可能进来，只对同键封面检查归属和可见性。
+        foreach (var (element, candidate) in Motion.SharedCovers)
         {
-            if (FindVisibleCover(VisualTreeHelper.GetChild(root, index), key) is { } cover) return cover;
+            if (candidate == key && element.IsLoaded && IsWithin(element, root) && Visible(element)) return element;
         }
         return null;
     }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Bowen.Core.Navigation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Bowen.WinUI.Services;
@@ -32,11 +33,13 @@ public sealed class NavigationService : INavigationService
     /// 最小化、隐藏到托盘和换账号时缓存照旧清空，常驻的最多就是这几页。
     /// </remarks>
     private const int MaxCachedRootPages = 8;
+    private const int RetainedDepth = 2;
 
     private readonly Dictionary<Type, Page> _rootPages = [];
     private readonly LinkedList<Type> _rootRecency = new();
 
     private ContentControl? _host;
+    private Grid _shellPages = null!;
     private ContentControl? _shownHost;
     private Func<Page, ContentControl>? _selectHost;
     private Func<Page, Page, Task>? _beforeNavigate;
@@ -72,6 +75,8 @@ public sealed class NavigationService : INavigationService
 
     public Page? Current => _stack.Current;
 
+    public Page? ShellPage { get; private set; }
+
     public Page? Root => _stack.Root;
 
     public void Attach(ContentControl host, Func<Page, ContentControl>? selectHost = null,
@@ -79,6 +84,8 @@ public sealed class NavigationService : INavigationService
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
+        _shellPages = new Grid();
+        host.Content = _shellPages;
         _selectHost = selectHost;
         _beforeNavigate = beforeNavigate;
     }
@@ -95,6 +102,7 @@ public sealed class NavigationService : INavigationService
     {
         _rootPages.Clear();
         _rootRecency.Clear();
+        if (_host is not null) PruneShellPages(clear: true);
     }
 
     public void SettleShellUnderImmersive()
@@ -105,12 +113,11 @@ public sealed class NavigationService : INavigationService
         // 「歌词页 → 专辑页 → 返回歌词页」之后，留下的仍是那张专辑页。
         var landing = _stack.History.LastOrDefault(
             page => ReferenceEquals(_selectHost?.Invoke(page) ?? _host, _host));
-        if (landing is null || ReferenceEquals(_host.Content, landing)) return;
+        if (landing is null || ReferenceEquals(ShellPage, landing)) return;
 
-        RetireHostContent(_host, _shown, landing);
-        _host.Content = landing;
+        var retained = SwitchShellPage(landing);
         Notify(landing, leaving: false);
-        _ = ScrollMemory.RestoreAsync(landing);
+        _ = ScrollMemory.RestoreAsync(landing, retained);
     }
 
     public void Navigate<TPage>() where TPage : Page =>
@@ -151,8 +158,7 @@ public sealed class NavigationService : INavigationService
     public void Reset<TPage>() where TPage : Page
     {
         // 登录/登出重置时清缓存，避免旧账号数据被复用。
-        _rootPages.Clear();
-        _rootRecency.Clear();
+        ReleaseCachedPages();
         Show(_stack.Reset(_services.GetRequiredService<TPage>()), 0, 20);
     }
 
@@ -199,6 +205,7 @@ public sealed class NavigationService : INavigationService
         if (ReferenceEquals(_shown, next))
         {
             _pendingPage = null;
+            if (!_stack.CanGoBack) PruneShellPages(clear: true);
             return;
         }
         _pendingCover = CoverTransitionAnimator.Current?.PrepareNavigation(_shown, next, x < 0);
@@ -279,45 +286,36 @@ public sealed class NavigationService : INavigationService
         var nextHost = _selectHost?.Invoke(next) ?? _host;
         var shownWasShell = ReferenceEquals(_shownHost, _host);
         var nextIsShell = ReferenceEquals(nextHost, _host);
-        var leavingStaysMounted = _shown is not null && shownWasShell && !nextIsShell;
-
-        // 先通知离场，再换内容，最后通知进场 —— 顺序固定，页面可以放心在
-        // OnNavigatedFrom 里释放、在 OnNavigatedTo 里重建。
-        // 滚动位置要在离场之前读：页面可能在自己的 OnNavigatedFrom 里改列表。
-        if (!leavingStaysMounted) ScrollMemory.Capture(_shown);
+        var arrivingWasMounted = nextIsShell && ReferenceEquals(ShellPage, next);
         if (_shown is not null) AppMotion.Reset(_shown);
-
-        if (!leavingStaysMounted) Notify(_shown, leaving: true);
-
-        if (_shownHost is not null && (ReferenceEquals(_shownHost, nextHost)
-            || !ReferenceEquals(_shownHost, _host)))
+        if (!shownWasShell && _shownHost is not null)
         {
+            Notify(_shown, leaving: true);
             _shownHost.Content = null;
         }
 
-        var arrivingWasMounted = _shown is not null && !shownWasShell && nextIsShell
-            && ReferenceEquals(nextHost.Content, next);
-
+        var retained = false;
         _shownHost = nextHost;
-        if (!ReferenceEquals(_shownHost.Content, next))
+        if (nextIsShell)
         {
-            RetireHostContent(_shownHost, _shown, next);
-            _shownHost.Content = next;
+            if (!arrivingWasMounted) retained = SwitchShellPage(next);
+            else PruneShellPages(clear: false);
         }
+        else nextHost.Content = next;
         _shown = next;
         PageLifetimeDiagnostics.Track(next);
         // 换页会让列表从顶上重来；把上一轮的滚动位置放回去，返回才有「原位置」。
         // 收起沉浸页时页面根本没离树，偏移一直在，再「藏住 → 落位 → 淡入」只会闪一下。
-        var scrollRestore = arrivingWasMounted ? Task.CompletedTask : ScrollMemory.RestoreAsync(next);
-        // 收起沉浸页时，下层常规页一直挂在树上、本来就是不透明的；
-        // 再跑一遍淡入会让整个界面闪一下，所以只有真正重新挂载的页面才做入场动画。
+        var scrollRestore = arrivingWasMounted ? Task.CompletedTask : ScrollMemory.RestoreAsync(next, retained);
+        // 收起沉浸页时，外壳已经在退场动画期间显示。
         if (ReferenceEquals(_shownHost, _host) && !arrivingWasMounted)
             _ = AppMotion.EnterAsync(next, sharedCover is null ? x : 0, sharedCover is null ? y : 0);
 
         if (!arrivingWasMounted) Notify(next, leaving: false);
         Navigated?.Invoke(this, next);
         if (sharedCover is not null) _ = PlaySharedCoverAsync(scrollRestore, sharedCover);
-        if (_diagnostics) _logger.LogInformation("页面切换 {Page}：UI 处理 {Elapsed:F2} ms", next.GetType().Name, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        if (_diagnostics) _logger.LogInformation("页面切换 {Page}，复用已挂载页面 {Retained}，UI 处理 {Elapsed:F2} ms",
+            next.GetType().Name, retained, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
     }
 
     /// <summary>播放共享封面的往返动画。</summary>
@@ -332,19 +330,43 @@ public sealed class NavigationService : INavigationService
         if (CoverTransitionAnimator.Current is { } animator) await animator.PlayNavigationAsync(cover);
     }
 
-    /// <summary>宿主里原有的页被换下来时，把它当作一次真正的离场。</summary>
-    /// <remarks>
-    /// 正常换页只通知 <see cref="_shown"/>，另一个宿主里被顶掉的页没人管。
-    /// 典型是「歌词页 → 专辑页」：常规宿主里的发现页被专辑页替换，既没收到
-    /// <see cref="INavigationAware.OnNavigatedFrom"/>，滚动位置也没记录 —— 之后再回到它时
-    /// 状态会对不上（重新进场却从未离场），位置也丢了。
-    /// </remarks>
-    private static void RetireHostContent(ContentControl host, Page? shown, Page next)
+    /// <summary>保留最近两层浏览页面的控件树，返回时直接恢复显示。</summary>
+    private bool SwitchShellPage(Page next)
     {
-        if (host.Content is not Page outgoing || ReferenceEquals(outgoing, next)
-            || ReferenceEquals(outgoing, shown)) return;
-        ScrollMemory.Capture(outgoing);
-        Notify(outgoing, leaving: true);
+        if (ShellPage is { } outgoing)
+        {
+            // 已弹出的详情页无需再扫描滚动容器。
+            if (_stack.ContainsInstance(outgoing) || _rootPages.ContainsValue(outgoing))
+                ScrollMemory.Capture(outgoing);
+            else ScrollMemory.Discard(outgoing);
+            Notify(outgoing, leaving: true);
+        }
+
+        var retained = _shellPages.Children.Contains(next);
+        ShellPage = next;
+        PruneShellPages(clear: false);
+        if (retained) next.Visibility = Visibility.Visible;
+        else _shellPages.Children.Add(next);
+        Controls.PlayingBars.RefreshVisibility();
+        return retained;
+    }
+
+    private void PruneShellPages(bool clear)
+    {
+        for (var i = _shellPages.Children.Count - 1; i >= 0; i--)
+        {
+            var page = (Page)_shellPages.Children[i];
+            if (ReferenceEquals(page, ShellPage)) continue;
+            if (!clear && _stack.IsRecentHistory(page, RetainedDepth)
+                && page is not (Views.MusicRecognizePage or Views.SettingsPage or Views.LoginPage))
+            {
+                page.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            _shellPages.Children.RemoveAt(i);
+            page.Visibility = Visibility.Visible;
+        }
     }
 
     private static void Notify(Page? page, bool leaving)

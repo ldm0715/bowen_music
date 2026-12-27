@@ -93,7 +93,8 @@ public sealed class PagedList<T> : ObservableObject
         ReloadCommand = new AsyncRelayCommand(ReloadAsync);
     }
 
-    public ObservableCollection<T> Items { get; } = [];
+    private readonly ResettableCollection<T> _items = new();
+    public ObservableCollection<T> Items => _items;
 
     /// <summary>加载下一页。滚到列表末尾时由 <c>AutoPaging</c> 触发。</summary>
     public IAsyncRelayCommand LoadMoreCommand { get; }
@@ -384,24 +385,22 @@ public sealed class PagedList<T> : ObservableObject
             return;
         }
 
-        var added = 0;
-        foreach (var item in page.Items)
+        var items = page.Items;
+        if (_keySelector is not null && _seenKeys is not null)
         {
-            if (_keySelector is not null && _seenKeys is not null)
+            var unique = new List<T>(items.Count);
+            foreach (var item in items)
             {
                 var key = _keySelector(item);
-                if (key > 0 && !_seenKeys.Add(key))
-                {
-                    continue;
-                }
+                if (key <= 0 || _seenKeys.Add(key)) unique.Add(item);
             }
-
-            Items.Add(item);
-            added++;
+            items = unique;
         }
+        await _items.AppendPageAsync(items);
+        if (version != _reloadVersion) return;
 
         // 整页条目均已存在时停止继续翻页，防止服务端翻页异常导致无限重复拉取。
-        HasMore = !cursor.Exhausted && added > 0;
+        HasMore = !cursor.Exhausted && items.Count > 0;
 
         // 只说条数。曾经在还有下一页时补一个「（滚动加载）」，那是滚到底自动翻页刚上线时
         // 用来提示行为变化的，现在列表末尾本来就有「没有更多了哦~」，这句纯属噪音。

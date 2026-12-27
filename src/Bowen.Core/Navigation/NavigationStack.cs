@@ -37,6 +37,14 @@ public sealed class NavigationStack<T>(Func<T, object> identity)
     public bool ContainsInstance(T page)
         => ReferenceEquals(Current, page) || _history.Any(item => ReferenceEquals(item, page));
 
+    /// <summary>按实例判断页面是否位于最近的几层返回历史中。</summary>
+    public bool IsRecentHistory(T page, int depth)
+    {
+        for (var i = 1; i <= depth && i <= _history.Count; i++)
+            if (ReferenceEquals(_history[^i], page)) return true;
+        return false;
+    }
+
     /// <summary>当前页之前的页面，最靠近当前页的在最后。</summary>
     public IReadOnlyList<T> History => _history;
 

@@ -41,7 +41,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <PersonPicture Width="36" Height="36" VerticalAlignment="Top"
-                        DisplayName="{x:Bind Nickname, Mode=OneWay}" ProfilePicture="{x:Bind local:Formats.CoverSource(AvatarUri), Mode=OneWay}" />
+                        DisplayName="{x:Bind Nickname, Mode=OneWay}" controls:CachedAvatar.Source="{x:Bind local:Formats.CoverSource(AvatarUri), Mode=OneWay}" />
                     <StackPanel Grid.Column="1" Spacing="8">
                         <TextBlock Text="{x:Bind Nickname, Mode=OneWay}" FontSize="13" FontWeight="SemiBold"
                             Foreground="{ThemeResource CommentAuthorTextBrush}" TextTrimming="CharacterEllipsis" />

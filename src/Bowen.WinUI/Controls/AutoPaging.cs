@@ -1,9 +1,12 @@
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Bowen.WinUI.Controls;
 
@@ -82,7 +85,7 @@ public static class AutoPaging
             return;
         }
 
-        Hook.Ensure(list).Evaluate();
+        Hook.Ensure(list).Schedule();
     }
 
     /// <summary>
@@ -94,6 +97,9 @@ public static class AutoPaging
 
         private readonly ListViewBase _list;
         private readonly ILogger _logger;
+        private bool _pending;
+        private Page? _hiddenPage;
+        private long _visibilityToken;
 
         private Hook(ListViewBase list)
         {
@@ -103,11 +109,12 @@ public static class AutoPaging
 
             list.ContainerContentChanging += OnContainerContentChanging;
             list.Loaded += OnLoaded;
+            list.Unloaded += (_, _) => StopWaitingForPage();
         }
 
         public static Hook Ensure(ListViewBase list) => Hooks.GetValue(list, static l => new Hook(l));
 
-        private void OnLoaded(object sender, RoutedEventArgs e) => Evaluate();
+        private void OnLoaded(object sender, RoutedEventArgs e) => Schedule();
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
         {
@@ -123,47 +130,56 @@ public static class AutoPaging
                 return;
             }
 
-            Load();
+            Schedule();
         }
 
-        /// <summary>
-        /// 末尾容器当前已实现的话，判断一次要不要拉下一页。
-        /// </summary>
-        /// <remarks>
-        /// 用在「没有新容器事件可等」的场合：页面切回来（列表本来就短，容器早已实现）、
-        /// 「还有更多」重新变为真（重新加载之后）。
-        /// <para>
-        /// <b>这个「末尾是否已实现」的判断不能省。</b> 只看有没有更多就拉的话，
-        /// 长列表刚加载完第一页、用户还在顶部时就会立刻拉第二页，等于自动把整个列表拉完。
-        /// </para>
-        /// </remarks>
-        public void Evaluate()
+        // 合并同一轮布局的触发，避免在创建容器时同步改动列表和页脚。
+        public void Schedule()
         {
-            if (_list.Items.Count == 0)
-            {
-                return;
-            }
-
-            // 没实现的条目拿不到容器，正好当作「末尾还在屏幕外」。
-            if (_list.ContainerFromIndex(_list.Items.Count - 1) is null)
-            {
-                return;
-            }
-
-            Load();
+            if (_pending || _hiddenPage is not null || !_list.IsLoaded || !GetHasMore(_list)) return;
+            _pending = _list.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Load);
         }
 
-        private void Load()
+        private void StopWaitingForPage()
         {
-            if (!GetHasMore(_list) || GetCommand(_list) is not { } command || !command.CanExecute(null))
+            _hiddenPage?.UnregisterPropertyChangedCallback(UIElement.VisibilityProperty, _visibilityToken);
+            _hiddenPage = null;
+        }
+
+        private async void Load()
+        {
+            _pending = false;
+            if (!_list.IsLoaded || _list.Visibility != Visibility.Visible || !GetHasMore(_list)
+                || GetCommand(_list) is not { } command || !command.CanExecute(null)) return;
+
+            var count = _list.Items.Count;
+            if (count == 0 || _list.ContainerFromIndex(count - 1) is null) return;
+            // 返回栈里的页面仍是 Loaded，等用户返回后再检查是否需要续页。
+            for (var parent = VisualTreeHelper.GetParent(_list); parent is not null; parent = VisualTreeHelper.GetParent(parent))
             {
+                if (parent is not Page page) continue;
+                if (page.Visibility == Visibility.Visible) break;
+                _hiddenPage = page;
+                _visibilityToken = page.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) =>
+                {
+                    StopWaitingForPage();
+                    Schedule();
+                });
                 return;
             }
 
             try
             {
-                command.Execute(null);
+                if (command is IAsyncRelayCommand asyncCommand)
+                {
+                    await asyncCommand.ExecuteAsync(null);
+                    // 分批追加期间末尾可能已实现。仅在有新数据时补查，失败留给用户重试。
+                    if (_list.IsLoaded && _list.Items.Count > count && ReferenceEquals(GetCommand(_list), command))
+                        Schedule();
+                }
+                else command.Execute(null);
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
                 // 各 ViewModel 自己会记录失败原因；这里只保证异常不逃到 UI 线程上

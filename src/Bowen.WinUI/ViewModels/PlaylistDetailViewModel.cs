@@ -442,12 +442,7 @@ public sealed partial class PlaylistDetailViewModel : PlaylistTracksViewModel
 
     private void ApplySortedOrder(IReadOnlyList<Track> ordered)
     {
-        Tracks.Clear();
-        foreach (var track in ordered)
-        {
-            Tracks.Add(track);
-        }
-
+        ReplaceTracks(ordered);
         UpdateHasReorderChanges();
     }
 

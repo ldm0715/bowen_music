@@ -2222,6 +2222,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     /// </remarks>
     private void EnterAnonymousShell()
     {
+        _navigation.ReleaseCachedPages();
         _sidebarShortcuts.RefreshVisibility();
         ShowShell();
 
@@ -4076,9 +4077,9 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
         ApplyTitleBarDragRegion();
         // 外壳已经整块藏起：把常规宿主换成退出沉浸时的落点，用户看不见这次换页。
         // 少了这一步，从歌词页点进专辑再退回歌词后，退出歌词会先露出那张专辑页。
-        var previousPage = PageHost.Content;
+        var previousPage = _navigation.ShellPage;
         _navigation.SettleShellUnderImmersive();
-        if (!ReferenceEquals(previousPage, PageHost.Content)) SyncSelection();
+        if (!ReferenceEquals(previousPage, _navigation.ShellPage)) SyncSelection();
         // 外壳收好后再让歌词页切 Mica，否则入场过程中会透出后面的外壳页面。
         if (page is LyricsPage lyrics) lyrics.OnImmersiveEntranceCompleted();
     }
@@ -4131,7 +4132,7 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
     private void SyncSelection()
     {
         // 歌词和 MV 覆盖在常规页面上，进出动画期间保持下层页面的高亮。
-        var page = PageHost.Content;
+        var page = _navigation.ShellPage;
         var featureKey = page switch
         {
             DiscoverPage => DiscoverTag,

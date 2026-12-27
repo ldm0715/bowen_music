@@ -33,7 +33,7 @@ public sealed partial class HomeSectionView : UserControl
             new PropertyMetadata(null, OnSectionChanged));
 
     /// <summary>当前这一页真正显示的项。列表只装这一页，所以它永远不比视口宽。</summary>
-    private readonly ObservableCollection<object> _pageItems = [];
+    private readonly ResettableCollection<object> _pageItems = new();
 
     /// <summary>这一组的全部项。单曲模块在这里已经按每列几首切好。</summary>
     private IReadOnlyList<object> _items = [];
@@ -204,12 +204,7 @@ public sealed partial class HomeSectionView : UserControl
         }
         else
         {
-            _pageItems.Clear();
-
-            for (var i = 0; i < shown; i++)
-            {
-                _pageItems.Add(_items[page.FirstIndex + i]);
-            }
+            _pageItems.ReplaceAll(_items.Skip(page.FirstIndex).Take(shown));
         }
 
         _renderedFirst = page.FirstIndex;

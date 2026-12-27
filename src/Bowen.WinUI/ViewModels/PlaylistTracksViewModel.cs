@@ -63,7 +63,9 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
     /// <summary>当前账号。子类判「为谁加载过」时用它，与基类的守卫保持同一把尺子。</summary>
     protected ICurrentAccount? Account => _account;
 
-    public ObservableCollection<Track> Tracks { get; } = [];
+    private readonly ResettableCollection<Track> _tracks = new();
+    public ObservableCollection<Track> Tracks => _tracks;
+    protected void ReplaceTracks(IReadOnlyList<Track> tracks) => _tracks.ReplaceAll(tracks);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEnd))]
@@ -372,10 +374,7 @@ public abstract partial class PlaylistTracksViewModel : ObservableObject
         var page = await _api.GetPlaylistTracksAsync(playlistId, PlaylistSource, _cursor, cancellationToken)
             .ConfigureAwait(true);
 
-        foreach (var track in page.Items)
-        {
-            Tracks.Add(track);
-        }
+        await _tracks.AppendPageAsync(page.Items);
 
         // 判断「还有没有下一页」只能看游标，不能信响应里的 total ——
         // 服务端会省略不可用曲目，实测歌单标称 121 首时第一页只回 99 首。

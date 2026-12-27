@@ -123,27 +123,31 @@
                                 <controls:Icon HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorPrimaryBrush}" Visibility="{x:Bind PlayGlyphVisibility, Mode=OneWay}" Size="14" Data="{StaticResource IconPlay}" />
 
                                 <controls:PlayingBars
+                                    x:Name="CurrentTrackBars"
+                                    x:Load="{x:Bind ShowPlayingBars, Mode=OneWay}"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    IsPlaying="{x:Bind ShowPlayingBars, Mode=OneWay}" />
+                                    IsPlaying="True" />
 
                                 <CheckBox
+                                    x:Name="SelectionCheck"
+                                    x:Load="{x:Bind ShowSelectionCheck, Mode=OneWay}"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
                                     MinWidth="0"
                                     IsChecked="{x:Bind IsSelected, Mode=OneWay}"
                                     IsHitTestVisible="False"
-                                    IsTabStop="False"
-                                    Visibility="{x:Bind SelectionCheckVisibility, Mode=OneWay}" />
+                                    IsTabStop="False" />
 
                                 <FontIcon
+                                    x:Name="ReorderHandle"
+                                    x:Load="{x:Bind IsReordering, Mode=OneWay}"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
                                     FontSize="14"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Glyph="&#xE700;"
-                                    ToolTipService.ToolTip="拖动调整顺序"
-                                    Visibility="{x:Bind ReorderHandleVisibility, Mode=OneWay}" />
+                                    ToolTipService.ToolTip="拖动调整顺序" />
                             </Grid>
 
                             <!-- 封面。没有封面时留一块底色，行高不跳。 -->
@@ -231,6 +235,8 @@
                                     Row="{x:Bind}" />
 
                                 <Button
+                                    x:Name="ReorderButton"
+                                    x:Load="{x:Bind IsReordering, Mode=OneWay}"
                                     Width="28"
                                     Height="28"
                                     MinWidth="0"
@@ -243,32 +249,8 @@
                                     BorderThickness="0"
                                     CornerRadius="{StaticResource RadiusSm}"
                                     ToolTipService.ToolTip="调整位置"
-                                    Visibility="{x:Bind ReorderActionsVisibility, Mode=OneWay}">
+                                    Click="OnReorderMenuClick">
                                     <controls:Icon Size="14" Data="{StaticResource IconMore}" />
-                                    <Button.Flyout>
-                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                            <MenuFlyoutItem Click="OnQuickMoveTopClick" Tag="{x:Bind}" Text="置顶">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE898;" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutItem Click="OnQuickMoveUpClick" Tag="{x:Bind}" Text="上移">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE74A;" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutItem Click="OnQuickMoveDownClick" Tag="{x:Bind}" Text="下移">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE74B;" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutItem Click="OnQuickMoveBottomClick" Tag="{x:Bind}" Text="置底">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE896;" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                        </MenuFlyout>
-                                    </Button.Flyout>
                                 </Button>
                             </Grid>
                         </Grid>

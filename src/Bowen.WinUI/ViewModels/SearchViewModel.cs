@@ -142,10 +142,14 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
 
     public ObservableCollection<SearchResultSection> OverviewSections { get; } = [];
     public ObservableCollection<object> OverviewItems { get; } = [];
-    public ObservableCollection<Track> Results { get; } = [];
-    public ObservableCollection<Playlist> Playlists { get; } = [];
-    public ObservableCollection<Album> Albums { get; } = [];
-    public ObservableCollection<Artist> Artists { get; } = [];
+    private readonly ResettableCollection<Track> _results = new();
+    public ObservableCollection<Track> Results => _results;
+    private readonly ResettableCollection<Playlist> _playlists = new();
+    private readonly ResettableCollection<Album> _albums = new();
+    private readonly ResettableCollection<Artist> _artists = new();
+    public ObservableCollection<Playlist> Playlists => _playlists;
+    public ObservableCollection<Album> Albums => _albums;
+    public ObservableCollection<Artist> Artists => _artists;
     public ObservableCollection<SearchHotWord> HotWords { get; } = [];
     public ObservableCollection<string> SearchHistory { get; } = [];
 
@@ -160,16 +164,14 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
             SelectedCategory = 1;
             HasSearch = true;
             HasMore = false;
-            Results.Clear();
-            for (var i = 0; i < count; i++)
-                Results.Add(new Track
-                {
-                    Id = -(i + 1L), Title = $"性能样本 {i + 1} · 一首较长的曲目名称",
-                    ArtistText = "歌手 A / 歌手 B", AlbumName = "性能验证专辑",
-                    Duration = TimeSpan.FromSeconds(180 + i % 120),
-                    AvailableQualities = [AudioQuality.Lossless, AudioQuality.High, AudioQuality.Standard],
-                    RequiresVip = i % 3 == 0,
-                });
+            _results.ReplaceAll(Enumerable.Range(0, count).Select(i => new Track
+            {
+                Id = -(i + 1L), Title = $"性能样本 {i + 1} · 一首较长的曲目名称",
+                ArtistText = "歌手 A / 歌手 B", AlbumName = "性能验证专辑",
+                Duration = TimeSpan.FromSeconds(180 + i % 120),
+                AvailableQualities = [AudioQuality.Lossless, AudioQuality.High, AudioQuality.Standard],
+                RequiresVip = i % 3 == 0,
+            }));
             StatusText = $"本机性能场景：{count:N0} 首，无网络搜索请求";
         }
         finally { _resettingCategory = false; }
@@ -514,10 +516,10 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
     {
         var count = category switch
         {
-            2 => await AppendAsync(Playlists, _api.SearchPlaylistsAsync(keyword, cursor, token), token),
-            3 => await AppendAsync(Albums, _api.SearchAlbumsAsync(keyword, cursor, token), token),
-            4 => await AppendAsync(Artists, _api.SearchArtistsAsync(keyword, cursor, token), token),
-            _ => await AppendAsync(Results, _api.SearchAsync(keyword, cursor, token), token),
+            2 => await AppendAsync(_playlists, _api.SearchPlaylistsAsync(keyword, cursor, token), token),
+            3 => await AppendAsync(_albums, _api.SearchAlbumsAsync(keyword, cursor, token), token),
+            4 => await AppendAsync(_artists, _api.SearchArtistsAsync(keyword, cursor, token), token),
+            _ => await AppendAsync(_results, _api.SearchAsync(keyword, cursor, token), token),
         };
         token.ThrowIfCancellationRequested();
         HasMore = !cursor.Exhausted;
@@ -528,11 +530,11 @@ public sealed partial class SearchViewModel : ObservableObject, ISearchHistorySi
         StatusText = count == 0 ? "没有找到结果" : $"「{keyword}」的搜索结果";
     }
 
-    private static async Task<int> AppendAsync<T>(ObservableCollection<T> collection, Task<PagedResult<T>> request, CancellationToken token)
+    private static async Task<int> AppendAsync<T>(ResettableCollection<T> collection, Task<PagedResult<T>> request, CancellationToken token)
     {
         var page = await request;
         token.ThrowIfCancellationRequested();
-        foreach (var item in page.Items) collection.Add(item);
+        await collection.AppendPageAsync(page.Items);
         return collection.Count;
     }
 }

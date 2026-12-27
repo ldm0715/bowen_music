@@ -25,6 +25,44 @@ public sealed class NavigationStackTests
     private static NavigationStack<Screen> NewStack() => new(screen => screen.Identity);
 
     [Fact]
+    public void RecentHistory_TracksTwoReturnLevelsWithoutTruncatingTheStack()
+    {
+        var stack = NewStack();
+        var library = stack.NavigateRoot(new Screen("library"));
+        var artist = stack.Push(new Screen("artist", "1"));
+        var album = stack.Push(new Screen("album", "2"));
+        Assert.True(stack.IsRecentHistory(library, 2));
+        Assert.True(stack.IsRecentHistory(artist, 2));
+        Assert.False(stack.IsRecentHistory(album, 2));
+        Assert.False(stack.IsRecentHistory(new Screen("artist", "1"), 2));
+
+        var detail = stack.Push(new Screen("artist", "3"));
+        Assert.False(stack.IsRecentHistory(library, 2));
+        Assert.True(stack.ContainsInstance(library));
+        Assert.Same(album, stack.GoBack());
+        Assert.False(stack.IsRecentHistory(detail, 2));
+        Assert.Same(artist, stack.GoBack());
+        Assert.Same(library, stack.GoBack());
+        Assert.False(stack.IsRecentHistory(artist, 2));
+    }
+
+    [Fact]
+    public void RecentHistory_DropsSkippedPagesAndPreviousRoot()
+    {
+        var stack = NewStack();
+        var root = stack.NavigateRoot(new Screen("library"));
+        var category = stack.Push(new Screen("category"));
+        var artist = stack.Push(new Screen("artist"));
+        stack.Push(new Screen("album"));
+        Assert.Same(category, stack.GoBackTo(page => ReferenceEquals(page, category)));
+        Assert.True(stack.IsRecentHistory(root, 2));
+        Assert.False(stack.IsRecentHistory(artist, 2));
+        stack.NavigateRoot(new Screen("search"));
+        Assert.False(stack.IsRecentHistory(root, 2));
+        Assert.False(stack.IsRecentHistory(category, 2));
+    }
+
+    [Fact]
     public void ContainsInstance_ProtectsCurrentAndHistoryUntilTheyLeaveTheStack()
     {
         var stack = NewStack();

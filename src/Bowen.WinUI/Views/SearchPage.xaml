@@ -174,7 +174,7 @@
                     Width="132"
                     Height="132"
                     DisplayName="{x:Bind Name}"
-                    ProfilePicture="{x:Bind local:Formats.CoverSource(CoverImage)}" />
+                    controls:CachedAvatar.Source="{x:Bind local:Formats.CoverSource(CoverImage)}" />
 
                 <TextBlock
                     Grid.Row="1"

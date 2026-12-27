@@ -13,6 +13,41 @@ public sealed class ViewPerformanceContractTests
         => element.Name.LocalName is "ListView" or "VirtualizedListView" or "GridView" or "TrackListView" or "AlbumListView";
 
     [Fact]
+    public void CachedAvatars_WaitForBitmapBeforeAssigningProfilePicture()
+    {
+        XNamespace controls = "using:Bowen.WinUI.Controls";
+        var library = XDocument.Load(Path.Combine(UiRoot, "Views", "LibraryPage.xaml"));
+        Assert.Contains(library.Descendants(), element => element.Name.LocalName == "PersonPicture"
+            && element.Attribute(controls + "CachedAvatar.Source") is not null);
+
+        foreach (var directory in new[] { "Views", "Controls" })
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(UiRoot, directory), "*.xaml"))
+        {
+            var document = XDocument.Load(file);
+            foreach (var avatar in document.Descendants().Where(element => element.Name.LocalName == "PersonPicture"))
+            {
+                var binding = (string?)avatar.Attribute("ProfilePicture");
+                Assert.False(binding?.Contains("Formats.CoverSource(", StringComparison.Ordinal) == true,
+                    $"{Path.GetFileName(file)} binds an unfinished cache bitmap directly to PersonPicture.");
+            }
+        }
+    }
+
+    [Fact]
+    public void TrackRows_DeferModeControlsAndShareReorderMenu()
+    {
+        var document = XDocument.Load(Path.Combine(UiRoot, "Controls", "TrackListView.xaml"));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var template = document.Descendants().Single(element => element.Name.LocalName == "DataTemplate");
+        Assert.DoesNotContain(template.Descendants(), element => element.Name.LocalName == "MenuFlyout");
+        foreach (var name in new[] { "CurrentTrackBars", "SelectionCheck", "ReorderHandle", "ReorderButton" })
+        {
+            var control = template.Descendants().Single(element => (string?)element.Attribute(xaml + "Name") == name);
+            Assert.Contains("Mode=OneWay", (string?)control.Attribute(xaml + "Load"));
+        }
+    }
+
+    [Fact]
     public void SongRows_DoNotConstructHiddenActionMenus()
     {
         var document = XDocument.Load(Path.Combine(UiRoot, "Controls", "TrackMoreButton.xaml"));

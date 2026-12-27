@@ -49,7 +49,8 @@ public sealed partial class RecentViewModel : ObservableObject
         _logger = logger ?? NullLogger<RecentViewModel>.Instance;
     }
 
-    public ObservableCollection<Track> Tracks { get; } = [];
+    private readonly ResettableCollection<Track> _tracks = new();
+    public ObservableCollection<Track> Tracks => _tracks;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowInitialLoading))]
@@ -84,12 +85,7 @@ public sealed partial class RecentViewModel : ObservableObject
         {
             var entries = await _history.GetRecentAsync(MaxEntries, cancellationToken).ConfigureAwait(true);
 
-            Tracks.Clear();
-
-            foreach (var entry in entries)
-            {
-                Tracks.Add(entry.ToTrack());
-            }
+            _tracks.ReplaceAll(entries.Select(entry => entry.ToTrack()));
 
             StatusText = Tracks.Count == 0
                 ? "还没有播放记录。用本客户端播一首歌就会出现在这里。"

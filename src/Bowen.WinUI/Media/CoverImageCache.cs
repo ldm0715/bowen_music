@@ -147,17 +147,22 @@ internal static class CoverImageCache
 
     private static async Task LoadStreamAsync(Entry entry, Uri source)
     {
-        var cacheKey = CoverCacheKey.For(source, entry.Key.Pixels);
-        if (_disk is not null)
+        var pixels = entry.Key.Pixels;
+        if (_disk is { } disk)
         {
-            // 网络图也先进入已有的有界磁盘缓存，复用同一下载，避免 URI 图片缓存再持有一份解码资源。
-            if (!_disk.TryGetPath(cacheKey, out _)) await _disk.WriteThroughAsync(cacheKey, source);
-            if (_disk.TryGetPath(cacheKey, out var path) && path is not null)
+            // 缓存命中也会访问文件系统，不能在模板绑定期间同步查询。
+            var path = await Task.Run(async () =>
+            {
+                var key = CoverCacheKey.For(source, pixels);
+                if (disk.TryGetPath(key, out var cached)) return cached;
+                await disk.WriteThroughAsync(key, source).ConfigureAwait(false);
+                return disk.TryGetPath(key, out cached) ? cached : null;
+            });
+            if (path is not null)
             {
                 try
                 {
-                    using var file = File.OpenRead(path);
-                    await ApplyStreamAsync(entry.Image, file.AsRandomAccessStream());
+                    await ApplyStreamAsync(entry, path, null);
                     return;
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
@@ -166,48 +171,65 @@ internal static class CoverImageCache
                 }
             }
         }
-        using var stream = await RandomAccessStreamReference.CreateFromUri(source).OpenReadAsync();
-        await ApplyStreamAsync(entry.Image, stream);
+        // 不让慢网络占住解码名额，否则本地缓存也要跟着等。
+        using var remote = await RandomAccessStreamReference.CreateFromUri(source).OpenReadAsync();
+        await ApplyStreamAsync(entry, null, remote);
     }
 
-    private static async Task ApplyStreamAsync(BitmapImage image, IRandomAccessStream stream)
+    private static async Task ApplyStreamAsync(Entry entry, string? path, IRandomAccessStream? remote)
     {
+        var image = entry.Image;
+        var pixels = entry.Key.Pixels;
         await DecodeGate.WaitAsync();
-        var failed = false;
-        void OnFailed(object sender, ExceptionRoutedEventArgs args) => failed = true;
-        image.ImageFailed += OnFailed;
         try
         {
-            var decoder = await BitmapDecoder.CreateAsync(stream);
-            var scale = Math.Min(1, image.DecodePixelWidth / (double)Math.Max(decoder.PixelWidth, decoder.PixelHeight));
-            if (scale >= 1)
+            // 文件打开、解码和缩略图编码都在后台完成，BitmapImage 只在 UI 线程操作。
+            using var file = path is null ? null : await Task.Run(() => File.OpenRead(path).AsRandomAccessStream());
+            var stream = file ?? remote!;
+            using var thumbnail = await Task.Run(() => CreateThumbnailAsync(stream, pixels));
+            var failed = false;
+            void OnFailed(object sender, ExceptionRoutedEventArgs args) => failed = true;
+            image.ImageFailed += OnFailed;
+            try
             {
-                stream.Seek(0);
-                await image.SetSourceAsync(stream);
+                await image.SetSourceAsync(thumbnail ?? stream);
+                if (failed) throw new InvalidDataException("Cover image decoding failed.");
             }
-            else
-            {
-                // DecodePixelWidth 不限制 WinUI 持有的原始编码数据。先生成真实缩略图，
-                // 让未知 CDN 返回的 3000/4000 px 图片也受本地缓存预算约束。
-                var width = Math.Max(1U, (uint)Math.Round(decoder.PixelWidth * scale));
-                var height = Math.Max(1U, (uint)Math.Round(decoder.PixelHeight * scale));
-                using var pixels = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,
-                    BitmapAlphaMode.Premultiplied,
-                    new BitmapTransform { ScaledWidth = width, ScaledHeight = height },
-                    ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
-                using var thumbnail = new InMemoryRandomAccessStream();
-                var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, thumbnail);
-                encoder.SetSoftwareBitmap(pixels);
-                await encoder.FlushAsync();
-                thumbnail.Seek(0);
-                await image.SetSourceAsync(thumbnail);
-            }
-            if (failed) throw new InvalidDataException("Cover image decoding failed.");
+            finally { image.ImageFailed -= OnFailed; }
         }
-        finally
+        finally { DecodeGate.Release(); }
+    }
+
+    private static async Task<IRandomAccessStream?> CreateThumbnailAsync(IRandomAccessStream stream, int decodeWidth)
+    {
+        var decoder = await BitmapDecoder.CreateAsync(stream);
+        var scale = Math.Min(1, decodeWidth / (double)Math.Max(decoder.PixelWidth, decoder.PixelHeight));
+        if (scale >= 1)
         {
-            image.ImageFailed -= OnFailed;
-            DecodeGate.Release();
+            stream.Seek(0);
+            return null;
+        }
+
+        // 限制超大原图占用，交给 WinUI 的流只保留目标尺寸。
+        var width = Math.Max(1U, (uint)Math.Round(decoder.PixelWidth * scale));
+        var height = Math.Max(1U, (uint)Math.Round(decoder.PixelHeight * scale));
+        using var pixels = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,
+            BitmapAlphaMode.Premultiplied,
+            new BitmapTransform { ScaledWidth = width, ScaledHeight = height },
+            ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
+        var thumbnail = new InMemoryRandomAccessStream();
+        try
+        {
+            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, thumbnail);
+            encoder.SetSoftwareBitmap(pixels);
+            await encoder.FlushAsync();
+            thumbnail.Seek(0);
+            return thumbnail;
+        }
+        catch
+        {
+            thumbnail.Dispose();
+            throw;
         }
     }
 

@@ -205,7 +205,11 @@ public sealed partial class TrackListToolbar : UserControl
 
     private void OnTargetSelectionChanged(object? sender, EventArgs e) => SyncFromTarget();
 
-    private void OnTargetRowsChanged(object? sender, NotifyCollectionChangedEventArgs e) => SyncLoadedCount();
+    private void OnTargetRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (ShowLoadedCount && e.Action is not (NotifyCollectionChangedAction.Move or NotifyCollectionChangedAction.Replace))
+            SyncLoadedCount();
+    }
 
     private static void OnShowLoadedCountChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((TrackListToolbar)d).SyncLoadedCount();

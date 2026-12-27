@@ -141,13 +141,11 @@ public sealed partial class TrackRow : ObservableObject
     /// 列表是不是处在多选态。
     /// </summary>
     /// <remarks>
-    /// 由 <c>TrackListView</c> 在切换多选时统一下发到每一行 —— 行自己不知道列表的状态。
-    /// <b>它不是容器状态而是行状态</b>，这样虚拟化回收时不用做任何事：容器去装另一行时
-    /// <c>x:Bind</c> 自然重读那一行的值。
+    /// 列表只同步已实现的行。离屏行在容器再次绑定时读取最新模式。
     /// </remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IndexVisibility), nameof(PlayGlyphVisibility),
-        nameof(MoreVisibility), nameof(SelectionCheckVisibility), nameof(ShowPlayingBars),
+        nameof(MoreVisibility), nameof(ShowSelectionCheck), nameof(ShowPlayingBars),
         nameof(CanOpenArtist), nameof(CanOpenAlbum))]
     public partial bool IsSelectionMode { get; set; }
 
@@ -158,13 +156,9 @@ public sealed partial class TrackRow : ObservableObject
     /// <summary>列表是不是处在排序态。排在多选态之前，显示拖拽手柄与快捷移动入口。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IndexVisibility), nameof(PlayGlyphVisibility),
-        nameof(MoreVisibility), nameof(SelectionCheckVisibility), nameof(ShowPlayingBars),
-        nameof(ReorderHandleVisibility), nameof(ReorderActionsVisibility),
+        nameof(MoreVisibility), nameof(ShowSelectionCheck), nameof(ShowPlayingBars),
         nameof(CanOpenArtist), nameof(CanOpenAlbum))]
     public partial bool IsReordering { get; set; }
-
-    // 起伏条的显隐不在这里：它是 Controls/PlayingBars，自己按传来的布尔值管显隐，
-    // 行模板绑 ShowPlayingBars。多算一个 Visibility 反而多一处要同步的状态。
 
     /// <summary>起伏条要不要出现。排序态与多选态下让位。</summary>
     public bool ShowPlayingBars => IsCurrent && !IsSelectionMode && !IsReordering;
@@ -190,13 +184,7 @@ public sealed partial class TrackRow : ObservableObject
     public Visibility RowHighlightVisibility => Vis(IsMenuOpen && !IsPointerOver);
 
     /// <summary>多选态下的勾选框。</summary>
-    public Visibility SelectionCheckVisibility => Vis(!IsReordering && IsSelectionMode);
-
-    /// <summary>排序态下左侧的拖拽手柄。</summary>
-    public Visibility ReorderHandleVisibility => Vis(IsReordering);
-
-    /// <summary>排序态下行尾的快捷移动按钮（置顶 / 上移 / 下移 / 置底）。</summary>
-    public Visibility ReorderActionsVisibility => Vis(IsReordering);
+    public bool ShowSelectionCheck => !IsReordering && IsSelectionMode;
 
     // ── 行内跳转：名字能不能点开 ────────────────────────────────────────────
 

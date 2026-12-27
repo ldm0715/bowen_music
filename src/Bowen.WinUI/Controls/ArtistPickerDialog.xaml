@@ -68,7 +68,7 @@
                         Height="72"
                         HorizontalAlignment="Center"
                         DisplayName="{x:Bind Name}"
-                        ProfilePicture="{x:Bind local:Formats.CoverSource(Avatar)}"
+                        controls:CachedAvatar.Source="{x:Bind local:Formats.CoverSource(Avatar)}"
                         Visibility="{x:Bind local:Formats.Visible(IsAvailable)}" />
 
                     <!--

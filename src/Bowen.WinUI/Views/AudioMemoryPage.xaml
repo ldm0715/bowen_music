@@ -727,7 +727,7 @@
                                             Width="86"
                                             Height="86"
                                             DisplayName="{x:Bind ViewModel.Report.ArtistNameText, Mode=OneWay}"
-                                            ProfilePicture="{x:Bind ViewModel.Report.ArtistCoverImage, Mode=OneWay}" />
+                                            controls:CachedAvatar.Source="{x:Bind ViewModel.Report.ArtistCoverImage, Mode=OneWay}" />
                                     </Border>
 
                                     <StackPanel

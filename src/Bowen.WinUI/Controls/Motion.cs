@@ -10,10 +10,21 @@ namespace Bowen.WinUI.Controls;
 /// <summary>标记页签内容；只动画内容根节点，不遍历或实现列表中的离屏项。</summary>
 public static class Motion
 {
+    // 容器复用时键会变化。弱引用让导航无需持有已经离场的卡片。
+    private static readonly ConditionalWeakTable<FrameworkElement, string> CoverKeys = new();
+    internal static IEnumerable<KeyValuePair<FrameworkElement, string>> SharedCovers => CoverKeys;
+
     public static readonly DependencyProperty SharedCoverKeyProperty = DependencyProperty.RegisterAttached(
-        "SharedCoverKey", typeof(string), typeof(Motion), new PropertyMetadata(""));
+        "SharedCoverKey", typeof(string), typeof(Motion), new PropertyMetadata("", OnCoverKeyChanged));
     public static string GetSharedCoverKey(DependencyObject element) => (string)element.GetValue(SharedCoverKeyProperty);
     public static void SetSharedCoverKey(DependencyObject element, string value) => element.SetValue(SharedCoverKeyProperty, value);
+
+    private static void OnCoverKeyChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is not FrameworkElement element) return;
+        if (args.NewValue is string { Length: > 0 } key) CoverKeys.AddOrUpdate(element, key);
+        else CoverKeys.Remove(element);
+    }
 
     public static readonly DependencyProperty ClipToBoundsProperty = DependencyProperty.RegisterAttached(
         "ClipToBounds", typeof(bool), typeof(Motion), new PropertyMetadata(false, OnClipChanged));

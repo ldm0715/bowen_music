@@ -71,8 +71,10 @@ public sealed partial class LibraryViewModel : ObservableObject
 
     public IReadOnlyList<string> Tabs => PageTabs;
 
+    private readonly ResettableCollection<MusicCategoryGroup> _groups = new();
+
     /// <summary>15 个乐库大类。顺序与服务端返回的 priority 一致。</summary>
-    public ObservableCollection<MusicCategoryGroup> Groups { get; } = [];
+    public ObservableCollection<MusicCategoryGroup> Groups => _groups;
 
     /// <summary>按地区 / 性别 / 曲风分页拉取的歌手列表。</summary>
     public PagedList<Artist> Artists { get; }
@@ -217,12 +219,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         {
             var groups = await _api.GetMusicLibraryAsync(cancellationToken).ConfigureAwait(true);
 
-            Groups.Clear();
-
-            foreach (var group in groups)
-            {
-                Groups.Add(group);
-            }
+            _groups.ReplaceAll(groups);
 
             var children = Groups.Sum(group => group.Children.Count);
 

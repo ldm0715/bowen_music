@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -11,10 +12,7 @@ namespace Bowen.WinUI.Services;
 /// <summary>页面离屏前记住它滚到哪，回到这一页时放回原处。</summary>
 /// <remarks>
 /// <para>
-/// 换页是宿主把 <c>ContentControl.Content</c> 从旧页换成新页（见 <see cref="NavigationService"/>）：
-/// 页面实例留着，但滚动位置属于列表控件的模板内部状态，重新挂上树时从 0 开始。
-/// 表现是「返回后停在最顶」，还连着更隐蔽的一处 ——
-/// 详情返回的共享封面落点是原来那张卡片，卡片不在视口里时整段飞行会被静默跳过。
+/// 保留在宿主里的列表通常还在原位。页面被移出宿主或列表模板重建时，才需要恢复偏移。
 /// </para>
 /// <para>
 /// <b>只记像素偏移，不碰数据源。</b> 早先那套离屏资源释放顺带清空了列表的 <c>ItemsSource</c>，
@@ -24,8 +22,7 @@ namespace Bowen.WinUI.Services;
 /// </para>
 /// <para>
 /// <b>落位之前这些容器不显示（<see cref="AppMotion.Hide"/>）。</b> 否则列表会先按「顶部」画一帧、
-/// 再跳到原位置 —— 位置对上了，那一下「闪」也留下了。先把布局赶出来让它落在首帧上，
-/// 万一没赶上就在 <see cref="RevealWindow"/> 内继续试，超时按当前落点显示。
+/// 再跳到原位置。利用正常布局在 <see cref="RevealWindow"/> 内恢复，超时按当前落点显示。
 /// </para>
 /// </remarks>
 internal static class ScrollMemory
@@ -54,47 +51,72 @@ internal static class ScrollMemory
         if (page is null or Views.LyricsPage or Views.MvPage) return;
         var state = States.GetValue(page, static _ => new State());
         state.Version++;
+        state.CancelRestore?.Invoke();
         state.Entries.Clear();
         Collect(page, state.Entries);
         if (Diagnostics && state.Entries.Count > 0)
             Logger.LogInformation("滚动位置记录：{Page}，{Count} 处", page.GetType().Name, state.Entries.Count);
     }
 
-    /// <summary>页面挂回来之后把偏移放回去；没有记录时立刻结束。</summary>
-    public static Task RestoreAsync(Page page)
+    public static void Discard(Page page)
+    {
+        if (!States.TryGetValue(page, out var state)) return;
+        state.Version++;
+        state.CancelRestore?.Invoke();
+        States.Remove(page);
+    }
+
+    /// <summary>保留的列表仍在原位时跳过遮挡、计时器和二次淡入。</summary>
+    public static Task RestoreAsync(Page page, bool retained)
     {
         if (!States.TryGetValue(page, out var state) || state.Entries.Count == 0) return Task.CompletedTask;
-        // entries 是「遮挡过、必须放出来」的那一份，全程不动；pending 是「还没落位」的那一份，落位即去掉。
-        var entries = state.Entries.ToList();
+        if (retained)
+        {
+            state.Entries.RemoveAll(static entry =>
+                entry.PreviousViewer.TryGetTarget(out var viewer) && viewer.IsLoaded
+                && Near(viewer.HorizontalOffset, entry.Horizontal) && Near(viewer.VerticalOffset, entry.Vertical));
+            if (state.Entries.Count == 0) return Task.CompletedTask;
+        }
+        var pending = state.Entries.ToList();
         state.Entries.Clear();
-        var pending = entries.ToList();
+        var started = Stopwatch.GetTimestamp();
         var version = ++state.Version;
-        var completion = new TaskCompletionSource();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var timer = page.DispatcherQueue.CreateTimer();
         timer.Interval = RevealWindow;
         timer.IsRepeating = false;
-        var measured = false;
         EventHandler<object>? layout = null;
         RoutedEventHandler? loaded = null;
+        var checking = false;
 
         // 落位前先遮住：列表会先按「顶部」画一帧、再跳到原位置，那一下就是看得见的「闪」。
-        foreach (var entry in entries) AppMotion.Hide(entry.Host);
+        foreach (var entry in pending) AppMotion.Hide(entry.Host);
+
+        void Reveal(Entry entry)
+        {
+            if (entry.Viewer is { } viewer) viewer.ViewChanged -= OnViewChanged;
+            if (version == state.Version) _ = AppMotion.RevealAsync(entry.Host);
+            else AppMotion.Reset(entry.Host);
+        }
 
         void Finish()
         {
+            if (completion.Task.IsCompleted) return;
+            state.CancelRestore = null;
             timer.Stop();
             timer.Tick -= OnTimeout;
             page.LayoutUpdated -= layout;
             page.Loaded -= loaded;
-            // 落位的、没落位的都要放出来 —— 遮挡过的东西必须在这一条路径上还原。
-            foreach (var entry in entries) _ = AppMotion.RevealAsync(entry.Host);
+            foreach (var entry in pending) Reveal(entry);
             if (Diagnostics)
-                Logger.LogInformation("滚动位置恢复：{Page}，剩 {Pending} 处未落位", page.GetType().Name, pending.Count);
+                Logger.LogInformation("滚动位置恢复：{Page}，耗时 {Elapsed:F2} ms，剩 {Pending} 处未落位",
+                    page.GetType().Name, Stopwatch.GetElapsedTime(started).TotalMilliseconds, pending.Count);
             completion.TrySetResult();
         }
 
         void Check()
         {
+            if (checking || completion.Task.IsCompleted) return;
             // 期间又发生了一次导航：这一页已经不是当前页，记下的位置留到下次回来再用。
             if (version != state.Version)
             {
@@ -102,19 +124,39 @@ internal static class ScrollMemory
                 return;
             }
             if (!page.IsLoaded) return;
-            if (!measured)
+            // 等正常布局给出可滚范围，避免在加载回调中同步测量整页。
+            checking = true;
+            try
             {
-                // <c>Loaded</c> 早于首次 arrange，这一刻列表还没有可滚范围，偏移落不下去，
-                // 只能顺延到下一轮布局 —— 那几帧正是「闪」的来源。先把布局赶出来，定位就能落在首帧上。
-                measured = true;
-                page.UpdateLayout();
+                for (var index = pending.Count - 1; index >= 0; index--)
+                {
+                    var entry = pending[index];
+                    if (entry.Host.XamlRoot is not null)
+                    {
+                        if (entry.Viewer is null)
+                        {
+                            if (ScrollOf(entry.Host) is not { } viewer) continue;
+                            entry.Viewer = viewer;
+                            viewer.ViewChanged += OnViewChanged;
+                        }
+                        if (!Place(entry, entry.Viewer)) continue;
+                    }
+                    // 已落位的列表立即显示，不等待同页隐藏的其他页签。
+                    pending.RemoveAt(index);
+                    Reveal(entry);
+                }
             }
-            for (var index = pending.Count - 1; index >= 0; index--)
-                if (Place(pending[index])) pending.RemoveAt(index);
+            finally { checking = false; }
             if (pending.Count == 0) Finish();
         }
 
+        void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
+        {
+            if (!args.IsIntermediate) Check();
+        }
+
         void OnTimeout(DispatcherQueueTimer sender, object args) => Finish();
+        state.CancelRestore = Finish;
         layout = (_, _) => Check();
         loaded = (_, _) => Check();
         page.LayoutUpdated += layout;
@@ -126,15 +168,17 @@ internal static class ScrollMemory
     }
 
     /// <summary>把一处偏移放回去；已经到位或这一处已经不在这页上时返回 <c>true</c>。</summary>
-    /// <remarks>只在页面 <c>Loaded</c> 之后调用：那一刻还在树上、但 <c>XamlRoot</c> 为空的容器，是真的换了内容。</remarks>
-    private static bool Place(Entry entry)
+    private static bool Place(Entry entry, ScrollViewer scroll)
     {
-        if (entry.Host.XamlRoot is null) return true;
-        // 容器的模板还没应用（列表刚挂上树），下一帧再来一次。
-        if (ScrollOf(entry.Host) is not { } scroll) return false;
-        if (Near(scroll.HorizontalOffset, entry.Horizontal) && Near(scroll.VerticalOffset, entry.Vertical)) return true;
-        scroll.ChangeView(entry.Horizontal, entry.Vertical, null, true);
-        return false;
+        if (!scroll.IsLoaded || scroll.ViewportWidth <= 0 || scroll.ViewportHeight <= 0) return false;
+        // 列表刚加载时可滚范围可能仍为零，等布局完成再恢复。
+        if (entry.Horizontal > Tolerance && scroll.ScrollableWidth <= 0
+            || entry.Vertical > Tolerance && scroll.ScrollableHeight <= 0) return false;
+        var x = Math.Min(entry.Horizontal, scroll.ScrollableWidth);
+        var y = Math.Min(entry.Vertical, scroll.ScrollableHeight);
+        if (!Near(scroll.HorizontalOffset, x) || !Near(scroll.VerticalOffset, y))
+            scroll.ChangeView(x, y, null, true);
+        return Near(scroll.HorizontalOffset, x) && Near(scroll.VerticalOffset, y);
     }
 
     private static void Collect(DependencyObject root, List<Entry> entries)
@@ -162,7 +206,7 @@ internal static class ScrollMemory
     {
         // 没滚动过的容器不必记：绝大多数列表离屏时就停在顶上。
         if (Near(scroll.HorizontalOffset, 0) && Near(scroll.VerticalOffset, 0)) return;
-        entries.Add(new Entry(host, scroll.HorizontalOffset, scroll.VerticalOffset));
+        entries.Add(new Entry(host, new WeakReference<ScrollViewer>(scroll), scroll.HorizontalOffset, scroll.VerticalOffset));
     }
 
     /// <summary>容器自己的滚动视图；列表没有它，独立 <see cref="ScrollViewer"/> 就是它自己。</summary>
@@ -179,9 +223,14 @@ internal static class ScrollMemory
     private sealed class State
     {
         public int Version;
+        public Action? CancelRestore;
         public List<Entry> Entries { get; } = [];
     }
 
     /// <summary>一处待恢复的位置：<paramref name="Host"/> 是重新挂树后仍然可用的那个元素。</summary>
-    private sealed record Entry(FrameworkElement Host, double Horizontal, double Vertical);
+    private sealed record Entry(FrameworkElement Host, WeakReference<ScrollViewer> PreviousViewer,
+        double Horizontal, double Vertical)
+    {
+        public ScrollViewer? Viewer { get; set; }
+    }
 }

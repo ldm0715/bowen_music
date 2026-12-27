@@ -37,7 +37,7 @@
                 Height="96"
                 VerticalAlignment="Top"
                 DisplayName="{x:Bind ViewModel.Artist.Name, Mode=OneWay}"
-                ProfilePicture="{x:Bind local:Formats.CoverSource(ViewModel.Artist.CoverImage), Mode=OneWay}" />
+                controls:CachedAvatar.Source="{x:Bind local:Formats.CoverSource(ViewModel.Artist.CoverImage), Mode=OneWay}" />
 
             <StackPanel
                 Grid.Column="1"
@@ -456,7 +456,7 @@
                                             Width="96"
                                             Height="96"
                                             DisplayName="{x:Bind Name}"
-                                            ProfilePicture="{x:Bind local:Formats.CoverSource(CoverImage)}" />
+                                            controls:CachedAvatar.Source="{x:Bind local:Formats.CoverSource(CoverImage)}" />
 
                                         <StackPanel Grid.Row="1" Spacing="2">
                                             <TextBlock

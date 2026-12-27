@@ -88,7 +88,7 @@
                         Width="28"
                         Height="28"
                         DisplayName="{x:Bind ViewModel.CreatorName, Mode=OneWay}"
-                        ProfilePicture="{x:Bind local:Formats.CoverSource(ViewModel.CreatorCover), Mode=OneWay}" />
+                        controls:CachedAvatar.Source="{x:Bind local:Formats.CoverSource(ViewModel.CreatorCover), Mode=OneWay}" />
                     <TextBlock
                         Grid.Column="1"
                         VerticalAlignment="Center"

@@ -78,7 +78,11 @@ public sealed partial class PlayingBars : UserControl
 
     private static void OnPlaybackChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName != nameof(PlayerViewModel.IsPlaying)) return;
+        if (args.PropertyName == nameof(PlayerViewModel.IsPlaying)) RefreshVisibility();
+    }
+
+    internal static void RefreshVisibility()
+    {
         foreach (var instance in ActiveInstances) instance.UpdateAnimation();
         UpdateTimer();
     }
