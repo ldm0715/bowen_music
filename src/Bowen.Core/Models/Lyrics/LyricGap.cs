@@ -51,12 +51,16 @@ public readonly record struct LyricGap(int NextLine, TimeSpan Start, TimeSpan En
 
     public double DotOpacity(int index, TimeSpan position)
     {
+        const double fadeSeconds = 0.3;
+        const double holdSeconds = 0.2;
         var elapsed = (position - Start).TotalSeconds;
-        var remaining = (End - ScrollLead - position).TotalSeconds;
-        var fadeIn = Start == TimeSpan.Zero ? 1 : Smooth((elapsed - 0.2) / 0.3);
-        var fadeOut = Smooth(remaining / 0.3);
-        var onset = (End - Start).TotalSeconds * index / 3;
-        var light = index == 0 ? 1 : Smooth((elapsed - onset) / 0.3);
+        var remaining = (ScrollStart - position).TotalSeconds;
+        var fadeIn = Start == TimeSpan.Zero ? 1 : Smooth((elapsed - 0.2) / fadeSeconds);
+        var fadeOut = Smooth(remaining / fadeSeconds);
+        // 从滚动时刻倒推最后一点的亮起时间，给全亮停留和整体淡出留出时间。
+        var lastOnset = (ScrollStart - Start).TotalSeconds - 2 * fadeSeconds - holdSeconds;
+        var onset = lastOnset * index / 2;
+        var light = index == 0 ? 1 : Smooth((elapsed - onset) / fadeSeconds);
         return fadeIn * fadeOut * (0.25 + 0.75 * light);
     }
 

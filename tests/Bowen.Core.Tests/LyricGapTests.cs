@@ -67,12 +67,27 @@ public sealed class LyricGapTests
         var gap = new LyricGap(0, At(0), At(9000));
         Assert.Equal(1, gap.DotOpacity(0, At(1000)));
         Assert.Equal(0.25, gap.DotOpacity(1, At(1000)));
-        Assert.Equal(1, gap.DotOpacity(1, At(4000)));
+        Assert.Equal(1, gap.DotOpacity(1, At(4500)));
         Assert.Equal(0.25, gap.DotOpacity(2, At(4000)));
-        Assert.Equal(1, gap.DotOpacity(2, At(7000)));
+        Assert.Equal(0.25, gap.DotOpacity(2, At(7000)));
         Assert.InRange(gap.DotOpacity(2, At(8500)), 0.49, 0.51);
         Assert.False(gap.ShowDotsAt(At(8650)));
         Assert.Equal(0, gap.DotOpacity(0, At(8700)));
         Assert.Equal(0.25, gap.DotOpacity(2, At(1000)));
+    }
+
+    [Theory]
+    [InlineData(0, 5000)]
+    [InlineData(0, 30000)]
+    [InlineData(4400, 9000)]
+    [InlineData(12400, 72400)]
+    public void LastDot_LightsJustBeforeNextLine(int start, int end)
+    {
+        var gap = new LyricGap(1, At(start), At(end));
+        Assert.Equal(0.25, gap.DotOpacity(2, At(end - 1200)));
+        Assert.Equal(0.625, gap.DotOpacity(2, At(end - 1000)), 6);
+        Assert.Equal(1, gap.DotOpacity(2, At(end - 850)), 6);
+        Assert.Equal(1, gap.DotOpacity(2, At(end - 650)), 6);
+        Assert.Equal(0, gap.DotOpacity(2, gap.ScrollStart));
     }
 }
