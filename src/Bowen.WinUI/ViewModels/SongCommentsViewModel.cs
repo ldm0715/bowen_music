@@ -44,8 +44,10 @@ public sealed partial class SongCommentsViewModel : ObservableObject
         _logger = logger ?? NullLogger<SongCommentsViewModel>.Instance;
     }
 
-    public ObservableCollection<SongCommentRow> Items { get; } = [];
-    public ObservableCollection<SongCommentRow> Replies { get; } = [];
+    private readonly ResettableCollection<SongCommentRow> _items = new();
+    private readonly ResettableCollection<SongCommentRow> _replies = new();
+    public ObservableCollection<SongCommentRow> Items => _items;
+    public ObservableCollection<SongCommentRow> Replies => _replies;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BadgeText))]
@@ -422,8 +424,11 @@ public sealed partial class SongCommentsViewModel : ObservableObject
         {
             var page = await _api.GetSongCommentsAsync(_musicId, Sort, _nextPage, request.Token);
             if (generation != _generation || context != _contextGeneration || request.IsCancellationRequested || !IsOpen) return;
+            var rows = new List<SongCommentRow>(page.Items.Count);
             foreach (var item in page.Items)
-                if (_seenIds.Add(item.Id)) Items.Add(new SongCommentRow(item, this, _nextPage, Sort));
+                if (_seenIds.Add(item.Id)) rows.Add(new SongCommentRow(item, this, _nextPage, Sort));
+            await _items.AppendPageAsync(rows);
+            if (generation != _generation || context != _contextGeneration || !IsOpen) return;
             TotalCount = page.TotalCount;
             SetBadge(_musicId, page.TotalCount);
             HasLoaded = true;
@@ -477,8 +482,11 @@ public sealed partial class SongCommentsViewModel : ObservableObject
         {
             var page = await _api.GetSongCommentRepliesAsync(_musicId, root.Id, _nextReplyPage, request.Token);
             if (generation != _replyGeneration || context != _contextGeneration || request.IsCancellationRequested || !IsOpen) return;
+            var rows = new List<SongCommentRow>(page.Items.Count);
             foreach (var item in page.Items)
-                if (_replyIds.Add(item.Id)) Replies.Add(new SongCommentRow(item with { ParentId = root.Id }, this, _nextReplyPage, Sort));
+                if (_replyIds.Add(item.Id)) rows.Add(new SongCommentRow(item with { ParentId = root.Id }, this, _nextReplyPage, Sort));
+            await _replies.AppendPageAsync(rows);
+            if (generation != _replyGeneration || context != _contextGeneration || !IsOpen) return;
             ReplyTotal = page.TotalCount;
             UpdateComment(root.Comment with { ReplyCount = page.TotalCount });
             RepliesHasLoaded = true;

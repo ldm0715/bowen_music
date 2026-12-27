@@ -271,7 +271,6 @@ public static class Formats
     /// </remarks>
     public static string CategoryCoverKey(string? id) => string.IsNullOrEmpty(id) ? "" : $"category:{id}";
 
-    public static Visibility CommentImageVisibility(Uri? uri) => Visible(uri is not null);
     public static Visibility CommentRepliesVisibility(long count) => Visible(count > 0);
     public static string CommentCount(long count) => count.ToString("N0", CultureInfo.CurrentCulture);
     public static string CommentReplies(long count) => $"{CommentCount(count)} 条回复";
@@ -297,15 +296,6 @@ public static class Formats
         expanded ? TextTrimming.None : TextTrimming.CharacterEllipsis;
 
     /// <summary>
-    /// 「查看」按钮的可见性：只有主评论、确实有回复、且不是详情页顶部那一条时才给入口。
-    /// </summary>
-    /// <remarks>
-    /// 回复自己不再挂「查看」；详情页顶部那一条下方就是回复列表，头部再来一个入口是重复的。
-    /// </remarks>
-    public static Visibility CommentDetailVisibility(bool reply, long replyCount, bool isThreadRoot) =>
-        Visible(!reply && !isThreadRoot && replyCount > 0);
-
-    /// <summary>
     /// 「N 条回复」那行报数要不要露出来。
     /// </summary>
     /// <remarks>
@@ -314,15 +304,6 @@ public static class Formats
     public static Visibility CommentReplyCountVisibility(bool reply, long replyCount) =>
         Visible(!reply && replyCount > 0);
 
-    /// <summary>
-    /// 「回复」按钮要不要露出来。
-    /// </summary>
-    /// <remarks>
-    /// 有回复的主评论把这一侧让给「查看」，其余情况都必须留着 —— <b>回复自己也要留</b>，
-    /// 否则「回复某条回复」就没有入口了。
-    /// </remarks>
-    public static Visibility CommentReplyActionVisibility(bool reply, long replyCount) =>
-        Visible(reply || replyCount == 0);
     public static string CommentReplyHeading(long count) => $"全部回复 · {count:N0}";
     public static Visibility VisibleWhenFalse(bool value) => Visible(!value);
 

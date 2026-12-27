@@ -53,6 +53,7 @@ internal static class CoverImageCache
     {
         Entries.Clear();
         Recency.Clear();
+        CommentAvatarCache.Clear();
         _estimatedDecodedBytes = 0;
     }
 
@@ -145,30 +146,32 @@ internal static class CoverImageCache
     internal static Task<bool>? TryGetSettlement(BitmapImage image) =>
         States.TryGetValue(image, out var state) ? state.Task : null;
 
+    internal static Task<string?> FindOrDownloadAsync(Uri source, int pixels)
+    {
+        if (_disk is not { } disk) return Task.FromResult<string?>(null);
+        // 缓存命中也会访问文件系统，不能在模板绑定期间同步查询。
+        return Task.Run(async () =>
+        {
+            var key = CoverCacheKey.For(source, pixels);
+            if (disk.TryGetPath(key, out var cached)) return cached;
+            await disk.WriteThroughAsync(key, source).ConfigureAwait(false);
+            return disk.TryGetPath(key, out cached) ? cached : null;
+        });
+    }
+
     private static async Task LoadStreamAsync(Entry entry, Uri source)
     {
-        var pixels = entry.Key.Pixels;
-        if (_disk is { } disk)
+        var path = await FindOrDownloadAsync(source, entry.Key.Pixels);
+        if (path is not null)
         {
-            // 缓存命中也会访问文件系统，不能在模板绑定期间同步查询。
-            var path = await Task.Run(async () =>
+            try
             {
-                var key = CoverCacheKey.For(source, pixels);
-                if (disk.TryGetPath(key, out var cached)) return cached;
-                await disk.WriteThroughAsync(key, source).ConfigureAwait(false);
-                return disk.TryGetPath(key, out cached) ? cached : null;
-            });
-            if (path is not null)
+                await ApplyStreamAsync(entry, path, null);
+                return;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                try
-                {
-                    await ApplyStreamAsync(entry, path, null);
-                    return;
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    // 已缓存的文件被清理或读取失败，仍可退回原地址；不删除用户磁盘上的文件。
-                }
+                // 文件被清理或读取失败时退回原地址。
             }
         }
         // 不让慢网络占住解码名额，否则本地缓存也要跟着等。

@@ -335,6 +335,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _vinylTimer = DispatcherQueue.CreateTimer();
         _vinylTimer.Interval = TimeSpan.FromMilliseconds(16);
         _vinylTimer.Tick += OnVinylTimer;
+        _commentsPanel.ScrollingChanged += (_, scrolling) =>
+        {
+            _canvas.SetBackgroundScrolling(scrolling);
+            _vinylTimer.Interval = TimeSpan.FromMilliseconds(scrolling ? 33 : 16);
+        };
         // 播放器屏幕的状态栏：时钟每 30 秒对齐一次，电量跟着系统走。
         _mp3ClockTimer = DispatcherQueue.CreateTimer();
         _mp3ClockTimer.Interval = TimeSpan.FromSeconds(30);
@@ -1897,7 +1902,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
     private void UpdatePointerLocation()
     {
-        if (!Lyrics.IsOpen || !_windowVisible || _window.IsRenderingSuspended || XamlRoot is null
+        if (Comments.IsOpen || !Lyrics.IsOpen || !_windowVisible || _window.IsRenderingSuspended || XamlRoot is null
             || !NativeMethods.GetCursorPos(out var screenPoint)) return;
         if (_lastCursorPoint is { } previous && (previous.X != screenPoint.X || previous.Y != screenPoint.Y))
             _keyboardInteractionActive = false;
@@ -2137,6 +2142,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             immediate);
         // 用 Programmatic 而不是 Keyboard：避免收起后按钮上留下焦点框。
         if (wasOpen && restoreFocus) CommentsButton.FocusButton(FocusState.Programmatic);
+        if (restoreFocus) UpdatePointerLocation();
         ScheduleChromeHide();
     }
 

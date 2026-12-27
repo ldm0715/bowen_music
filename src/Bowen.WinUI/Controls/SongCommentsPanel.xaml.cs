@@ -1,15 +1,17 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 using Bowen.Core.Models;
 using Bowen.WinUI.ViewModels;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Windows.System;
+using VirtualKey = Windows.System.VirtualKey;
 using Windows.UI.Core;
 
 namespace Bowen.WinUI.Controls;
@@ -26,8 +28,12 @@ public sealed record CommentImageRequest(Uri ImageUri, CommentImageAction Action
 
 public sealed partial class SongCommentsPanel : UserControl
 {
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _scrollResetTimer;
-    private int _scrollResetTicks;
+    private readonly HashSet<TextBlock> _pendingContent = [];
+    private readonly DispatcherQueueTimer _scrollIdle;
+    private static readonly TimeSpan ScrollIdleDelay = TimeSpan.FromMilliseconds(160);
+    private long _lastScroll;
+    private readonly Dictionary<ListViewBase, ScrollViewer> _scrollViewers = [];
+    private bool _scrolling;
     private bool _resetScroll;
     private readonly MenuFlyout _imageMenu;
     private Uri? _contextImageUri;
@@ -41,10 +47,83 @@ public sealed partial class SongCommentsPanel : UserControl
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         ViewModel.Items.CollectionChanged += OnCommentsChanged;
         _imageMenu = BuildImageMenu();
+        _scrollIdle = DispatcherQueue.CreateTimer();
+        _scrollIdle.IsRepeating = false;
+        CommentsList.ContainerContentChanging += AttachScrollViewer;
+        RepliesList.ContainerContentChanging += AttachScrollViewer;
+        Loaded += (_, _) =>
+        {
+            TryAttachScrollViewer(CommentsList);
+            TryAttachScrollViewer(RepliesList);
+        };
+        Unloaded += (_, _) =>
+        {
+            foreach (var viewer in _scrollViewers.Values) viewer.ViewChanged -= OnScrollChanged;
+            _scrollViewers.Clear();
+            SetScrolling(false);
+        };
     }
 
     public SongCommentsViewModel ViewModel { get; }
     public event EventHandler? CloseRequested;
+    public event EventHandler<bool>? ScrollingChanged;
+
+    private void OnScrollChanged(object? sender, ScrollViewerViewChangedEventArgs args)
+    {
+        if (!ViewModel.IsOpen) return;
+        _lastScroll = Stopwatch.GetTimestamp();
+        SetScrolling(true);
+    }
+
+    private void OnScrollIdle(DispatcherQueueTimer sender, object args)
+    {
+        if (!_scrolling) return;
+        var remaining = ScrollIdleDelay - Stopwatch.GetElapsedTime(_lastScroll);
+        if (remaining <= TimeSpan.FromMilliseconds(1))
+        {
+            SetScrolling(false);
+            return;
+        }
+        sender.Interval = remaining;
+        sender.Start();
+    }
+
+    private void AttachScrollViewer(ListViewBase list, ContainerContentChangingEventArgs args)
+    {
+        if (!args.InRecycleQueue) TryAttachScrollViewer(list);
+    }
+
+    private void TryAttachScrollViewer(ListViewBase list)
+    {
+        if (_scrollViewers.ContainsKey(list)) return;
+        // 首个容器出现时列表模板已就绪，主评论和回复各订阅一次。
+        for (DependencyObject? parent = list.ItemsPanelRoot; parent is not null && parent != list;
+            parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is not ScrollViewer viewer) continue;
+            _scrollViewers.Add(list, viewer);
+            viewer.ViewChanged += OnScrollChanged;
+            break;
+        }
+    }
+
+    private void SetScrolling(bool scrolling)
+    {
+        if (_scrolling == scrolling) return;
+        _scrolling = scrolling;
+        if (scrolling)
+        {
+            _scrollIdle.Interval = ScrollIdleDelay;
+            _scrollIdle.Tick += OnScrollIdle;
+            _scrollIdle.Start();
+        }
+        else
+        {
+            _scrollIdle.Stop();
+            _scrollIdle.Tick -= OnScrollIdle;
+        }
+        ScrollingChanged?.Invoke(this, scrolling);
+    }
 
     /// <summary>请求分享某条评论；由宿主渲染卡片。</summary>
     public event EventHandler<SongCommentRow>? ShareRequested;
@@ -96,14 +175,7 @@ public sealed partial class SongCommentsPanel : UserControl
         => CloseButton.Focus(focusState);
     private void OnCloseClick(object sender, RoutedEventArgs args) => CloseRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>
-    /// 把「正文是否被行数上限截断」从模板回写到行上，供「更多」按钮决定是否露面。
-    /// </summary>
-    /// <remarks>
-    /// 只在 <c>TextBlock</c> 自己量完之后才知道结果，所以挂 SizeChanged 而不是绑属性。
-    /// 容器回收复用时若新旧内容尺寸恰好一致、这个事件不触发，行上留的会是上一次的值 ——
-    /// 那种情况下「更多」的显隐可能与内容不符，点开一次就会借布局刷新纠正。
-    /// </remarks>
+    /// <summary>正文尺寸或绑定变化后，按最终布局同步展开按钮。</summary>
     private void OnCommentContentSizeChanged(object sender, SizeChangedEventArgs args)
     {
         if (sender is TextBlock block) ScheduleContentToggleUpdate(block);
@@ -119,61 +191,47 @@ public sealed partial class SongCommentsPanel : UserControl
         if (sender is TextBlock block) ScheduleContentToggleUpdate(block);
     }
 
-    /// <summary>
-    /// 延迟到布局结束后，按实际宽度量一遍完整高度，再直接设置“更多”按钮。
-    /// </summary>
-    /// <remarks>
-    /// 不能只靠 <c>SizeChanged</c>：虚拟化列表回收容器后，新内容可能与旧内容同高，
-    /// 事件不触发，按钮就会一直保持模板默认的 Collapsed。
-    /// </remarks>
     private void ScheduleContentToggleUpdate(TextBlock block)
     {
-        block.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-            () => UpdateContentToggle(block));
+        // 同一次容器复用可能同时触发加载、尺寸和数据变化，按最终绑定检查一次。
+        if (!_pendingContent.Add(block)) return;
+        if (!block.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            _pendingContent.Remove(block);
+            if (block.IsLoaded) UpdateContentToggle(block);
+        })) _pendingContent.Remove(block);
     }
 
     private void UpdateContentToggle(TextBlock block)
     {
         if (block.DataContext is not SongCommentRow row || block.ActualWidth <= 0) return;
 
-        var measured = Measure(block);
-        var need = block.IsTextTrimmed || measured.NeedsExpansion;
-        row.IsContentTrimmed = need;
-
-        var button = (VisualTreeHelper.GetParent(block) as Panel)?
-            .Children.OfType<HyperlinkButton>().FirstOrDefault();
-        if (button is not null)
+        // 短评论直接使用 XAML 的测量结果。仅在折叠边界可能漏报时补测全文。
+        if (!row.IsContentExpanded)
         {
-            // 直接设显隐，绕开虚拟化回收后可能不刷新的绑定。
-            button.Visibility = row.ShowContentToggle ? Visibility.Visible : Visibility.Collapsed;
+            row.IsContentTrimmed = block.IsTextTrimmed || row.ContentHasMoreLines
+                || (block.ActualHeight + 1 >= block.LineHeight * Formats.CommentCollapsedLines && NeedsExpansion(block));
         }
 
-        if (button is { Visibility: Visibility.Visible })
+        if (VisualTreeHelper.GetParent(block) is not Panel parent) return;
+        var button = parent.FindName("ContentToggle") as HyperlinkButton
+            ?? parent.Children.OfType<HyperlinkButton>().FirstOrDefault();
+        var visibility = row.ShowContentToggle ? Visibility.Visible : Visibility.Collapsed;
+        if (button is null || button.Visibility == visibility) return;
+        button.Visibility = visibility;
+        // 让列表在下一轮正常布局中更新行高，滚动期间不强制同步布局。
+        for (DependencyObject? current = button; current is not null; current = VisualTreeHelper.GetParent(current))
         {
-            // Visibility 从 Collapsed 变 Visible 后，虚拟化列表项不一定重新测量，
-            // 结果是按钮/后续内容被旧高度裁掉。逐层失效到 ListViewItem。
-            button.InvalidateMeasure();
-            for (DependencyObject? current = VisualTreeHelper.GetParent(button);
-                 current is not null;
-                 current = VisualTreeHelper.GetParent(current))
+            if (current is ListViewItem item)
             {
-                if (current is UIElement element) element.InvalidateMeasure();
-                if (current is ListViewItem item)
-                {
-                    item.InvalidateArrange();
-                    item.UpdateLayout();
-                    break;
-                }
+                item.InvalidateMeasure();
+                break;
             }
+            if (current is ListViewBase) break;
         }
-
     }
 
-    /// <summary>按同一宽度和字体量出完整高度，判断是否会超过当前折叠高度。</summary>
-    private static bool NeedsExpansion(TextBlock block) => Measure(block).NeedsExpansion;
-
-    /// <summary>量算并返回宽度 / 折叠高度 / 完整高度。</summary>
-    private static (double Width, double Collapsed, double Full, bool NeedsExpansion) Measure(TextBlock block)
+    private static bool NeedsExpansion(TextBlock block)
     {
         try
         {
@@ -199,11 +257,11 @@ public sealed partial class SongCommentsPanel : UserControl
 
             var collapsed = block.ActualHeight - block.Padding.Top - block.Padding.Bottom;
             var full = layout.LayoutBounds.Height;
-            return (block.ActualWidth, collapsed, full, full > collapsed + 1);
+            return full > collapsed + 1;
         }
         catch
         {
-            return (block.ActualWidth, block.ActualHeight, 0, false);
+            return false;
         }
     }
 
@@ -237,57 +295,25 @@ public sealed partial class SongCommentsPanel : UserControl
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(SongCommentsViewModel.MusicId)) _resetScroll = true;
+        if (args.PropertyName == nameof(SongCommentsViewModel.IsOpen) && !ViewModel.IsOpen) SetScrolling(false);
     }
 
     /// <summary>换歌后的第一批评论进列表时把位置退回顶部。</summary>
-    /// <remarks>
-    /// 列表实例跨歌复用，旧偏移会留到新列表上；一次归零不够，虚拟化面板还会按旧锚点
-    /// 再落位一次，所以在布局稳定前连续纠正几拍。
-    /// </remarks>
     private void OnCommentsChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
-        if (args.Action != NotifyCollectionChangedAction.Add || !_resetScroll) return;
+        if (!_resetScroll || ViewModel.Items.Count == 0) return;
         _resetScroll = false;
         ScrollToTop();
     }
 
     private void ScrollToTop()
     {
-        if (_scrollResetTimer is null)
+        var first = ViewModel.Items.FirstOrDefault();
+        if (first is null) return;
+        DispatcherQueue.TryEnqueue(() =>
         {
-            _scrollResetTimer = DispatcherQueue.CreateTimer();
-            _scrollResetTimer.Interval = TimeSpan.FromMilliseconds(40);
-            _scrollResetTimer.IsRepeating = true;
-            _scrollResetTimer.Tick += OnScrollResetTick;
-        }
-        _scrollResetTicks = 0;
-        _scrollResetTimer.Stop();
-        _scrollResetTimer.Start();
-        ApplyScrollReset();
-    }
-
-    private void OnScrollResetTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
-    {
-        ApplyScrollReset();
-        if (++_scrollResetTicks >= 8) sender.Stop();
-    }
-
-    private void ApplyScrollReset()
-    {
-        CommentsList.UpdateLayout();
-        if (FindDescendant<ScrollViewer>(CommentsList) is { } scroll)
-            scroll.ChangeView(null, 0, null, disableAnimation: true);
-    }
-
-    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
-    {
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var index = 0; index < count; index++)
-        {
-            var child = VisualTreeHelper.GetChild(root, index);
-            if (child is T match) return match;
-            if (FindDescendant<T>(child) is { } found) return found;
-        }
-        return null;
+            if (ViewModel.IsOpen && ViewModel.IsListOpen && ReferenceEquals(first, ViewModel.Items.FirstOrDefault()))
+                CommentsList.ScrollIntoView(first, ScrollIntoViewAlignment.Leading);
+        });
     }
 }

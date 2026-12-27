@@ -22,6 +22,74 @@ public sealed class SongCommentsViewModelTests
     }
 
     [Fact]
+    public async Task FirstPagePublishesOnceAndNextPagePreservesRows()
+    {
+        var changes = 0;
+        _vm.Items.CollectionChanged += (_, _) =>
+        {
+            if (_vm.Items.Count > 0) changes++;
+        };
+        var loading = _vm.ShowAsync(118990, "song");
+        _transport.Requests[0].Complete(Page(Enumerable.Range(1, 30).Select(i => (long)i).ToArray(), true));
+        await loading;
+        Assert.Equal(1, changes);
+        var first = _vm.Items[0];
+        first.IsContentExpanded = true;
+        var more = _vm.LoadMoreCommand.ExecuteAsync(null);
+        _transport.Requests[1].Complete(Page(Enumerable.Range(30, 30).Select(i => (long)i).ToArray(), false));
+        await more;
+        Assert.Equal(59, _vm.Items.Count);
+        Assert.Same(first, _vm.Items[0]);
+        Assert.True(first.IsContentExpanded);
+        Assert.Equal(2, _vm.Items[^1].SourcePage);
+        Assert.True(_vm.ShowEnd);
+    }
+
+    [Fact]
+    public void ReplyAction_UsesOneButtonForThreadAndReply()
+    {
+        var comment = new SongComment { Id = 1 };
+        var row = new SongCommentRow(comment, _vm, 1, SongCommentSort.Recommended);
+        Assert.True(row.ShowReplyAction);
+        Assert.Equal("回复", row.ReplyActionText);
+        Assert.Same(row.ReplyCommand, row.ReplyActionCommand);
+
+        row.Update(comment with { ReplyCount = 2 });
+        Assert.Equal("查看", row.ReplyActionText);
+        Assert.Same(row.DetailCommand, row.ReplyActionCommand);
+        row.IsThreadRoot = true;
+        Assert.False(row.ShowReplyAction);
+        row.IsThreadRoot = false;
+        Assert.True(row.ShowReplyAction);
+
+        var reply = new SongCommentRow(comment with { Id = 2, ParentId = 1, ReplyCount = 3 },
+            _vm, 1, SongCommentSort.Recommended);
+        Assert.Equal("回复", reply.ReplyActionText);
+        Assert.Same(reply.ReplyCommand, reply.ReplyActionCommand);
+    }
+
+    [Fact]
+    public void UpdatingCounts_DoesNotRebindAvatarOrContent()
+    {
+        var comment = new SongComment { Id = 1, Content = "1\n2\n3\n4\n5" };
+        var row = new SongCommentRow(comment, _vm, 1, SongCommentSort.Recommended);
+        var changes = new List<string?>();
+        row.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        row.Update(comment with { LikeCount = 5, IsLiked = true, ReplyCount = 2 });
+        Assert.Contains(nameof(SongCommentRow.LikeActionText), changes);
+        Assert.Contains(nameof(SongCommentRow.ReplyCountText), changes);
+        Assert.DoesNotContain(nameof(SongCommentRow.AvatarUri), changes);
+        Assert.DoesNotContain(nameof(SongCommentRow.Content), changes);
+        Assert.DoesNotContain(nameof(SongCommentRow.ImageUri), changes);
+        Assert.False(row.ShowContentToggle);
+        row.Update(comment with { Content = comment.Content + "\n6" });
+        Assert.True(row.ShowContentToggle);
+        row.ToggleContentCommand.Execute(null);
+        Assert.True(row.IsContentExpanded);
+        Assert.True(row.ShowContentToggle);
+    }
+
+    [Fact]
     public async Task CreatingAndChangingSortWhileClosed_DoesNotFetch()
     {
         Assert.Empty(_transport.Requests);

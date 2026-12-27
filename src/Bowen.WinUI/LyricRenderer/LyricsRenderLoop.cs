@@ -32,6 +32,7 @@ internal sealed class LyricsRenderLoop
     private readonly bool _diagnostics = Environment.GetEnvironmentVariable("BODIAN_LYRICS_DIAGNOSTICS") == "1";
     private RenderInput _input = new(LyricDocument.Empty, 0, 0, 1, 40, 0);
     private int _paused = 1;
+    private volatile bool _backgroundScrolling;
     private int _forceResize;
     private int _stopped;
     private int _dirty = 1;
@@ -68,6 +69,7 @@ internal sealed class LyricsRenderLoop
         thread.Start();
     }
     public int LineIndexAt(double y) => _renderer.LineIndexAt(y);
+    public void SetBackgroundScrolling(bool scrolling) => _backgroundScrolling = scrolling;
     public void Send(Action<LyricsRenderer> command)
     {
         lock (_lifetimeGate)
@@ -146,8 +148,9 @@ internal sealed class LyricsRenderLoop
                 if (!wokeFromIdle)
                 {
                     var fast = _renderer.IsMotionAnimating || _renderer.IsTransitionNear;
-                    timer.SetFrameRate(fast ? 120 : 60);
-                    if (!timer.WaitForNextFrame(restartIfLate: fast) || _stop.IsCancellationRequested) break;
+                    var scrolling = _backgroundScrolling;
+                    timer.SetFrameRate(scrolling ? 30 : fast ? 120 : 60);
+                    if (!timer.WaitForNextFrame(restartIfLate: fast && !scrolling) || _stop.IsCancellationRequested) break;
                     if (Volatile.Read(ref _paused) != 0) continue;
                 }
                 wokeFromIdle = false;

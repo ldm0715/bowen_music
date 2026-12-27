@@ -11,17 +11,15 @@ public sealed partial class SongCommentRow : ObservableObject
     private const int CollapsedLineCount = 5;
 
     private SongComment _comment;
+    private readonly SongCommentsViewModel _owner;
 
     public SongCommentRow(SongComment comment, SongCommentsViewModel owner, int page, SongCommentSort sort)
     {
         _comment = comment;
+        _owner = owner;
         SourcePage = page;
         SourceSort = sort;
-        LikeCommand = new AsyncRelayCommand(() => owner.ToggleLikeAsync(this), () => !IsLiking);
-        DetailCommand = new AsyncRelayCommand(() => owner.OpenThreadAsync(this));
-        ReplyCommand = new AsyncRelayCommand(() => owner.ReplyToAsync(this));
-        ImageCommand = new RelayCommand(() => owner.OpenImage(ImageUri), () => ImageUri is not null);
-        ToggleContentCommand = new RelayCommand(() => IsContentExpanded = !IsContentExpanded);
+        ContentHasMoreLines = HasExtraLines(comment.Content);
     }
 
     public SongComment Comment => _comment;
@@ -32,6 +30,7 @@ public sealed partial class SongCommentRow : ObservableObject
     public Uri? AvatarUri => _comment.AvatarUri;
     public string Content => _comment.Content;
     public Uri? ImageUri => _comment.ImageUri;
+    public bool HasImage => ImageUri is not null;
     public string PublishTime => _comment.PublishTime;
     public string Location => _comment.Location;
     public long LikeCount => _comment.LikeCount;
@@ -40,6 +39,9 @@ public sealed partial class SongCommentRow : ObservableObject
     public string ReplyCaption => string.IsNullOrWhiteSpace(_comment.ReplyNickname) ? "" : $"回复 @{_comment.ReplyNickname}";
     public bool HasReplyCaption => ReplyCaption.Length > 0;
     public bool HasReplies => ReplyCount > 0;
+    public bool ShowReplyAction => !IsThreadRoot || IsReply || !HasReplies;
+    public string ReplyActionText => !IsReply && HasReplies ? "查看" : "回复";
+    public IAsyncRelayCommand ReplyActionCommand => !IsReply && HasReplies ? DetailCommand : ReplyCommand;
 
     /// <summary>「N 条回复」的展示文案。无可点语义 —— 入口是旁边那颗「查看」。</summary>
     public string ReplyCountText => HasReplies ? $"{ReplyCount:N0} 条回复" : "";
@@ -49,11 +51,12 @@ public sealed partial class SongCommentRow : ObservableObject
     public string LikeActionText => IsLiking ? "处理中" : $"{(IsLiked ? "取消点赞" : "点赞")}，{LikeCount:N0} 个赞";
     public int SourcePage { get; }
     public SongCommentSort SourceSort { get; }
-    public IAsyncRelayCommand LikeCommand { get; }
-    public IAsyncRelayCommand DetailCommand { get; }
-    public IAsyncRelayCommand ReplyCommand { get; }
-    public IRelayCommand ImageCommand { get; }
-    public IRelayCommand ToggleContentCommand { get; }
+    public IAsyncRelayCommand LikeCommand => field ??= new AsyncRelayCommand(() => _owner.ToggleLikeAsync(this), () => !IsLiking);
+    public IAsyncRelayCommand DetailCommand => field ??= new AsyncRelayCommand(() => _owner.OpenThreadAsync(this));
+    public IAsyncRelayCommand ReplyCommand => field ??= new AsyncRelayCommand(() => _owner.ReplyToAsync(this));
+    private IRelayCommand? _imageCommand;
+    public IRelayCommand ImageCommand => _imageCommand ??= new RelayCommand(() => _owner.OpenImage(ImageUri), () => HasImage);
+    public IRelayCommand ToggleContentCommand => field ??= new RelayCommand(() => IsContentExpanded = !IsContentExpanded);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LikeActionText))]
@@ -84,8 +87,15 @@ public sealed partial class SongCommentRow : ObservableObject
     /// 只做确定性兜底：6 行以上一定有内容被折叠。换行不足时由模板里
     /// <c>TextBlock</c> 的量算结果（<see cref="IsContentTrimmed"/>）决定。
     /// </remarks>
-    public bool ContentHasMoreLines =>
-        _comment.Content.Count(c => c == '\n') >= CollapsedLineCount;
+    public bool ContentHasMoreLines { get; private set; }
+
+    private static bool HasExtraLines(string text)
+    {
+        var breaks = 0;
+        foreach (var character in text)
+            if (character == '\n' && ++breaks == CollapsedLineCount) return true;
+        return false;
+    }
 
     /// <summary>「更多 / 收起」这颗按钮要不要露出来。展开态要留着，否则点开就收不回去了。</summary>
     public bool ShowContentToggle => IsContentTrimmed || IsContentExpanded || ContentHasMoreLines;
@@ -99,16 +109,64 @@ public sealed partial class SongCommentRow : ObservableObject
     /// 漏掉复位会让列表里那一条也丢掉「查看」。
     /// </remarks>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowReplyAction))]
     public partial bool IsThreadRoot { get; set; }
 
     public void Update(SongComment comment)
     {
         if (comment.Id != Id) throw new ArgumentException("不能替换成另一条评论。", nameof(comment));
+        var previous = _comment;
+        if (previous == comment) return;
         _comment = comment;
-        foreach (var property in new[] { nameof(Comment), nameof(Nickname), nameof(AvatarUri), nameof(Content), nameof(ImageUri),
-            nameof(PublishTime), nameof(Location), nameof(LikeCount), nameof(ReplyCount), nameof(IsLiked), nameof(ReplyCaption),
-            nameof(HasReplyCaption), nameof(HasReplies), nameof(ReplyCountText), nameof(LikeActionText),
-            nameof(ContentHasMoreLines), nameof(ShowContentToggle) }) OnPropertyChanged(property);
-        ImageCommand.NotifyCanExecuteChanged();
+        if (previous.Content != comment.Content)
+        {
+            ContentHasMoreLines = HasExtraLines(comment.Content);
+            IsContentTrimmed = false;
+        }
+        OnPropertyChanged(nameof(Comment));
+        if (previous.ParentId != comment.ParentId || previous.ReplyCount != comment.ReplyCount)
+        {
+            OnPropertyChanged(nameof(ShowReplyAction));
+            OnPropertyChanged(nameof(ReplyActionText));
+            OnPropertyChanged(nameof(ReplyActionCommand));
+        }
+        if (previous.ParentId != comment.ParentId)
+        {
+            OnPropertyChanged(nameof(ParentId));
+            OnPropertyChanged(nameof(IsReply));
+        }
+        if (previous.LikeCount != comment.LikeCount || previous.IsLiked != comment.IsLiked)
+        {
+            OnPropertyChanged(nameof(LikeCount));
+            OnPropertyChanged(nameof(IsLiked));
+            OnPropertyChanged(nameof(LikeActionText));
+        }
+        if (previous.ReplyCount != comment.ReplyCount)
+        {
+            OnPropertyChanged(nameof(ReplyCount));
+            OnPropertyChanged(nameof(HasReplies));
+            OnPropertyChanged(nameof(ReplyCountText));
+        }
+        if (previous.Content != comment.Content)
+        {
+            OnPropertyChanged(nameof(Content));
+            OnPropertyChanged(nameof(ContentHasMoreLines));
+            OnPropertyChanged(nameof(ShowContentToggle));
+        }
+        if (previous.Nickname != comment.Nickname) OnPropertyChanged(nameof(Nickname));
+        if (previous.AvatarUri != comment.AvatarUri) OnPropertyChanged(nameof(AvatarUri));
+        if (previous.PublishTime != comment.PublishTime) OnPropertyChanged(nameof(PublishTime));
+        if (previous.Location != comment.Location) OnPropertyChanged(nameof(Location));
+        if (previous.ReplyNickname != comment.ReplyNickname)
+        {
+            OnPropertyChanged(nameof(ReplyCaption));
+            OnPropertyChanged(nameof(HasReplyCaption));
+        }
+        if (previous.ImageUri != comment.ImageUri)
+        {
+            OnPropertyChanged(nameof(ImageUri));
+            OnPropertyChanged(nameof(HasImage));
+            _imageCommand?.NotifyCanExecuteChanged();
+        }
     }
 }

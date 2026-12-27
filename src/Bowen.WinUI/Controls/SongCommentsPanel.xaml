@@ -34,14 +34,13 @@
         <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FF002019" />
         <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FF002019" />
         <DataTemplate x:Key="CommentRowTemplate" x:DataType="vm:SongCommentRow">
-            <Border Padding="0,14,0,16" BorderBrush="{ThemeResource CommentSeparatorBrush}" BorderThickness="0,0,0,1">
-                <Grid ColumnSpacing="12">
+                <Grid ColumnSpacing="12" Padding="0,14,0,16" BorderBrush="{ThemeResource CommentSeparatorBrush}" BorderThickness="0,0,0,1">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="36" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <PersonPicture Width="36" Height="36" VerticalAlignment="Top"
-                        DisplayName="{x:Bind Nickname, Mode=OneWay}" controls:CachedAvatar.Source="{x:Bind local:Formats.CoverSource(AvatarUri), Mode=OneWay}" />
+                        DisplayName="{x:Bind Nickname, Mode=OneWay}" controls:CachedAvatar.CommentUri="{x:Bind AvatarUri, Mode=OneWay}" />
                     <StackPanel Grid.Column="1" Spacing="8">
                         <TextBlock Text="{x:Bind Nickname, Mode=OneWay}" FontSize="13" FontWeight="SemiBold"
                             Foreground="{ThemeResource CommentAuthorTextBrush}" TextTrimming="CharacterEllipsis" />
@@ -60,15 +59,15 @@
                             DataContextChanged="OnCommentContentDataContextChanged"
                             Foreground="{ThemeResource CommentPrimaryTextBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                         <!-- 显隐由正文 TextBlock 量算后直接设置，走绑定在虚拟化回收时会漏刷新。 -->
-                        <HyperlinkButton Content="{x:Bind ContentToggleText, Mode=OneWay}" Command="{x:Bind ToggleContentCommand}"
+                        <HyperlinkButton x:Name="ContentToggle" Content="{x:Bind ContentToggleText, Mode=OneWay}" Command="{x:Bind ToggleContentCommand}"
                             HorizontalAlignment="Left" Padding="0,4" FontSize="12"
                             Foreground="{ThemeResource CommentSecondaryTextBrush}"
                             Visibility="Collapsed" />
-                        <Button Command="{x:Bind ImageCommand}" HorizontalAlignment="Left" Padding="0" BorderThickness="0"
+                        <Button x:Name="CommentImageButton" x:Load="{x:Bind HasImage, Mode=OneWay}"
+                            Command="{x:Bind ImageCommand}" HorizontalAlignment="Left" Padding="0" BorderThickness="0"
                             Background="{ThemeResource CommentRaisedSurfaceBrush}" CornerRadius="8" AutomationProperties.Name="放大评论图片"
                             ToolTipService.ToolTip="点击查看大图"
-                            ContextRequested="OnCommentImageContextRequested"
-                            Visibility="{x:Bind local:Formats.CommentImageVisibility(ImageUri), Mode=OneWay}">
+                            ContextRequested="OnCommentImageContextRequested">
                             <Image Source="{x:Bind local:Formats.CoverSource(ImageUri), Mode=OneWay}" MaxWidth="240" MaxHeight="160"
                                 Stretch="Uniform" />
                         </Button>
@@ -87,11 +86,10 @@
                                 <TextBlock Text="{x:Bind ReplyCountText, Mode=OneWay}" FontSize="12" VerticalAlignment="Center"
                                     Foreground="{ThemeResource CommentSecondaryTextBrush}"
                                     Visibility="{x:Bind local:Formats.CommentReplyCountVisibility(IsReply, ReplyCount), Mode=OneWay}" />
-                                <HyperlinkButton Content="回复" Command="{x:Bind ReplyCommand}" Padding="0,4" FontSize="12"
+                                <HyperlinkButton Content="{x:Bind ReplyActionText, Mode=OneWay}"
+                                    Command="{x:Bind ReplyActionCommand, Mode=OneWay}" Padding="0,4" FontSize="12"
                                     Foreground="{ThemeResource CommentSecondaryTextBrush}"
-                                    Visibility="{x:Bind local:Formats.CommentReplyActionVisibility(IsReply, ReplyCount), Mode=OneWay}" />
-                                <HyperlinkButton Content="查看" Command="{x:Bind DetailCommand}" Padding="0,4" FontSize="12"
-                                    Foreground="{ThemeResource CommentSecondaryTextBrush}" Visibility="{x:Bind local:Formats.CommentDetailVisibility(IsReply, ReplyCount, IsThreadRoot), Mode=OneWay}" />
+                                    Visibility="{x:Bind local:Formats.Visible(ShowReplyAction), Mode=OneWay}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                                 <Button Command="{x:Bind LikeCommand}" Padding="8,4" MinWidth="48"
@@ -109,8 +107,8 @@
                                         </Grid>
                                         <TextBlock Text="{x:Bind local:Formats.CommentCount(LikeCount), Mode=OneWay}" FontSize="12"
                                             Foreground="{ThemeResource CommentSecondaryTextBrush}" />
-                                        <ProgressRing Width="12" Height="12" IsActive="{x:Bind IsLiking, Mode=OneWay}"
-                                            Visibility="{x:Bind local:Formats.Visible(IsLiking), Mode=OneWay}" />
+                                        <ProgressRing x:Name="LikeProgress" x:Load="{x:Bind IsLiking, Mode=OneWay}"
+                                            Width="12" Height="12" IsActive="True" />
                                     </StackPanel>
                                 </Button>
                                 <Button Click="OnCommentShareClick" Style="{StaticResource CommentIconButtonStyle}"
@@ -121,7 +119,6 @@
                         </Grid>
                     </StackPanel>
                 </Grid>
-            </Border>
         </DataTemplate>
     </UserControl.Resources>
     <Grid Padding="20,20,16,16" RowSpacing="12">

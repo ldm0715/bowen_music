@@ -48,6 +48,7 @@ public sealed partial class LyricsCanvasView : UserControl
     private Color _highlightColor = Color.FromArgb(255, 255, 255, 255);
     private bool _loaded;
     private bool _paused;
+    private bool _backgroundScrolling;
     private bool _resourcesSuspended;
     private bool _broken;
 
@@ -104,6 +105,12 @@ public sealed partial class LyricsCanvasView : UserControl
     }
 
     public event EventHandler? BrowsingChanged;
+    internal void SetBackgroundScrolling(bool scrolling)
+    {
+        _backgroundScrolling = scrolling;
+        _renderLoop?.SetBackgroundScrolling(scrolling);
+    }
+
     public bool IsBrowsing => _browsing;
     public bool IsPaused
     {
@@ -326,6 +333,7 @@ public sealed partial class LyricsCanvasView : UserControl
                 catch (Exception exception) { _logger.LogWarning(exception, "释放歌词合成资源失败"); }
             }));
         _renderLoop = loop;
+        loop.SetBackgroundScrolling(_backgroundScrolling);
         loop.SetDocument(_viewModel.Document);
         loop.Send(renderer => renderer.SetFontFamily(_fontFamily));
         loop.Send(renderer => renderer.SetLineGap(_lineGap));

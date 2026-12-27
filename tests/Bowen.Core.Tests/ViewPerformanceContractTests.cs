@@ -13,6 +13,21 @@ public sealed class ViewPerformanceContractTests
         => element.Name.LocalName is "ListView" or "VirtualizedListView" or "GridView" or "TrackListView" or "AlbumListView";
 
     [Fact]
+    public void CommentRows_UseDeferredAvatarsAndOneReplyAction()
+    {
+        var document = XDocument.Load(Path.Combine(UiRoot, "Controls", "SongCommentsPanel.xaml"));
+        XNamespace controls = "using:Bowen.WinUI.Controls";
+        var template = document.Descendants().Single(element => element.Name.LocalName == "DataTemplate");
+        var avatar = template.Descendants().Single(element => element.Name.LocalName == "PersonPicture");
+        Assert.Contains("AvatarUri", (string?)avatar.Attribute(controls + "CachedAvatar.CommentUri"));
+        Assert.Null(avatar.Attribute(controls + "CachedAvatar.Source"));
+        var actions = template.Descendants().Where(element => element.Name.LocalName == "HyperlinkButton")
+            .Select(element => (string?)element.Attribute("Command")).ToArray();
+        Assert.Single(actions, action => action?.Contains("ReplyActionCommand") == true);
+        Assert.DoesNotContain(actions, action => action?.Contains("DetailCommand") == true);
+    }
+
+    [Fact]
     public void CachedAvatars_WaitForBitmapBeforeAssigningProfilePicture()
     {
         XNamespace controls = "using:Bowen.WinUI.Controls";
