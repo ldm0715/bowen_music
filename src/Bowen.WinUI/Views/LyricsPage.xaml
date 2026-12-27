@@ -1964,7 +1964,7 @@
                             <!-- 5 个单开手风琴分组 -->
                             <StackPanel Spacing="4" Margin="-10,0,-10,0">
                                 <!-- 1. 布局 -->
-                                <StackPanel>
+                                <StackPanel x:Name="AppearanceLayoutGroup">
                                     <Button x:Name="AppearanceNavLayoutButton" Style="{StaticResource AppearanceMenuRowStyle}"
                                         Click="OnAppearanceNavLayoutClick" AutomationProperties.Name="展开或收起布局设置">
                                         <Grid ColumnSpacing="8">
@@ -2050,7 +2050,7 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="封面与背景" FontSize="{StaticResource FontSizeBodyLarge}"
+                                            <TextBlock x:Name="CoverBackgroundTitle" Text="封面与背景" FontSize="{StaticResource FontSizeBodyLarge}"
                                                 FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                                 VerticalAlignment="Center" />
                                             <TextBlock x:Name="SummaryCoverBackgroundText" Grid.Column="1" HorizontalAlignment="Right"
@@ -2071,7 +2071,7 @@
                                         <Border Margin="4,2,0,10" Padding="12,6,0,2"
                                             BorderBrush="{ThemeResource CommentBorderBrush}" BorderThickness="2,0,0,0">
                                             <StackPanel x:Name="AppearanceCoverBackgroundSection" Spacing="{StaticResource SpaceSection}">
-                                        <Grid ColumnSpacing="12">
+                                        <Grid x:Name="CoverStyleRow" ColumnSpacing="12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="56" />
                                                 <ColumnDefinition Width="*" />

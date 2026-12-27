@@ -1059,6 +1059,8 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
     /// <summary>当前是否处于「全屏专用样式」生效态：仅沉浸全屏且开启开关时为 true。</summary>
     private bool IsFullscreenStyleActive => _window.IsLyricsFullscreen && Lyrics.UseFullscreenStyle;
+    private bool IsAlignmentLocked => IsFullscreenStyleActive && Lyrics.FullscreenCenterLyrics;
+    private LyricsAlignment EffectiveAlignment => IsAlignmentLocked ? LyricsAlignment.Center : Lyrics.Alignment;
     private bool CoverStageVisible => !IsFullscreenStyleActive && Player.HasTrack;
     private bool ShowReflection => CoverStageVisible && Lyrics.CoverStyle == LyricsCoverStyle.Cover
         && Lyrics.PageLayout != LyricsPageLayout.AppleMusic;
@@ -3176,9 +3178,16 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _syncingAppearance = true;
         try
         {
+            var fullscreenStyle = IsFullscreenStyleActive;
+            var normalVisibility = fullscreenStyle ? Visibility.Collapsed : Visibility.Visible;
+            AppearanceLayoutGroup.Visibility = normalVisibility;
+            CoverStyleRow.Visibility = normalVisibility;
+            CoverBackgroundTitle.Text = fullscreenStyle ? "背景" : "封面与背景";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(
+                AppearanceNavCoverBackgroundButton, $"展开或收起{CoverBackgroundTitle.Text}设置");
             LyricsFontPicker.SelectedIndex = FontIndexOf(Lyrics.FontFamily);
             LyricsPageLayoutCombo.SelectedIndex = Lyrics.PageLayout == LyricsPageLayout.AppleMusic ? 1 : 0;
-            ClassicBottomPanel.Visibility = !IsFullscreenStyleActive && Lyrics.PageLayout == LyricsPageLayout.Default
+            ClassicBottomPanel.Visibility = Lyrics.PageLayout == LyricsPageLayout.Default
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             ClassicSpectrumToggle.IsOn = Lyrics.ShowClassicSpectrum;
@@ -3233,7 +3242,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
                 ? $"跟随封面 · #{displayColor.R:X2}{displayColor.G:X2}{displayColor.B:X2}"
                 : $"#{displayColor.R:X2}{displayColor.G:X2}{displayColor.B:X2}";
             UpdateSolidColorSelection();
-            ShellColorPanel.Visibility = ShellColorApplies
+            ShellColorPanel.Visibility = !fullscreenStyle && ShellColorApplies
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             ShellAutoToggle.IsOn = ShellColorAuto;
@@ -3242,7 +3251,6 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
                 ? $"跟随封面 · #{shellColor.R:X2}{shellColor.G:X2}{shellColor.B:X2}"
                 : $"#{shellColor.R:X2}{shellColor.G:X2}{shellColor.B:X2}";
             UpdateShellSelection();
-            var fullscreenStyle = IsFullscreenStyleActive;
             var activeFontSize = fullscreenStyle ? Lyrics.FullscreenFontSize : Lyrics.FontSize;
             var activeLineGap = fullscreenStyle ? Lyrics.FullscreenLineGap : Lyrics.LineGap;
             var activeHorizontalOffset = fullscreenStyle ? Lyrics.FullscreenHorizontalOffsetPercent : Lyrics.HorizontalOffsetPercent;
@@ -3269,7 +3277,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             LyricsEdgeBlurValue.Text = $"{(int)Math.Round(Lyrics.EdgeBlurRatio * 100)}%";
             InactiveLineOpacitySlider.Value = Math.Round(Lyrics.InactiveLineOpacity * 100);
             InactiveLineOpacityValue.Text = $"{(int)Math.Round(Lyrics.InactiveLineOpacity * 100)}%";
-            SyncAlignmentButtons(Lyrics.Alignment);
+            SyncAlignmentButtons(EffectiveAlignment);
             LyricsHorizontalOffsetSlider.Value = activeHorizontalOffset;
             LyricsHorizontalOffsetValue.Text = FormatOffsetPercent(activeHorizontalOffset);
             LyricsVerticalOffsetSlider.Value = activeVerticalOffset;
@@ -3313,11 +3321,11 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
             LyricsBackgroundMode.FlowGradient => "流动渐变",
             _ => "封面模糊",
         };
-        SummaryCoverBackgroundText.Text = $"{coverText} · {backgroundText}";
+        SummaryCoverBackgroundText.Text = IsFullscreenStyleActive ? backgroundText : $"{coverText} · {backgroundText}";
 
         SummaryFontColorText.Text = Math.Round(EffectiveFontSize).ToString();
 
-        var alignText = Lyrics.Alignment switch
+        var alignText = EffectiveAlignment switch
         {
             LyricsAlignment.Center => "居中",
             LyricsAlignment.Right => "居右",
@@ -3686,13 +3694,14 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
     private void SetAlignment(LyricsAlignment alignment)
     {
-        if (!_appearanceOpen) return;
+        if (!_appearanceOpen || IsAlignmentLocked) return;
         SyncAlignmentButtons(alignment);
         Lyrics.SetAlignment(alignment);
     }
 
     private void SyncAlignmentButtons(LyricsAlignment alignment)
     {
+        AlignLeftButton.IsEnabled = AlignCenterButton.IsEnabled = AlignRightButton.IsEnabled = !IsAlignmentLocked;
         AlignLeftButton.IsChecked = alignment == LyricsAlignment.Left;
         AlignCenterButton.IsChecked = alignment == LyricsAlignment.Center;
         AlignRightButton.IsChecked = alignment == LyricsAlignment.Right;
@@ -4168,9 +4177,6 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         var lineGap = fullscreenStyle ? Lyrics.FullscreenLineGap : Lyrics.LineGap;
         var horizontalOffset = fullscreenStyle ? Lyrics.FullscreenHorizontalOffsetPercent : Lyrics.HorizontalOffsetPercent;
         var verticalOffset = fullscreenStyle ? Lyrics.FullscreenVerticalOffsetPercent : Lyrics.VerticalOffsetPercent;
-        var alignment = fullscreenStyle && Lyrics.FullscreenCenterLyrics
-            ? LyricsAlignment.Center
-            : Lyrics.Alignment;
 
         ApplyLyricsFontSize();
         _canvas.SetFontFamily(Lyrics.FontFamily);
@@ -4180,7 +4186,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
         _canvas.SetTranslationLineGap(Lyrics.TranslationLineGap);
         _canvas.SetEdgeBlurRatio(Lyrics.EdgeBlurRatio);
         _canvas.SetInactiveLineOpacity(Lyrics.InactiveLineOpacity);
-        _canvas.SetAlignment(alignment);
+        _canvas.SetAlignment(EffectiveAlignment);
         _canvas.SetHorizontalOffsetPercent(horizontalOffset);
         _canvas.SetVerticalOffsetPercent(verticalOffset);
         _canvas.SetHighlightColor(ToColor(Lyrics.HighlightColorArgb));
