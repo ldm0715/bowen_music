@@ -1639,7 +1639,7 @@
                 <Grid x:Name="FullscreenTopBar" VerticalAlignment="Top" Height="112" Padding="48,32,44,0">
                     <StackPanel x:Name="FullscreenLogoHost" Orientation="Horizontal" Spacing="14"
                         HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False">
-                        <Image x:Name="FullscreenLogoImage" Source="ms-appx:///Assets/RippleLight.png"
+                        <Image x:Name="FullscreenLogoImage" Source="{ThemeResource AppIconSource}"
                             Width="44" Height="44" Stretch="Uniform" />
                         <TextBlock x:Name="FullscreenLogoText" Text="波纹音乐" FontSize="26" FontWeight="SemiBold"
                             Foreground="#E6FFFFFF" VerticalAlignment="Center" />

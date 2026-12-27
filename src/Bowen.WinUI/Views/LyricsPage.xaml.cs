@@ -2098,9 +2098,10 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
 
     private void SyncPanelThemes()
     {
-        // 歌词舞台固定深色，两块浮层跟随主窗口的实际主题，包含“跟随系统”。
+        // 歌词舞台固定深色，全屏图标和浮层跟随主窗口的实际主题。
         // 外观面板的亚克力刷也按这个主题取浅色 / 深色那一份。
         var theme = _window.ThemeRoot.ActualTheme;
+        FullscreenLogoImage.RequestedTheme = theme;
         CommentsPane.RequestedTheme = theme;
         _commentsPanel.RequestedTheme = theme;
         CommentsImageViewer.RequestedTheme = theme;
