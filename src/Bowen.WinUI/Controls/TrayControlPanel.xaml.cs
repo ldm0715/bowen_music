@@ -19,7 +19,7 @@ namespace Bowen.WinUI.Controls;
 /// <remarks>
 /// <para>
 /// <b>尺寸固定</b>：托盘库的 SecondWindow 只在弹出那一刻量一次窗口，所以根元素写死宽高，
-/// 三页内容共用同一块固定高区域。改高度时要同步改 <see cref="MainWindow"/> 里
+/// 两个页签共用同一块固定高区域。改高度时要同步改 <see cref="MainWindow"/> 里
 /// <c>TrayPanelItemStyle</c> 的 <c>MinHeight</c>，否则库强写的 <c>Height=32</c> 会裁掉内容。
 /// </para>
 /// <para>
@@ -29,6 +29,9 @@ namespace Bowen.WinUI.Controls;
 /// </remarks>
 public sealed partial class TrayControlPanel : UserControl
 {
+    private PlayerViewModel? _seekingPlayer;
+    private long? _seekingTrackId;
+
     public TrayControlPanel()
     {
         InitializeComponent();
@@ -40,6 +43,11 @@ public sealed partial class TrayControlPanel : UserControl
         AddHandler(PointerReleasedEvent, new PointerEventHandler(OnPanelPointerPressed), true);
         AddHandler(TappedEvent, new TappedEventHandler(OnPanelTapped), true);
 
+        PositionSlider.AddHandler(PointerPressedEvent, new PointerEventHandler(OnProgressPressed), true);
+        PositionSlider.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnProgressReleased), true);
+        PositionSlider.AddHandler(PointerCanceledEvent, new PointerEventHandler(OnProgressCanceled), true);
+        PositionSlider.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnProgressCaptureLost), true);
+
         Loaded += (_, _) =>
         {
             Bindings.Update();
@@ -50,7 +58,49 @@ public sealed partial class TrayControlPanel : UserControl
         };
 
         // 面板收起后不再让队列为这块不可见区域重建。
-        Unloaded += (_, _) => SetQueueTabActive(false);
+        Unloaded += (_, _) =>
+        {
+            CancelSeek();
+            ShowVolume(false);
+            SetQueueTabActive(false);
+        };
+    }
+
+    private void OnProgressPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (Player is not { HasTrack: true, DurationSeconds: > 0 } player) return;
+        _seekingPlayer = player;
+        _seekingTrackId = player.CurrentTrackId;
+        player.IsSeeking = true;
+    }
+
+    private void OnProgressReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_seekingPlayer is not { } player) return;
+        if (player != Player || player.CurrentTrackId != _seekingTrackId)
+        {
+            CancelSeek();
+            return;
+        }
+
+        _seekingPlayer = null;
+        _ = player.SeekToAsync(PositionSlider.Value);
+    }
+
+    private void OnProgressCanceled(object sender, PointerRoutedEventArgs e) => CancelSeek();
+
+    private void OnProgressCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        // 原生滑块可能在 PointerReleased 冒泡前释放捕获。
+        if (_seekingPlayer != null) DispatcherQueue.TryEnqueue(CancelSeek);
+    }
+
+    private void CancelSeek()
+    {
+        if (_seekingPlayer is not { } player) return;
+        _seekingPlayer = null;
+        player.IsSeeking = false;
+        PositionSlider.Value = Player?.PositionSeconds ?? 0;
     }
 
     private void OnPanelPointerPressed(object sender, PointerRoutedEventArgs e) =>
@@ -500,6 +550,27 @@ public sealed partial class TrayControlPanel : UserControl
 
     private void OnFavoriteClick(object sender, RoutedEventArgs e) =>
         Player?.ToggleFavoriteCommand.Execute(null);
+
+    private void OnVolumeClick(object sender, RoutedEventArgs e)
+    {
+        CancelSeek();
+        ShowVolume(VolumeRow.Visibility == Visibility.Collapsed);
+    }
+
+    private void ShowVolume(bool visible)
+    {
+        VolumeRow.Visibility = Formats.Visible(visible);
+        ProgressRow.Visibility = Formats.VisibleWhenFalse(visible);
+    }
+
+    private void OnVolumeWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var delta = e.GetCurrentPoint(VolumeButton).Properties.MouseWheelDelta;
+        if (delta == 0 || Player is not { } player) return;
+        if (player.IsMuted && delta > 0) player.ToggleMute();
+        player.Volume = Math.Clamp(player.Volume + Math.Sign(delta) * 5, 0, 100);
+        e.Handled = true;
+    }
 
     private void OnMuteClick(object sender, RoutedEventArgs e) => Player?.ToggleMute();
 

@@ -7,69 +7,55 @@
     xmlns:local="using:Bowen.WinUI"
     xmlns:vm="using:Bowen.WinUI.ViewModels">
 
-    <!--
-        托盘「效率面板」的全部内容。
-
-        ★ 尺寸固定，不随页签变化：托盘库的 SecondWindow 只在弹出那一刻量一次窗口，
-          打开后再变高变矮会露空白或被裁掉。三页内容共用同一块固定高区域，各自内部滚动。
-          改高度时同步改 MainWindow.xaml 里 TrayPanelItemStyle 的 MinHeight。
-
-        ★ 整个面板是 MenuFlyout 里**一个** TrayMenuItem 的 Body，见 docs/tray-control-panel.md。
-
-        ★ 版面按 4/8 网格：区块之间 8 DIP 分隔线 + 8 DIP 外边距，区块内部 8 DIP，
-          卡片内边距 10~12 DIP。所有横向内容都对齐到卡片内边距（根 16 + 卡 12/10）。
-    -->
-    <Border
+    <!-- 托盘窗口仅在弹出时测量。两个页签共用固定高度，与 TrayPanelItemStyle 同步。 -->
+    <Grid
+        Width="336"
+        Height="448"
+        Padding="16,12,16,8"
         Background="Transparent"
         CornerRadius="8"
         RequestedTheme="{x:Bind Theme.ActualTheme, Mode=OneWay}">
-        <Grid
-            Width="336"
-            Height="500"
-            Padding="16,12,16,12">
-            <Grid.RowDefinitions>
-            <RowDefinition Height="136" />
-            <RowDefinition Height="17" />
+        <Grid.RowDefinitions>
+            <RowDefinition Height="140" />
+            <RowDefinition Height="13" />
             <RowDefinition Height="26" />
             <RowDefinition Height="30" />
-            <RowDefinition Height="32" />
-            <RowDefinition Height="17" />
+            <RowDefinition Height="34" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="17" />
+            <RowDefinition Height="13" />
             <RowDefinition Height="30" />
         </Grid.RowDefinitions>
 
         <Grid.Resources>
-            <!-- 卡片：浅色表面 + 1px 描边。面板里的两个主容器与音效页的总开关行共用。 -->
-            <Style x:Key="PanelCardStyle" TargetType="Border">
+            <Style x:Key="PanelCardStyle" TargetType="Grid">
                 <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="8" />
-                <Setter Property="Padding" Value="12" />
+                <Setter Property="Padding" Value="11,9" />
             </Style>
 
-            <!-- 卡片内的小行：比主容器再深一档，形成「卡中行」的层级。 -->
-            <Style x:Key="PanelRowCardStyle" TargetType="Border">
-                <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
-                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
-                <Setter Property="BorderThickness" Value="1" />
+            <Style x:Key="PanelSelectionStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}" />
                 <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="Padding" Value="12,8" />
             </Style>
 
-            <!-- 1px 分隔线，行高 17：上下各 8 的留白夹一条线。 -->
             <Style x:Key="PanelDividerStyle" TargetType="Border">
                 <Setter Property="Height" Value="1" />
-                <Setter Property="Margin" Value="0,8" />
+                <Setter Property="Margin" Value="0,6" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="Background" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
             </Style>
 
-            <!-- 横向音量条：保留原生模板，只收掉多余高度和浮层提示。 -->
-            <Style x:Key="PanelVolumeSliderStyle" TargetType="Slider" BasedOn="{StaticResource DefaultSliderStyle}">
+            <!-- 两侧留白与轨道高度之和等于所在行的高度。 -->
+            <x:Double x:Key="SliderHorizontalHeight">28</x:Double>
+            <x:Double x:Key="SliderPreContentMargin">13</x:Double>
+            <x:Double x:Key="SliderTrackThemeHeight">2</x:Double>
+            <x:Double x:Key="SliderPostContentMargin">13</x:Double>
+            <Style x:Key="PanelSliderStyle" TargetType="Slider" BasedOn="{StaticResource DefaultSliderStyle}">
                 <Setter Property="Height" Value="28" />
                 <Setter Property="MinHeight" Value="28" />
+                <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="IsThumbToolTipEnabled" Value="False" />
             </Style>
@@ -92,21 +78,17 @@
                 <Setter Property="VerticalContentAlignment" Value="Stretch" />
             </Style>
 
-            <!--
-                经典 / 增强 / 自定义：真正的 RadioButton 卡片。默认模板里那颗圆点不画，
-                选中态用强调色描边 + 强调色底；未选中是浅色卡面。
-                三张并排时可用宽度只有约 90 DIP，内边距取 8 才放得下四字标签。
-            -->
+            <!-- 音效分类沿用单选行为。 -->
             <Style x:Key="PanelRadioCardStyle" TargetType="RadioButton">
                 <Setter Property="MinWidth" Value="0" />
-                <Setter Property="MinHeight" Value="34" />
-                <Setter Property="Padding" Value="8,8" />
+                <Setter Property="MinHeight" Value="28" />
+                <Setter Property="Padding" Value="4,2" />
                 <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="4" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
-                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
                 <Setter Property="Template">
@@ -194,196 +176,221 @@
             </Style>
         </Grid.Resources>
 
-        <!--
-            ── 顶部播放控制卡 ────────────────────────────────────────────────
-            封面 36 · 曲名 12.5 · 歌手 10.5；转台 36；音量 24。
-            卡片内距 12，三行间距 6，整体高度 136。
-        -->
-        <Border Grid.Row="0" Padding="12,10" Style="{StaticResource PanelCardStyle}">
-            <Grid RowSpacing="4" VerticalAlignment="Center">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="36" />
-                    <RowDefinition Height="44" />
-                    <RowDefinition Height="28" />
-                </Grid.RowDefinitions>
+        <!-- 播放控制 -->
+        <Grid Grid.Row="0" Style="{StaticResource PanelCardStyle}" RowSpacing="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="42" />
+                <RowDefinition Height="28" />
+                <RowDefinition Height="46" />
+            </Grid.RowDefinitions>
 
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Border
-                        Width="36"
-                        Height="36"
-                        Background="{ThemeResource ControlFillColorSecondaryBrush}"
-                        CornerRadius="4">
-                        <Image Source="{x:Bind Player.CoverImage, Mode=OneWay}" Stretch="UniformToFill" />
-                    </Border>
-                    <StackPanel
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Spacing="1">
-                        <TextBlock
-                            FontSize="12.5"
-                            FontWeight="SemiBold"
-                            Text="{x:Bind Player.NowPlayingTitleText, Mode=OneWay}"
-                            TextTrimming="CharacterEllipsis" />
-                        <TextBlock
-                            FontSize="10.5"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="{x:Bind Player.NowPlayingArtistText, Mode=OneWay}"
-                            TextTrimming="CharacterEllipsis"
-                            Visibility="{x:Bind local:Formats.Visible(Player.HasNowPlayingArtist), Mode=OneWay}" />
-                    </StackPanel>
-                    <Button
-                        Grid.Column="2"
-                        Width="28"
-                        Height="28"
-                        MinWidth="0"
-                        MinHeight="0"
-                        Padding="0"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="喜欢"
-                        Click="OnFavoriteClick"
-                        IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
-                        Style="{StaticResource SubtleButtonStyle}"
-                        ToolTipService.ToolTip="喜欢 / 取消喜欢">
-                        <Grid>
-                            <controls:Icon
-                                Data="{StaticResource IconHeart}"
-                                Size="16"
-                                Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.Statistics.IsFavorite), Mode=OneWay}" />
-                            <controls:Icon
-                                Data="{StaticResource IconHeartFilled}"
-                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                Size="16"
-                                Visibility="{x:Bind local:Formats.Visible(Player.Statistics.IsFavorite), Mode=OneWay}" />
-                        </Grid>
-                    </Button>
-                </Grid>
-
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border
+                    Width="42"
+                    Height="42"
+                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                    CornerRadius="6">
+                    <Image Source="{x:Bind Player.CoverImage, Mode=OneWay}" Stretch="UniformToFill" />
+                </Border>
                 <StackPanel
-                    Grid.Row="1"
-                    HorizontalAlignment="Center"
+                    Grid.Column="1"
                     VerticalAlignment="Center"
-                    Orientation="Horizontal"
-                    Spacing="12">
-                    <Button
-                        Style="{StaticResource PlayerBareIconButtonStyle}"
-                        AutomationProperties.Name="上一首"
-                        Command="{x:Bind Player.PreviousCommand}"
-                        IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}"
-                        ToolTipService.ToolTip="上一首">
-                        <controls:Icon Data="{StaticResource IconPrevious}" Size="18" />
-                    </Button>
-                    <Button
-                        Style="{StaticResource PlayerAccentButtonStyle}"
-                        AutomationProperties.Name="播放 / 暂停"
-                        Command="{x:Bind Player.TogglePlayPauseCommand}"
-                        ToolTipService.ToolTip="播放 / 暂停">
-                        <Grid>
-                            <controls:Icon
-                                Data="{StaticResource IconPlay}"
-                                Size="16"
-                                Visibility="{x:Bind local:Formats.Visible(Player.ShowPlayIcon), Mode=OneWay}" />
-                            <controls:Icon
-                                Data="{StaticResource IconPause}"
-                                Size="16"
-                                Visibility="{x:Bind local:Formats.Visible(Player.ShowPauseIcon), Mode=OneWay}" />
-                            <ProgressRing
-                                Width="16"
-                                Height="16"
-                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                                IsActive="{x:Bind Player.IsLoading, Mode=OneWay}"
-                                Visibility="{x:Bind local:Formats.Visible(Player.IsLoading), Mode=OneWay}" />
-                        </Grid>
-                    </Button>
-                    <Button
-                        Style="{StaticResource PlayerBareIconButtonStyle}"
-                        AutomationProperties.Name="下一首"
-                        Command="{x:Bind Player.NextCommand}"
-                        IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}"
-                        ToolTipService.ToolTip="下一首">
-                        <controls:Icon Data="{StaticResource IconNext}" Size="18" />
-                    </Button>
-                    <!-- 单键循环，与播放条那颗行为一致；不把四种模式一次性铺开。 -->
-                    <Button
-                        Style="{StaticResource PlayerBareIconButtonStyle}"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="播放模式"
-                        Command="{x:Bind Player.CyclePlayModeCommand}"
-                        ToolTipService.ToolTip="{x:Bind Player.PlayModeText, Mode=OneWay}">
-                        <Grid>
-                            <controls:Icon
-                                Data="{StaticResource IconSequential}"
-                                Size="18"
-                                Visibility="{x:Bind local:Formats.Visible(Player.IsSequentialMode), Mode=OneWay}" />
-                            <controls:Icon
-                                Data="{StaticResource IconListLoop}"
-                                Size="18"
-                                Visibility="{x:Bind local:Formats.Visible(Player.IsListLoopMode), Mode=OneWay}" />
-                            <controls:Icon
-                                Data="{StaticResource IconSingleLoop}"
-                                Size="18"
-                                Visibility="{x:Bind local:Formats.Visible(Player.IsSingleLoopMode), Mode=OneWay}" />
-                            <controls:Icon
-                                Data="{StaticResource IconShuffle}"
-                                Size="18"
-                                Visibility="{x:Bind local:Formats.Visible(Player.IsShuffleMode), Mode=OneWay}" />
-                        </Grid>
-                    </Button>
-                </StackPanel>
-
-                <Grid Grid.Row="2" ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="34" />
-                    </Grid.ColumnDefinitions>
-                    <Button
-                        Style="{StaticResource PanelInlineIconButtonStyle}"
-                        AutomationProperties.Name="静音"
-                        Click="OnMuteClick"
-                        ToolTipService.ToolTip="静音">
-                        <Grid>
-                            <controls:Icon
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Data="{StaticResource IconVolume}"
-                                Size="16"
-                                Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.IsMuted), Mode=OneWay}" />
-                            <controls:Icon
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Data="{StaticResource IconVolumeMute}"
-                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                Size="16"
-                                Visibility="{x:Bind local:Formats.Visible(Player.IsMuted), Mode=OneWay}" />
-                        </Grid>
-                    </Button>
-                    <Slider
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="音量"
-                        Maximum="100"
-                        Minimum="0"
-                        Style="{StaticResource PanelVolumeSliderStyle}"
-                        Value="{x:Bind Player.Volume, Mode=TwoWay}" />
+                    Spacing="1">
                     <TextBlock
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        FontSize="10.5"
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Text="{x:Bind Player.NowPlayingTitleText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        FontSize="11" FontWeight="Normal"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="{x:Bind local:Formats.Percent(Player.Volume), Mode=OneWay}" />
-                </Grid>
+                        Text="{x:Bind Player.NowPlayingArtistText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        Visibility="{x:Bind local:Formats.Visible(Player.HasNowPlayingArtist), Mode=OneWay}" />
+                </StackPanel>
+                <Button x:Name="VolumeButton" Grid.Column="2" VerticalAlignment="Center"
+                    Style="{StaticResource SubtleButtonStyle}" Padding="6,4" MinWidth="0"
+                    Click="OnVolumeClick" PointerWheelChanged="OnVolumeWheelChanged"
+                    AutomationProperties.Name="调节音量" ToolTipService.ToolTip="点击切换音量与进度，滚轮调节音量">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <controls:Icon Data="{StaticResource IconVolume}" Size="16"
+                            Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.IsMuted), Mode=OneWay}" />
+                        <controls:Icon Data="{StaticResource IconVolumeMute}" Size="16"
+                            Visibility="{x:Bind local:Formats.Visible(Player.IsMuted), Mode=OneWay}" />
+                        <TextBlock VerticalAlignment="Center" FontSize="11" MinWidth="30"
+                            Text="{x:Bind local:Formats.Percent(Player.Volume), Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
             </Grid>
-        </Border>
+
+            <Grid x:Name="ProgressRow" Grid.Row="1" ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" FontSize="10.5" MinWidth="30"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind local:Formats.Seconds(PositionSlider.Value), Mode=OneWay}" />
+                <Slider x:Name="PositionSlider" Grid.Column="1" Style="{StaticResource PanelSliderStyle}"
+                    AutomationProperties.Name="播放进度"
+                    IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                    Maximum="{x:Bind Player.ProgressMaximum, Mode=OneWay}"
+                    Value="{x:Bind Player.PositionSeconds, Mode=OneWay}">
+                    <Slider.Resources>
+                        <x:Double x:Key="SliderHorizontalThumbWidth">10</x:Double>
+                        <x:Double x:Key="SliderHorizontalThumbHeight">10</x:Double>
+                        <x:Double x:Key="SliderInnerThumbWidth">5</x:Double>
+                        <x:Double x:Key="SliderInnerThumbHeight">5</x:Double>
+                    </Slider.Resources>
+                </Slider>
+                <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="10.5" MinWidth="30" TextAlignment="Right"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind local:Formats.Seconds(Player.DurationSeconds), Mode=OneWay}" />
+            </Grid>
+
+            <Button Grid.Row="2" HorizontalAlignment="Left"
+                Style="{StaticResource PlayerBareIconButtonStyle}"
+                AutomationProperties.Name="喜欢"
+                Click="OnFavoriteClick"
+                IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                ToolTipService.ToolTip="喜欢 / 取消喜欢">
+                <Grid>
+                    <controls:Icon Data="{StaticResource IconHeart}" Size="18"
+                        Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.Statistics.IsFavorite), Mode=OneWay}" />
+                    <controls:Icon Data="{StaticResource IconHeartFilled}" Size="18"
+                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                        Visibility="{x:Bind local:Formats.Visible(Player.Statistics.IsFavorite), Mode=OneWay}" />
+                </Grid>
+            </Button>
+            <StackPanel
+                Grid.Row="2"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="18">
+                <Button
+                    Style="{StaticResource PlayerBareIconButtonStyle}"
+                    AutomationProperties.Name="上一首"
+                    Command="{x:Bind Player.PreviousCommand}"
+                    IsEnabled="{x:Bind Player.CanGoPrevious, Mode=OneWay}"
+                    ToolTipService.ToolTip="上一首">
+                    <controls:Icon Data="{StaticResource IconPrevious}" Size="18" />
+                </Button>
+                <Button
+                    Style="{StaticResource PlayerAccentButtonStyle}"
+                    AutomationProperties.Name="播放 / 暂停"
+                    Command="{x:Bind Player.TogglePlayPauseCommand}"
+                    ToolTipService.ToolTip="播放 / 暂停">
+                    <Grid>
+                        <controls:Icon
+                            Data="{StaticResource IconPlay}"
+                            Size="16"
+                            Visibility="{x:Bind local:Formats.Visible(Player.ShowPlayIcon), Mode=OneWay}" />
+                        <controls:Icon
+                            Data="{StaticResource IconPause}"
+                            Size="16"
+                            Visibility="{x:Bind local:Formats.Visible(Player.ShowPauseIcon), Mode=OneWay}" />
+                        <ProgressRing
+                            Width="16"
+                            Height="16"
+                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                            IsActive="{x:Bind Player.IsLoading, Mode=OneWay}"
+                            Visibility="{x:Bind local:Formats.Visible(Player.IsLoading), Mode=OneWay}" />
+                    </Grid>
+                </Button>
+                <Button
+                    Style="{StaticResource PlayerBareIconButtonStyle}"
+                    AutomationProperties.Name="下一首"
+                    Command="{x:Bind Player.NextCommand}"
+                    IsEnabled="{x:Bind Player.CanGoNext, Mode=OneWay}"
+                    ToolTipService.ToolTip="下一首">
+                    <controls:Icon Data="{StaticResource IconNext}" Size="18" />
+                </Button>
+            </StackPanel>
+            <Button Grid.Row="2" HorizontalAlignment="Right"
+                Style="{StaticResource PlayerBareIconButtonStyle}"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="播放模式"
+                Command="{x:Bind Player.CyclePlayModeCommand}"
+                ToolTipService.ToolTip="{x:Bind Player.PlayModeText, Mode=OneWay}">
+                <Grid>
+                    <controls:Icon
+                        Data="{StaticResource IconSequential}"
+                        Size="18"
+                        Visibility="{x:Bind local:Formats.Visible(Player.IsSequentialMode), Mode=OneWay}" />
+                    <controls:Icon
+                        Data="{StaticResource IconListLoop}"
+                        Size="18"
+                        Visibility="{x:Bind local:Formats.Visible(Player.IsListLoopMode), Mode=OneWay}" />
+                    <controls:Icon
+                        Data="{StaticResource IconSingleLoop}"
+                        Size="18"
+                        Visibility="{x:Bind local:Formats.Visible(Player.IsSingleLoopMode), Mode=OneWay}" />
+                    <controls:Icon
+                        Data="{StaticResource IconShuffle}"
+                        Size="18"
+                        Visibility="{x:Bind local:Formats.Visible(Player.IsShuffleMode), Mode=OneWay}" />
+                </Grid>
+            </Button>
+
+            <Grid x:Name="VolumeRow" Grid.Row="1" Visibility="Collapsed" ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button
+                    Style="{StaticResource PanelInlineIconButtonStyle}"
+                    AutomationProperties.Name="静音或取消静音"
+                    Click="OnMuteClick"
+                    ToolTipService.ToolTip="静音或取消静音">
+                    <Grid>
+                        <controls:Icon
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Data="{StaticResource IconVolume}"
+                            Size="16"
+                            Visibility="{x:Bind local:Formats.VisibleWhenFalse(Player.IsMuted), Mode=OneWay}" />
+                        <controls:Icon
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Data="{StaticResource IconVolumeMute}"
+                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                            Size="16"
+                            Visibility="{x:Bind local:Formats.Visible(Player.IsMuted), Mode=OneWay}" />
+                    </Grid>
+                </Button>
+                <Slider
+                    Grid.Column="1"
+                    AutomationProperties.Name="音量"
+                    Maximum="100"
+                    Minimum="0"
+                    Style="{StaticResource PanelSliderStyle}"
+                    Value="{x:Bind Player.Volume, Mode=TwoWay}">
+                    <Slider.Resources>
+                        <x:Double x:Key="SliderHorizontalThumbWidth">12</x:Double>
+                        <x:Double x:Key="SliderHorizontalThumbHeight">12</x:Double>
+                        <x:Double x:Key="SliderInnerThumbWidth">6</x:Double>
+                        <x:Double x:Key="SliderInnerThumbHeight">6</x:Double>
+                    </Slider.Resources>
+                </Slider>
+                <Button Grid.Column="2" Style="{StaticResource PanelInlineIconButtonStyle}"
+                    Click="OnVolumeClick" AutomationProperties.Name="返回播放进度" ToolTipService.ToolTip="返回播放进度">
+                    <controls:Icon Data="{StaticResource IconDismiss}" Size="14" />
+                </Button>
+            </Grid>
+        </Grid>
 
         <Border Grid.Row="1" Style="{StaticResource PanelDividerStyle}" />
 
-        <!-- 主题：左右与卡片内容对齐（12 DIP），与页签同宽。 -->
-        <Grid Grid.Row="2" Margin="12,0" ColumnSpacing="8">
+        <!-- 快捷设置 -->
+        <Grid Grid.Row="2" Margin="12,0" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -407,8 +414,7 @@
                     ToolTipService.ToolTip="跟随系统">
                     <Grid>
                         <Border
-                            Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                            CornerRadius="4"
+                            Style="{StaticResource PanelSelectionStyle}"
                             Visibility="{x:Bind local:Formats.Visible(Theme.IsSystem), Mode=OneWay}" />
                         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Text="跟随" />
                     </Grid>
@@ -422,8 +428,7 @@
                     ToolTipService.ToolTip="浅色">
                     <Grid>
                         <Border
-                            Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                            CornerRadius="4"
+                            Style="{StaticResource PanelSelectionStyle}"
                             Visibility="{x:Bind local:Formats.Visible(Theme.IsLight), Mode=OneWay}" />
                         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Text="浅色" />
                     </Grid>
@@ -437,8 +442,7 @@
                     ToolTipService.ToolTip="深色">
                     <Grid>
                         <Border
-                            Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                            CornerRadius="4"
+                            Style="{StaticResource PanelSelectionStyle}"
                             Visibility="{x:Bind local:Formats.Visible(Theme.IsDark), Mode=OneWay}" />
                         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Text="深色" />
                     </Grid>
@@ -447,7 +451,7 @@
         </Grid>
 
         <!-- 音质：只有标准 / HQ / SQ 三档，与主题行完全同一套 Grid 三等分。 -->
-        <Grid Grid.Row="3" Margin="12,4,12,0" ColumnSpacing="8">
+        <Grid Grid.Row="3" Margin="12,4,12,0" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -472,8 +476,7 @@
                     ToolTipService.ToolTip="标准">
                     <Grid>
                         <Border
-                            Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                            CornerRadius="4"
+                            Style="{StaticResource PanelSelectionStyle}"
                             Visibility="{x:Bind local:Formats.Visible(Player.IsStandardQuality), Mode=OneWay}" />
                         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Text="标准" />
                     </Grid>
@@ -488,8 +491,7 @@
                     ToolTipService.ToolTip="HQ">
                     <Grid>
                         <Border
-                            Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                            CornerRadius="4"
+                            Style="{StaticResource PanelSelectionStyle}"
                             Visibility="{x:Bind local:Formats.Visible(Player.IsHighQuality), Mode=OneWay}" />
                         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Text="HQ" />
                     </Grid>
@@ -504,8 +506,7 @@
                     ToolTipService.ToolTip="SQ">
                     <Grid>
                         <Border
-                            Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                            CornerRadius="4"
+                            Style="{StaticResource PanelSelectionStyle}"
                             Visibility="{x:Bind local:Formats.Visible(Player.IsLosslessQuality), Mode=OneWay}" />
                         <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Text="SQ" />
                     </Grid>
@@ -514,7 +515,7 @@
         </Grid>
 
         <!-- 页签：只保留音效与播放列表，与上下同宽。 -->
-        <Grid Grid.Row="4" Margin="12,4,12,0" ColumnSpacing="4">
+        <Grid Grid.Row="4" Margin="12,6,12,0" ColumnSpacing="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -527,8 +528,7 @@
                 Click="OnEffectsTabClick">
                 <Grid>
                     <Border
-                        Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                        CornerRadius="4"
+                        Style="{StaticResource PanelSelectionStyle}"
                         Visibility="{x:Bind local:Formats.Visible(IsEffectsTab)}" />
                     <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Text="音效" />
                 </Grid>
@@ -542,232 +542,169 @@
                 Click="OnQueueTabClick">
                 <Grid>
                     <Border
-                        Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                        CornerRadius="4"
+                        Style="{StaticResource PanelSelectionStyle}"
                         Visibility="{x:Bind local:Formats.Visible(IsQueueTab)}" />
                     <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Text="播放列表" />
                 </Grid>
             </Button>
         </Grid>
 
-        <Border Grid.Row="5" Style="{StaticResource PanelDividerStyle}" />
+        <Grid Grid.Row="5" Margin="0,10,0,0" Style="{StaticResource PanelCardStyle}" Padding="11,5">
+            <!-- 音效 -->
+            <Grid
+                RowSpacing="6" VerticalAlignment="Center"
+                Visibility="{x:Bind local:Formats.Visible(IsEffectsTab)}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-        <!-- 内容区：三页同高，外层统一一张卡片。 -->
-        <Border Grid.Row="6" Padding="10" Style="{StaticResource PanelCardStyle}">
-            <Grid>
-                <!-- 音效 -->
-                <Grid
-                    RowSpacing="8"
-                    Visibility="{x:Bind local:Formats.Visible(IsEffectsTab)}">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <!-- 总开关行：SettingsCard 形态，图标 + 标题/当前音效 + 开关。 -->
-                    <Border Style="{StaticResource PanelRowCardStyle}">
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <controls:Icon
-                                Data="{StaticResource IconEqualizer}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Size="16"
-                                VerticalAlignment="Center" />
-                            <StackPanel
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Spacing="1">
-                                <TextBlock FontSize="11" FontWeight="SemiBold" Text="音效" />
-                                <TextBlock
-                                    FontSize="10"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="{x:Bind Effects.ActiveEffectName, Mode=OneWay}"
-                                    TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                            <ToggleSwitch
-                                Grid.Column="2"
-                                MinWidth="0"
-                                VerticalAlignment="Center"
-                                AutomationProperties.Name="音效总开关"
-                                IsOn="{x:Bind Effects.IsEnabled, Mode=TwoWay}"
-                                OffContent=""
-                                OnContent="" />
-                        </Grid>
-                    </Border>
-
-                    <!-- 经典 / 增强 / 自定义：并列的 RadioButton 卡片，等宽 6 DIP 间距。 -->
-                    <Grid Grid.Row="1" ColumnSpacing="6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <RadioButton
-                            GroupName="EffectsCategory"
-                            IsChecked="{x:Bind Effects.IsGalaxyTab, Mode=OneWay}"
-                            Style="{StaticResource PanelRadioCardStyle}"
-                            AutomationProperties.Name="经典音效"
-                            Click="OnEffectsClassicClick">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <controls:Icon Data="{StaticResource IconEqualizer}" Size="14" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontSize="11"
-                                    Text="经典音效" />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton
-                            Grid.Column="1"
-                            GroupName="EffectsCategory"
-                            IsChecked="{x:Bind Effects.IsViperTab, Mode=OneWay}"
-                            Style="{StaticResource PanelRadioCardStyle}"
-                            AutomationProperties.Name="增强音效"
-                            Click="OnEffectsEnhancedClick">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <controls:Icon Data="{StaticResource IconStarFilled}" Size="14" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontSize="11"
-                                    Text="增强音效" />
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton
-                            Grid.Column="2"
-                            GroupName="EffectsCategory"
-                            IsChecked="{x:Bind Effects.IsCustomTab, Mode=OneWay}"
-                            Style="{StaticResource PanelRadioCardStyle}"
-                            AutomationProperties.Name="自定义音效"
-                            Click="OnEffectsCustomClick">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <controls:Icon Data="{StaticResource IconEdit}" Size="14" />
-                                <TextBlock
-                                    VerticalAlignment="Center"
-                                    FontSize="11"
-                                    Text="自定义" />
-                            </StackPanel>
-                        </RadioButton>
-                    </Grid>
-
-                    <!--
-                        预设：标准 ComboBox，左侧前缀图标，整行撑满。
-                        经典/增强与自定义各一只，按页签互斥显示；两者共用同一块位置。
-                    -->
-                    <Grid Grid.Row="2" ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <controls:Icon
-                            Data="{StaticResource IconEqualizer}"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Size="14"
-                            VerticalAlignment="Center" />
-                        <ComboBox
-                            Grid.Column="1"
-                            Height="32"
-                            MinHeight="32"
-                            HorizontalAlignment="Stretch"
-                            AutomationProperties.Name="音效预设"
-                            DisplayMemberPath="Name"
-                            FontSize="11"
-                            ItemContainerStyle="{StaticResource PanelComboBoxItemStyle}"
-                            ItemsSource="{x:Bind Effects.VisiblePresets}"
-                            PlaceholderText="选择音效预设"
-                            SelectedItem="{x:Bind Effects.SelectedPreset, Mode=OneWay}"
-                            SelectionChanged="OnPresetSelectionChanged"
-                            Visibility="{x:Bind local:Formats.VisibleWhenFalse(Effects.IsCustomTab), Mode=OneWay}" />
-                        <!-- 没有自定义预设时禁用，占位文字直接说明空状态。 -->
-                        <ComboBox
-                            Grid.Column="1"
-                            Height="32"
-                            MinHeight="32"
-                            HorizontalAlignment="Stretch"
-                            AutomationProperties.Name="自定义音效预设"
-                            DisplayMemberPath="Name"
-                            FontSize="11"
-                            IsEnabled="{x:Bind Effects.HasAnyCustomPreset, Mode=OneWay}"
-                            ItemContainerStyle="{StaticResource PanelComboBoxItemStyle}"
-                            ItemsSource="{x:Bind Effects.CustomPresets}"
-                            PlaceholderText="{x:Bind Effects.CustomPresetPlaceholder, Mode=OneWay}"
-                            SelectedItem="{x:Bind Effects.SelectedCustomPreset, Mode=OneWay}"
-                            SelectionChanged="OnCustomPresetSelectionChanged"
-                            Visibility="{x:Bind local:Formats.Visible(Effects.IsCustomTab), Mode=OneWay}" />
-                    </Grid>
+                <Grid>
+                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="启用音效" />
+                    <!-- 抵消原生模板为开关状态文字预留的 12 DIP 间距。 -->
+                    <ToggleSwitch HorizontalAlignment="Right"
+                        Margin="0,0,-12,0"
+                        MinWidth="0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="音效总开关"
+                        IsOn="{x:Bind Effects.IsEnabled, Mode=TwoWay}"
+                        OffContent=""
+                        OnContent="" />
+                </Grid>
+                <Grid Grid.Row="1" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <RadioButton
+                        GroupName="EffectsCategory"
+                        IsChecked="{x:Bind Effects.IsGalaxyTab, Mode=OneWay}"
+                        Style="{StaticResource PanelRadioCardStyle}"
+                        AutomationProperties.Name="经典音效"
+                        Click="OnEffectsClassicClick">
+                        <TextBlock FontSize="11" Text="经典音效" />
+                    </RadioButton>
+                    <RadioButton
+                        Grid.Column="1"
+                        GroupName="EffectsCategory"
+                        IsChecked="{x:Bind Effects.IsViperTab, Mode=OneWay}"
+                        Style="{StaticResource PanelRadioCardStyle}"
+                        AutomationProperties.Name="增强音效"
+                        Click="OnEffectsEnhancedClick">
+                        <TextBlock FontSize="11" Text="增强音效" />
+                    </RadioButton>
+                    <RadioButton
+                        Grid.Column="2"
+                        GroupName="EffectsCategory"
+                        IsChecked="{x:Bind Effects.IsCustomTab, Mode=OneWay}"
+                        Style="{StaticResource PanelRadioCardStyle}"
+                        AutomationProperties.Name="自定义音效"
+                        Click="OnEffectsCustomClick">
+                        <TextBlock FontSize="11" Text="自定义" />
+                    </RadioButton>
                 </Grid>
 
-                <!-- 播放列表 -->
-                <Grid Visibility="{x:Bind local:Formats.Visible(IsQueueTab)}">
-                    <ListView
-                        x:Name="QueueList"
-                        MinWidth="0"
-                        Padding="0,0,14,0"
-                        IsItemClickEnabled="True"
-                        ItemClick="OnQueueClick"
-                        ItemContainerStyle="{StaticResource PanelListItemStyle}"
-                        ItemsSource="{x:Bind Queue.Rows}"
-                        SelectionMode="None"
-                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                        ScrollViewer.HorizontalScrollMode="Disabled">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PlayQueueRow">
-                                <!--
-                                    正在播放那一行铺一层强调色底，方便从长队列里一眼找到。
-                                    负外边距抵消 ListViewItem 的 Padding（8,4），底色铺满整行，
-                                    与悬停态的大小一致。
-                                -->
-                                <Grid>
-                                    <Border
-                                        Margin="-8,-4"
-                                        Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                                        CornerRadius="4"
-                                        Visibility="{x:Bind local:Formats.Visible(IsCurrent), Mode=OneWay}" />
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center" Spacing="1">
-                                            <TextBlock
-                                                FontSize="11"
-                                                Text="{x:Bind Title}"
-                                                TextTrimming="CharacterEllipsis" />
-                                            <TextBlock
-                                                FontSize="10"
-                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                Text="{x:Bind ArtistText}"
-                                                TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            VerticalAlignment="Center"
-                                            FontSize="10"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                            Text="{x:Bind DurationText}" />
-                                    </Grid>
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                    <TextBlock
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
+                <Grid Grid.Row="2">
+                    <ComboBox
+                        Height="32"
+                        MinHeight="32"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="音效预设"
+                        DisplayMemberPath="Name"
                         FontSize="11"
-                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                        Text="播放列表为空"
-                        Visibility="{x:Bind local:Formats.Visible(Queue.IsEmpty), Mode=OneWay}" />
+                        ItemContainerStyle="{StaticResource PanelComboBoxItemStyle}"
+                        ItemsSource="{x:Bind Effects.VisiblePresets}"
+                        PlaceholderText="选择音效预设"
+                        SelectedItem="{x:Bind Effects.SelectedPreset, Mode=OneWay}"
+                        SelectionChanged="OnPresetSelectionChanged"
+                        Visibility="{x:Bind local:Formats.VisibleWhenFalse(Effects.IsCustomTab), Mode=OneWay}" />
+                    <!-- 没有自定义预设时禁用，占位文字直接说明空状态。 -->
+                    <ComboBox
+                        Height="32"
+                        MinHeight="32"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="自定义音效预设"
+                        DisplayMemberPath="Name"
+                        FontSize="11"
+                        IsEnabled="{x:Bind Effects.HasAnyCustomPreset, Mode=OneWay}"
+                        ItemContainerStyle="{StaticResource PanelComboBoxItemStyle}"
+                        ItemsSource="{x:Bind Effects.CustomPresets}"
+                        PlaceholderText="{x:Bind Effects.CustomPresetPlaceholder, Mode=OneWay}"
+                        SelectedItem="{x:Bind Effects.SelectedCustomPreset, Mode=OneWay}"
+                        SelectionChanged="OnCustomPresetSelectionChanged"
+                        Visibility="{x:Bind local:Formats.Visible(Effects.IsCustomTab), Mode=OneWay}" />
                 </Grid>
             </Grid>
-        </Border>
 
-        <Border Grid.Row="7" Style="{StaticResource PanelDividerStyle}" />
+            <!-- 播放列表 -->
+            <Grid Visibility="{x:Bind local:Formats.Visible(IsQueueTab)}">
+                <ListView
+                    x:Name="QueueList"
+                    MinWidth="0"
+                    Padding="0,0,14,0"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnQueueClick"
+                    ItemContainerStyle="{StaticResource PanelListItemStyle}"
+                    ItemsSource="{x:Bind Queue.Rows}"
+                    SelectionMode="None"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                    ScrollViewer.HorizontalScrollMode="Disabled">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PlayQueueRow">
+                            <!--
+                                正在播放那一行铺一层强调色底，方便从长队列里一眼找到。
+                                负外边距抵消 ListViewItem 的 Padding（8,4），底色铺满整行，
+                                与悬停态的大小一致。
+                            -->
+                            <Grid>
+                                <Border
+                                    Margin="-8,-4"
+                                    Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
+                                    CornerRadius="4"
+                                    Visibility="{x:Bind local:Formats.Visible(IsCurrent), Mode=OneWay}" />
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock
+                                            FontSize="11"
+                                            Text="{x:Bind Title}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            FontSize="10"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind ArtistText}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Text="{x:Bind DurationText}" />
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    FontSize="11"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="播放列表为空"
+                    Visibility="{x:Bind local:Formats.Visible(Queue.IsEmpty), Mode=OneWay}" />
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="6" Style="{StaticResource PanelDividerStyle}" />
 
         <!-- 底部动作：左组窗口开关，右组应用动作。 -->
-        <Grid Grid.Row="8">
+        <Grid Grid.Row="7">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -804,7 +741,7 @@
             <StackPanel
                 Grid.Column="2"
                 Orientation="Horizontal"
-                Spacing="4"
+                Spacing="8"
                 VerticalAlignment="Center">
                 <Button
                     Style="{StaticResource PanelFooterButtonStyle}"
@@ -825,10 +762,12 @@
                     AutomationProperties.Name="退出"
                     Click="OnExitClick"
                     ToolTipService.ToolTip="退出">
+                    <Button.Resources>
+                        <SolidColorBrush x:Key="SubtleButtonBackgroundPointerOver" Color="#26E5484D" />
+                    </Button.Resources>
                     <controls:Icon Data="{StaticResource IconExit}" Size="16" />
                 </Button>
             </StackPanel>
         </Grid>
-        </Grid>
-    </Border>
+    </Grid>
 </UserControl>
