@@ -1,21 +1,36 @@
 using Bowen.WinUI.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Foundation;
 
 namespace Bowen.WinUI.Controls;
 
 public sealed partial class AudioEffectsPanel : UserControl
 {
     private const double GridWidthSafetyMargin = 4;
-    private const double ThreeColumnThreshold = 460;
     private const double TwoColumnThreshold = 260;
+    private IDisposable? _viewportSubscription;
 
     private ItemsWrapGrid? _presetWrapGrid;
     private ItemsWrapGrid? _customWrapGrid;
     private ItemsWrapGrid? _ambientWrapGrid;
     private bool _isDialogOpen;
 
-    public AudioEffectsPanel() => InitializeComponent();
+    public AudioEffectsPanel()
+    {
+        InitializeComponent();
+        Loaded += (_, _) =>
+        {
+            _viewportSubscription?.Dispose();
+            _viewportSubscription = AppDialogs.SubscribeViewportResize(XamlRoot, UpdateAdaptiveBounds);
+            UpdateAdaptiveBounds(AppDialogs.GetViewportSize(XamlRoot));
+        };
+        Unloaded += (_, _) =>
+        {
+            _viewportSubscription?.Dispose();
+            _viewportSubscription = null;
+        };
+    }
 
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(
         nameof(ViewModel),
@@ -32,14 +47,24 @@ public sealed partial class AudioEffectsPanel : UserControl
     /// <summary>打开自定义均衡器对话框前通知外层宿主收起 Flyout。</summary>
     public event EventHandler? FlyoutCloseRequested;
 
-    private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e) =>
-        UpdateMaxHeights();
+    public void UpdateAdaptiveBounds(Size viewport)
+    {
+        var layout = PanelLayout.Effects(viewport.Width, viewport.Height);
+        if (Width != layout.Width)
+        {
+            Width = layout.Width;
+            EffectTabs.MinItemWidth = Math.Floor(layout.Width / 3) - 4;
+        }
+        if (Height != layout.Height) Height = layout.Height;
+        PanelGrid.RowSpacing = Math.Clamp(Math.Round(layout.Height / 52), 6, 10);
+        if (AmbientFlyout.IsOpen) UpdateAmbientBounds(viewport);
+    }
 
     private void OnPresetGridSizeChanged(object sender, SizeChangedEventArgs e) =>
-        UpdateWrapGridWidth(PresetGridView, _presetWrapGrid);
+        UpdatePresetGrid(PresetGridView, _presetWrapGrid);
 
     private void OnCustomGridSizeChanged(object sender, SizeChangedEventArgs e) =>
-        UpdateWrapGridWidth(CustomGridView, _customWrapGrid);
+        UpdatePresetGrid(CustomGridView, _customWrapGrid);
 
     private void OnAmbientGridSizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateWrapGridWidth(AmbientGridView, _ambientWrapGrid);
@@ -47,19 +72,27 @@ public sealed partial class AudioEffectsPanel : UserControl
     private void OnPresetWrapGridLoaded(object sender, RoutedEventArgs e)
     {
         _presetWrapGrid = sender as ItemsWrapGrid;
-        UpdateWrapGridWidth(PresetGridView, _presetWrapGrid);
+        UpdatePresetGrid(PresetGridView, _presetWrapGrid);
     }
 
     private void OnCustomWrapGridLoaded(object sender, RoutedEventArgs e)
     {
         _customWrapGrid = sender as ItemsWrapGrid;
-        UpdateWrapGridWidth(CustomGridView, _customWrapGrid);
+        UpdatePresetGrid(CustomGridView, _customWrapGrid);
     }
 
     private void OnAmbientWrapGridLoaded(object sender, RoutedEventArgs e)
     {
         _ambientWrapGrid = sender as ItemsWrapGrid;
         UpdateWrapGridWidth(AmbientGridView, _ambientWrapGrid);
+    }
+
+    private static void UpdatePresetGrid(GridView gridView, ItemsWrapGrid? wrapGrid)
+    {
+        UpdateWrapGridWidth(gridView, wrapGrid);
+        if (wrapGrid is null || gridView.ActualHeight <= 0) return;
+        var rowHeight = PanelLayout.PresetHeight(gridView.ActualHeight);
+        if (wrapGrid.ItemHeight != rowHeight) wrapGrid.ItemHeight = rowHeight;
     }
 
     private static void UpdateWrapGridWidth(GridView gridView, ItemsWrapGrid? wrapGrid)
@@ -78,25 +111,14 @@ public sealed partial class AudioEffectsPanel : UserControl
             return;
         }
 
-        var columns = ResolveColumns(availableWidth);
+        var columns = availableWidth >= TwoColumnThreshold ? 2 : 1;
         var itemWidth = Math.Floor(availableWidth / columns);
-        if (itemWidth > 0)
+        if (itemWidth > 0 && (wrapGrid.MaximumRowsOrColumns != columns || wrapGrid.ItemWidth != itemWidth))
         {
             wrapGrid.MaximumRowsOrColumns = columns;
             wrapGrid.ItemWidth = itemWidth;
         }
     }
-
-    private void UpdateMaxHeights()
-    {
-        var viewportHeight = AppDialogs.GetViewportSize(XamlRoot).Height;
-        var listMaxHeight = Math.Clamp(Math.Floor(viewportHeight * 0.42), 210, 380);
-        PresetGridView.MaxHeight = listMaxHeight;
-        CustomGridView.MaxHeight = listMaxHeight;
-    }
-
-    private static int ResolveColumns(double width) =>
-        width >= ThreeColumnThreshold ? 3 : width >= TwoColumnThreshold ? 2 : 1;
 
     private void OnPresetClick(object sender, ItemClickEventArgs e)
     {
@@ -123,12 +145,13 @@ public sealed partial class AudioEffectsPanel : UserControl
         }
     }
 
-    private void OnAmbientFlyoutOpening(object? sender, object e)
+    private void OnAmbientFlyoutOpening(object? sender, object e) =>
+        UpdateAmbientBounds(AppDialogs.GetViewportSize(XamlRoot));
+
+    private void UpdateAmbientBounds(Size viewport)
     {
-        var viewport = AppDialogs.GetViewportSize(XamlRoot);
-        var targetWidth = ActualWidth > 0 ? ActualWidth - 16 : 320;
-        AmbientGridView.Width = Math.Clamp(Math.Floor(targetWidth), 300, 520);
-        AmbientGridView.MaxHeight = Math.Clamp(Math.Floor(viewport.Height * 0.42), 200, 320);
+        AmbientGridView.Width = PanelLayout.Effects(viewport.Width, viewport.Height).Width;
+        AmbientGridView.MaxHeight = Math.Clamp(Math.Floor(viewport.Height - 224), 160, 300);
         UpdateWrapGridWidth(AmbientGridView, _ambientWrapGrid);
     }
 

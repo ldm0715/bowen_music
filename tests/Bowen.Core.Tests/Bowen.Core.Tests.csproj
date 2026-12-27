@@ -71,6 +71,7 @@
     <!-- 发现页卡片区的分页算式。不引用任何 WinUI 类型，宽度为 0 / 不足一步 /
          换宽度时的锚点 / 末页夹取这些边界能离屏验。 -->
     <Compile Include="..\..\src\Bowen.WinUI\Controls\CardStripPaging.cs" Link="Controls\CardStripPaging.cs" />
+    <Compile Include="..\..\src\Bowen.WinUI\Controls\PanelLayout.cs" Link="Controls\PanelLayout.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\Controls\CoverDropPath.cs" Link="Controls\CoverDropPath.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\Controls\TrackListQuickActions.cs" Link="Controls\TrackListQuickActions.cs" />
     <Compile Include="..\..\src\Bowen.WinUI\Services\ThemeColorMotion.cs" Link="Services\ThemeColorMotion.cs" />

@@ -7,7 +7,8 @@
     xmlns:local="using:Bowen.WinUI"
     xmlns:vm="using:Bowen.WinUI.ViewModels"
     HorizontalAlignment="Stretch"
-    SizeChanged="OnPanelSizeChanged">
+    HorizontalContentAlignment="Stretch"
+    VerticalContentAlignment="Stretch">
 
     <UserControl.Resources>
         <Style x:Key="EffectCardContainer" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
@@ -31,9 +32,15 @@
         </Style>
     </UserControl.Resources>
 
-    <StackPanel Spacing="12">
+    <Grid x:Name="PanelGrid" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <!-- 头部：标题、当前生效摘要、总开关。 -->
-        <Grid ColumnSpacing="12">
+        <Grid ColumnSpacing="12" Margin="4,0,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -61,16 +68,20 @@
         </Grid>
 
         <controls:PillTabBar
+            x:Name="EffectTabs"
+            Grid.Row="1"
+            AnimateTabContent="False"
             ItemsSource="{x:Bind ViewModel.Tabs}"
             SelectedIndex="{x:Bind ViewModel.SelectedTabIndex, Mode=TwoWay}" />
 
         <!-- 经典 / 增强共用一套自适应卡片网格，再次点击当前卡即取消。 -->
         <Grid
             x:Name="PresetGridHost"
+            Grid.Row="2"
             Visibility="{x:Bind local:Formats.VisibleWhenFalse(ViewModel.IsCustomTab), Mode=OneWay}">
             <GridView
                 x:Name="PresetGridView"
-                MaxHeight="340"
+                Margin="0,0,-8,0"
                 Padding="0,0,8,0"
                 HorizontalAlignment="Stretch"
                 IsItemClickEnabled="True"
@@ -82,8 +93,9 @@
                 <GridView.ItemsPanel>
                     <ItemsPanelTemplate>
                         <ItemsWrapGrid
-                            ItemHeight="76"
+                            ItemHeight="72"
                             ItemWidth="170"
+                            MaximumRowsOrColumns="2"
                             Loaded="OnPresetWrapGridLoaded"
                             Orientation="Horizontal" />
                     </ItemsPanelTemplate>
@@ -103,7 +115,7 @@
                                 CornerRadius="{StaticResource RadiusMd}"
                                 Opacity="0.9"
                                 Visibility="{x:Bind local:Formats.Visible(IsSelected), Mode=OneWay}" />
-                            <StackPanel Margin="10,8" Spacing="3">
+                            <StackPanel Margin="9,4" Spacing="2" VerticalAlignment="Center">
                                 <Grid ColumnSpacing="6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -125,6 +137,7 @@
                                 <TextBlock
                                     FontSize="{StaticResource FontSizeCaption}"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    MinHeight="30"
                                     MaxLines="2"
                                     Text="{x:Bind Description}"
                                     TextTrimming="CharacterEllipsis"
@@ -137,9 +150,14 @@
         </Grid>
 
         <!-- 自定义：只做卡片选择与入口；新建与编辑在独立对话框里完成。 -->
-        <StackPanel
-            Spacing="8"
+        <Grid
+            Grid.Row="2"
+            RowSpacing="8"
             Visibility="{x:Bind local:Formats.Visible(ViewModel.IsCustomTab), Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -183,7 +201,8 @@
 
             <GridView
                 x:Name="CustomGridView"
-                MaxHeight="340"
+                Grid.Row="1"
+                Margin="0,0,-8,0"
                 Padding="0,0,8,0"
                 HorizontalAlignment="Stretch"
                 IsItemClickEnabled="True"
@@ -196,8 +215,9 @@
                 <GridView.ItemsPanel>
                     <ItemsPanelTemplate>
                         <ItemsWrapGrid
-                            ItemHeight="76"
+                            ItemHeight="72"
                             ItemWidth="170"
+                            MaximumRowsOrColumns="2"
                             Loaded="OnCustomWrapGridLoaded"
                             Orientation="Horizontal" />
                     </ItemsPanelTemplate>
@@ -217,7 +237,7 @@
                                 CornerRadius="{StaticResource RadiusMd}"
                                 Opacity="0.9"
                                 Visibility="{x:Bind local:Formats.Visible(IsSelected), Mode=OneWay}" />
-                            <StackPanel Margin="10,8" Spacing="3">
+                            <StackPanel Margin="9,4" Spacing="2" VerticalAlignment="Center">
                                 <Grid ColumnSpacing="6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -239,6 +259,7 @@
                                 <TextBlock
                                     FontSize="{StaticResource FontSizeCaption}"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    MinHeight="30"
                                     MaxLines="2"
                                     Text="{x:Bind Description}"
                                     TextTrimming="CharacterEllipsis"
@@ -250,13 +271,16 @@
             </GridView>
 
             <Border
+                Grid.Row="1"
                 Padding="16,20"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
                 CornerRadius="{StaticResource RadiusMd}"
                 Visibility="{x:Bind local:Formats.VisibleWhenFalse(ViewModel.HasAnyCustomPreset), Mode=OneWay}">
-                <StackPanel HorizontalAlignment="Center" Spacing="10">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                    <controls:Icon Data="{StaticResource IconEqualizer}" Size="28" HorizontalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock
                         HorizontalAlignment="Center"
                         FontSize="{StaticResource FontSizeBody}"
@@ -277,158 +301,160 @@
                     </Button>
                 </StackPanel>
             </Border>
-        </StackPanel>
+        </Grid>
 
         <!-- 环境音叠加层：固定在预设下方，点按钮向上弹出选择窗，选中即收起。 -->
-        <Border
-            Padding="12,10"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource RadiusMd}">
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontSize="{StaticResource FontSizeCaption}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="环境音" />
-                <Button
-                    x:Name="AmbientToggleButton"
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="选择环境音"
-                    Style="{StaticResource AmbientTriggerButtonStyle}"
-                    ToolTipService.ToolTip="选择环境音">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock
-                            FontSize="{StaticResource FontSizeBody}"
-                            Text="{x:Bind ViewModel.AmbientButtonText, Mode=OneWay}" />
-                        <controls:Icon
-                            VerticalAlignment="Center"
-                            Data="{StaticResource IconChevronDown}"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Size="10" />
-                    </StackPanel>
-                    <Button.Flyout>
-                        <Flyout
-                            x:Name="AmbientFlyout"
-                            Opening="OnAmbientFlyoutOpening"
-                            Placement="Top">
-                            <Flyout.FlyoutPresenterStyle>
-                                <Style TargetType="FlyoutPresenter">
-                                    <Setter Property="MinWidth" Value="0" />
-                                    <Setter Property="MaxWidth" Value="580" />
-                                    <Setter Property="Background" Value="{ThemeResource BowenAcrylicBrush}" />
-                                    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-                                    <Setter Property="BorderThickness" Value="1" />
-                                    <Setter Property="Padding" Value="12" />
-                                    <Setter Property="CornerRadius" Value="12" />
-                                </Style>
-                            </Flyout.FlyoutPresenterStyle>
-                            <GridView
-                                x:Name="AmbientGridView"
-                                Width="360"
-                                MaxHeight="300"
-                                Padding="0,0,8,0"
-                                HorizontalAlignment="Stretch"
-                                IsItemClickEnabled="True"
-                                ItemClick="OnAmbientClick"
-                                ItemContainerStyle="{StaticResource EffectCardContainer}"
-                                ItemsSource="{x:Bind ViewModel.AmbientSounds}"
-                                SelectionMode="None"
-                                SizeChanged="OnAmbientGridSizeChanged">
-                                <GridView.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <ItemsWrapGrid
-                                            ItemHeight="64"
-                                            ItemWidth="168"
-                                            Loaded="OnAmbientWrapGridLoaded"
-                                            Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </GridView.ItemsPanel>
-                                <GridView.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:AmbientSoundItem">
-                                        <Grid Margin="3">
-                                            <Border
-                                                Background="{ThemeResource ControlFillColorDefaultBrush}"
-                                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="{StaticResource RadiusMd}" />
-                                            <Border
-                                                Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
-                                                BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
-                                                BorderThickness="1.5"
-                                                CornerRadius="{StaticResource RadiusMd}"
-                                                Opacity="0.9"
-                                                Visibility="{x:Bind local:Formats.Visible(IsSelected), Mode=OneWay}" />
-                                            <StackPanel Margin="10,8" Spacing="2">
-                                                <Grid ColumnSpacing="6">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
+        <StackPanel Grid.Row="3" Spacing="8">
+            <Border
+                Padding="10,6"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusMd}">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="{StaticResource FontSizeCaption}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="环境音" />
+                    <Button
+                        x:Name="AmbientToggleButton"
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="选择环境音"
+                        Style="{StaticResource AmbientTriggerButtonStyle}"
+                        ToolTipService.ToolTip="选择环境音">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock
+                                FontSize="{StaticResource FontSizeBody}"
+                                Text="{x:Bind ViewModel.AmbientButtonText, Mode=OneWay}" />
+                            <controls:Icon
+                                VerticalAlignment="Center"
+                                Data="{StaticResource IconChevronDown}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Size="10" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout
+                                x:Name="AmbientFlyout"
+                                Opening="OnAmbientFlyoutOpening"
+                                Placement="Top">
+                                <Flyout.FlyoutPresenterStyle>
+                                    <Style TargetType="FlyoutPresenter">
+                                        <Setter Property="MinWidth" Value="0" />
+                                        <Setter Property="MaxWidth" Value="404" />
+                                        <Setter Property="Background" Value="{ThemeResource BowenAcrylicBrush}" />
+                                        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                        <Setter Property="Padding" Value="10" />
+                                        <Setter Property="CornerRadius" Value="12" />
+                                    </Style>
+                                </Flyout.FlyoutPresenterStyle>
+                                <GridView
+                                    x:Name="AmbientGridView"
+                                    Width="360"
+                                    MaxHeight="300"
+                                    Padding="0,0,8,0"
+                                    HorizontalAlignment="Stretch"
+                                    IsItemClickEnabled="True"
+                                    ItemClick="OnAmbientClick"
+                                    ItemContainerStyle="{StaticResource EffectCardContainer}"
+                                    ItemsSource="{x:Bind ViewModel.AmbientSounds}"
+                                    SelectionMode="None"
+                                    SizeChanged="OnAmbientGridSizeChanged">
+                                    <GridView.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsWrapGrid
+                                                ItemHeight="64"
+                                                ItemWidth="168"
+                                                Loaded="OnAmbientWrapGridLoaded"
+                                                Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </GridView.ItemsPanel>
+                                    <GridView.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:AmbientSoundItem">
+                                            <Grid Margin="3">
+                                                <Border
+                                                    Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="{StaticResource RadiusMd}" />
+                                                <Border
+                                                    Background="{ThemeResource AccentFillColorSelectedTextBackgroundBrush}"
+                                                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                                    BorderThickness="1.5"
+                                                    CornerRadius="{StaticResource RadiusMd}"
+                                                    Opacity="0.9"
+                                                    Visibility="{x:Bind local:Formats.Visible(IsSelected), Mode=OneWay}" />
+                                                <StackPanel Margin="10,8" Spacing="2">
+                                                    <Grid ColumnSpacing="6">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock
+                                                            FontSize="{StaticResource FontSizeBody}"
+                                                            FontWeight="SemiBold"
+                                                            Text="{x:Bind Name}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <controls:Icon
+                                                            Grid.Column="1"
+                                                            VerticalAlignment="Center"
+                                                            Data="{StaticResource IconSelect}"
+                                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                            Size="13"
+                                                            Visibility="{x:Bind local:Formats.Visible(IsSelected), Mode=OneWay}" />
+                                                    </Grid>
                                                     <TextBlock
-                                                        FontSize="{StaticResource FontSizeBody}"
-                                                        FontWeight="SemiBold"
-                                                        Text="{x:Bind Name}"
+                                                        FontSize="{StaticResource FontSizeCaption}"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        MaxLines="1"
+                                                        Text="{x:Bind Description}"
                                                         TextTrimming="CharacterEllipsis" />
-                                                    <controls:Icon
-                                                        Grid.Column="1"
-                                                        VerticalAlignment="Center"
-                                                        Data="{StaticResource IconSelect}"
-                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                                        Size="13"
-                                                        Visibility="{x:Bind local:Formats.Visible(IsSelected), Mode=OneWay}" />
-                                                </Grid>
-                                                <TextBlock
-                                                    FontSize="{StaticResource FontSizeCaption}"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    MaxLines="1"
-                                                    Text="{x:Bind Description}"
-                                                    TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </DataTemplate>
-                                </GridView.ItemTemplate>
-                            </GridView>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-                <Slider
-                    Grid.Column="2"
-                    Height="28"
-                    MinWidth="0"
-                    Margin="4,0,0,0"
-                    HorizontalAlignment="Stretch"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="环境音音量"
-                    IsEnabled="{x:Bind ViewModel.HasAmbientSelected, Mode=OneWay}"
-                    IsThumbToolTipEnabled="False"
-                    Maximum="100"
-                    Minimum="0"
-                    Value="{x:Bind ViewModel.AmbientVolume, Mode=TwoWay}" />
-                <TextBlock
-                    Grid.Column="3"
-                    MinWidth="34"
-                    VerticalAlignment="Center"
-                    FontSize="{StaticResource FontSizeCaption}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Text="{x:Bind local:Formats.Percent(ViewModel.AmbientVolume), Mode=OneWay}"
-                    TextAlignment="Right" />
-            </Grid>
-        </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </GridView.ItemTemplate>
+                                </GridView>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Slider
+                        Grid.Column="2"
+                        Height="28"
+                        MinWidth="0"
+                        Margin="4,0,0,0"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="环境音音量"
+                        IsEnabled="{x:Bind ViewModel.HasAmbientSelected, Mode=OneWay}"
+                        IsThumbToolTipEnabled="False"
+                        Maximum="100"
+                        Minimum="0"
+                        Value="{x:Bind ViewModel.AmbientVolume, Mode=TwoWay}" />
+                    <TextBlock
+                        Grid.Column="3"
+                        MinWidth="34"
+                        VerticalAlignment="Center"
+                        FontSize="{StaticResource FontSizeCaption}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="{x:Bind local:Formats.Percent(ViewModel.AmbientVolume), Mode=OneWay}"
+                        TextAlignment="Right" />
+                </Grid>
+            </Border>
 
-        <TextBlock
-            FontSize="{StaticResource FontSizeCaption}"
-            Foreground="{ThemeResource SystemFillColorCautionBrush}"
-            Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
-            TextWrapping="Wrap"
-            Visibility="{x:Bind local:Formats.Visible(ViewModel.HasStatus), Mode=OneWay}" />
-    </StackPanel>
+            <TextBlock
+                FontSize="{StaticResource FontSizeCaption}"
+                Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind local:Formats.Visible(ViewModel.HasStatus), Mode=OneWay}" />
+        </StackPanel>
+    </Grid>
 </UserControl>

@@ -231,8 +231,7 @@ public sealed partial class PlayerBar : UserControl
 
     private void OnEffectsFlyoutOpening(object? sender, object e)
     {
-        var viewportWidth = AppDialogs.GetViewportSize(XamlRoot).Width;
-        EffectsPanel.Width = Math.Clamp(Math.Floor(viewportWidth * 0.30), 320, 560);
+        EffectsPanel.UpdateAdaptiveBounds(AppDialogs.GetViewportSize(XamlRoot));
     }
 
     private void OnEffectsFlyoutCloseRequested(object? sender, EventArgs e) => EffectsFlyout.Hide();

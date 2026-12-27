@@ -2710,11 +2710,12 @@ public sealed partial class MainWindow : Window, IPlaylistLibrarySink, IWindowHa
 
         try
         {
-            var dialog = AppDialogs.Create("自定义侧栏", ShellRoot.XamlRoot, Theme.RequestedTheme, maxWidth: 4000);
-            dialog.Resources["ContentDialogMaxHeight"] = 4000d;
-            dialog.CloseButtonText = "完成";
+            var dialog = AppDialogs.Create("自定义侧栏", ShellRoot.XamlRoot, Theme.RequestedTheme,
+                maxWidth: PanelLayout.SidebarMaxWidth + 52);
+            dialog.Resources["ContentDialogMaxHeight"] = PanelLayout.SidebarMaxHeight + 80;
 
             var content = new SidebarCustomizeDialogContent(_sidebarShortcuts);
+            content.DoneRequested += (_, _) => dialog.Hide();
             content.UpdateAdaptiveBounds(AppDialogs.GetViewportSize(ShellRoot.XamlRoot));
             using var viewportSubscription = AppDialogs.SubscribeViewportResize(
                 ShellRoot.XamlRoot,

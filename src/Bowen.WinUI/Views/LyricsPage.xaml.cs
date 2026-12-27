@@ -2279,8 +2279,7 @@ public sealed partial class LyricsPage : Page, INavigationAware, INavigationRest
     private void OnEffectsFlyoutOpening(object? sender, object e)
     {
         _effectsFlyoutOpen = true;
-        var viewportWidth = AppDialogs.GetViewportSize(XamlRoot).Width;
-        EffectsPanel.Width = Math.Clamp(Math.Floor(viewportWidth * 0.30), 320, 560);
+        EffectsPanel.UpdateAdaptiveBounds(AppDialogs.GetViewportSize(XamlRoot));
         ApplyFlyoutTheme(EffectsPanel);
         ShowChrome();
     }

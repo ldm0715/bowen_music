@@ -70,6 +70,10 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     private Rect[] _slotRects = new Rect[SidebarSettings.MaxShortcuts];
     private double _dragPanelWidth;
     private int _dragCount;
+    private bool _split = true;
+    private double _pinnedItemWidth = 186;
+    private double _pinnedItemHeight = 42;
+    private double _artistAvatarSize = 32;
 
     public SidebarCustomizeDialogContent(SidebarShortcutsViewModel viewModel)
     {
@@ -118,6 +122,9 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
 
     /// <summary>用户点击了歌手卡片主体，请求直接打开该歌手详情页并关闭对话框。</summary>
     public event EventHandler<Artist>? ArtistNavigateRequested;
+    public event EventHandler? DoneRequested;
+
+    private void OnDoneClick(object sender, RoutedEventArgs args) => DoneRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>幂等取消在途加载、刷盘并释放资源。</summary>
     public void DisposePending()
@@ -153,22 +160,76 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
 
     public void UpdateAdaptiveBounds(Size viewport)
     {
-        var maxWidthByViewport = Math.Max(320, viewport.Width - 96);
-        var targetWidth = Math.Clamp(viewport.Width * 0.58 - 48, 440, 1080);
-        var nextWidth = Math.Round(Math.Min(targetWidth, maxWidthByViewport));
+        var layout = PanelLayout.Sidebar(viewport.Width, viewport.Height, _viewModel.IsSignedIn);
+        if (RootGrid.Width == layout.Width && RootGrid.MaxHeight == layout.Height) return;
 
-        var maxHeight = Math.Clamp(viewport.Height * 0.80 - 136, 340, 1080);
-        var nextMaxHeight = Math.Round(Math.Min(maxHeight, Math.Max(260, viewport.Height - 160)));
+        EndDrag(commitMove: false);
+        RootGrid.Width = layout.Width;
+        // 候选项少时按内容收起，列表较长时只在栏内滚动。
+        RootGrid.MaxHeight = layout.Height;
+        _split = layout.PinnedWidth > 0;
+        PinnedColumn.Width = new GridLength(layout.PinnedWidth);
+        PinnedRow.Height = _split ? new GridLength(0) : GridLength.Auto;
+        Columns.ColumnSpacing = layout.Gap;
+        Columns.RowSpacing = _split ? 0 : 12;
+        Grid.SetRowSpan(PinnedPane, _split ? 2 : 1);
+        Grid.SetColumnSpan(PinnedPane, _split ? 1 : 2);
+        PinnedPane.MaxHeight = _split ? layout.Height : Math.Floor(layout.Height * 0.4);
+        _pinnedItemHeight = layout.PinnedHeight;
+        _artistAvatarSize = layout.AvatarSize;
+        RootGrid.RowSpacing = layout.Height < 440 ? 8 : 14;
+        CandidateSections.Spacing = Math.Clamp(Math.Round(layout.Height / 28), 12, 24);
+        UpdatePinnedWidths((_split ? layout.PinnedWidth : layout.Width) - 26);
+        foreach (var handle in _pinnedChips) handle.Chip.MinHeight = _pinnedItemHeight;
+        ArrangeCards(FeaturesGrid, layout.FeatureColumns);
+        ArrangeCards(FollowedGrid, layout.ArtistColumns);
+        ArrangeCards(FrequentGrid, layout.ArtistColumns);
+        foreach (var card in FeaturesGrid.Children.OfType<Border>())
+            card.MinHeight = Math.Max(42, _pinnedItemHeight + 4);
+        ResizeArtistCards(_followedCards);
+        ResizeArtistCards(_frequentCards);
+        var candidateWidth = layout.Width - layout.PinnedWidth - layout.Gap;
+        FollowedSearchBox.Width = Math.Clamp(Math.Round(candidateWidth * 0.32), 120, 212);
+    }
 
-        if (Math.Abs(RootGrid.Width - nextWidth) < 0.5 && Math.Abs(RootGrid.MaxHeight - nextMaxHeight) < 0.5)
+    private void ResizeArtistCards(List<ArtistCardHandle> cards)
+    {
+        foreach (var handle in cards)
         {
-            return;
+            handle.Card.MinHeight = _artistAvatarSize + 22;
+            if (handle.Avatar.Width == _artistAvatarSize) continue;
+            handle.Avatar.Width = handle.Avatar.Height = _artistAvatarSize;
+            handle.Avatar.CornerRadius = new CornerRadius(_artistAvatarSize / 2);
         }
+    }
 
-        RootGrid.Width = nextWidth;
-        RootGrid.MaxHeight = nextMaxHeight;
-        RootGrid.InvalidateMeasure();
-        InvalidateMeasure();
+    private void OnPinnedPanelSizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        if (args.NewSize.Width > 0) UpdatePinnedWidths(args.NewSize.Width);
+    }
+
+    private void UpdatePinnedWidths(double available)
+    {
+        var width = Math.Floor(_split || available < 330 ? available : (available - PinnedPanel.HorizontalSpacing) / 2);
+        if (width <= 0 || _pinnedItemWidth == width) return;
+        EndDrag(commitMove: false);
+        _pinnedItemWidth = width;
+        foreach (var handle in _pinnedChips) handle.Chip.Width = width;
+    }
+
+    private static void ArrangeCards(Grid grid, int columns)
+    {
+        if (grid.ColumnDefinitions.Count == columns) return;
+        grid.ColumnDefinitions.Clear();
+        for (var i = 0; i < columns; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Clear();
+        for (var i = 0; i < grid.Children.Count; i++)
+        {
+            if (i % columns == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow((FrameworkElement)grid.Children[i], i / columns);
+            Grid.SetColumn((FrameworkElement)grid.Children[i], i % columns);
+        }
     }
 
     private async Task LoadCandidatesAsync()
@@ -393,14 +454,14 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
 
     private void UpdateHeaderSummary()
     {
-        CountText.Text = $"已固定 {_current.Count} / {SidebarSettings.MaxShortcuts}";
+        CountText.Text = $"{_current.Count} / {SidebarSettings.MaxShortcuts}";
         LimitHintText.Visibility = IsFull ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SyncPinnedReorderChrome()
     {
         var canReorder = _current.Count > 1;
-        PinnedHeaderText.Text = canReorder ? "已固定（拖动调整顺序）" : "已固定";
+        PinnedHeaderText.Visibility = canReorder ? Visibility.Visible : Visibility.Collapsed;
         PinnedEmptyText.Visibility = _current.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var handleVisibility = canReorder ? Visibility.Visible : Visibility.Collapsed;
@@ -437,6 +498,8 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
 
         var chip = new Border
         {
+            Width = _pinnedItemWidth,
+            MinHeight = _pinnedItemHeight,
             Style = _pinnedChipStyle,
             Child = BuildPinnedChipRow(item, includeHandle: true, showHandle: _current.Count > 1, removeBtn, out var dragHandle),
         };
@@ -483,19 +546,22 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         return new PinnedChipHandle(item, chip, dragHandle!);
     }
 
-    private StackPanel BuildPinnedChipRow(
+    private Grid BuildPinnedChipRow(
         SidebarShortcut item,
         bool includeHandle,
         bool showHandle,
         Button? removeButton,
         out Icon? dragHandle)
     {
-        var row = new StackPanel
+        var row = new Grid
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 5,
+            ColumnSpacing = 7,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         dragHandle = null;
         if (includeHandle)
@@ -515,24 +581,24 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             var def = SidebarFeatures.Find(item.Key);
             row.Children.Add(new Icon
             {
-                Size = 13,
+                Size = 16,
                 Data = ResolveIconData(SidebarShortcutsViewModel.GetFeatureIconKey(item.Key)),
             });
             row.Children.Add(new TextBlock
             {
-                Text = def?.ShortLabel ?? item.Key,
-                FontSize = 12,
+                Text = def?.FullLabel ?? item.Key,
+                FontSize = 13,
+                TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
         else
         {
-            row.Children.Add(BuildMiniAvatar(item.TryGetAvatarUri(), 18));
+            row.Children.Add(BuildMiniAvatar(item.TryGetAvatarUri(), 22));
             row.Children.Add(new TextBlock
             {
                 Text = item.Name,
-                FontSize = 12,
-                MaxWidth = 88,
+                FontSize = 13,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
             });
@@ -559,6 +625,8 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             });
         }
 
+        var column = includeHandle ? 0 : 1;
+        foreach (var child in row.Children) Grid.SetColumn((FrameworkElement)child, column++);
         return row;
     }
 
@@ -722,6 +790,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     private void MoveGhost(Point pointerInRoot)
     {
         var x = pointerInRoot.X - _grabOffset.X;
+        if (_split) x = _dragOrigin.X - _grabOffset.X;
         var y = pointerInRoot.Y - _grabOffset.Y;
 
         var maxX = Math.Max(0, RootGrid.ActualWidth - DragGhost.Width + 12);
@@ -868,6 +937,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             }
         }
 
+        if (selectedRow.Start == selectedRow.End) return selectedRow.Start;
         var lastOtherIndex = -1;
         for (var pos = selectedRow.Start; pos <= selectedRow.End; pos++)
         {
@@ -978,7 +1048,8 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
 
         var signedIn = _viewModel.IsSignedIn;
         var features = SidebarFeatures.All;
-        var rows = (features.Count + 1) / 2;
+        var columns = FeaturesGrid.ColumnDefinitions.Count;
+        var rows = (features.Count + columns - 1) / columns;
         for (var r = 0; r < rows; r++)
         {
             FeaturesGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -1072,8 +1143,8 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                 Child = cardGrid,
             };
 
-            Grid.SetRow(card, i / 2);
-            Grid.SetColumn(card, i % 2);
+            Grid.SetRow(card, i / columns);
+            Grid.SetColumn(card, i % columns);
             FeaturesGrid.Children.Add(card);
 
             _featureCards.Add(new FeatureCardHandle(feature.Key, blockedByAuth, actionButton, actionIcon, pinned, canToggle));
@@ -1164,7 +1235,8 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
         grid.Visibility = Visibility.Visible;
         emptyText.Visibility = Visibility.Collapsed;
 
-        var rows = (artists.Count + 2) / 3;
+        var columns = grid.ColumnDefinitions.Count;
+        var rows = (artists.Count + columns - 1) / columns;
         for (var r = 0; r < rows; r++)
         {
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -1179,23 +1251,23 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             var canToggle = pinned || !full;
 
             var cardGrid = new Grid();
-
-            var body = new StackPanel
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Spacing = 6,
-            };
-            body.Children.Add(BuildMiniAvatar(entry.Avatar, 44));
-            body.Children.Add(new TextBlock
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var body = new Grid { ColumnSpacing = 8 };
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var avatar = BuildMiniAvatar(entry.Avatar, _artistAvatarSize);
+            body.Children.Add(avatar);
+            var name = new TextBlock
             {
                 Text = entry.Name,
-                FontSize = 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
+                FontSize = 13,
+                VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxLines = 1,
-                MaxWidth = 128,
-            });
+            };
+            Grid.SetColumn(name, 1);
+            body.Children.Add(name);
 
             var openButton = new Button
             {
@@ -1203,7 +1275,8 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
                 VerticalAlignment = VerticalAlignment.Stretch,
                 MinWidth = 0,
                 MinHeight = 0,
-                Padding = new Thickness(8, 12, 8, 10),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(9, 8, 4, 8),
                 Background = _transparentBrush,
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(7),
@@ -1227,28 +1300,29 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
             var badgeButton = new Button
             {
                 Style = _badgeButtonStyle,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 6, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0),
                 IsEnabled = canToggle,
                 Content = badgeIcon,
             };
             ToolTipService.SetToolTip(badgeButton, GetArtistActionToolTip(pinned, full));
             badgeButton.Click += (_, _) => ToggleArtist(entry.Id, entry.Name, entry.Avatar, entry.ShouldEnrich);
+            Grid.SetColumn(badgeButton, 1);
             cardGrid.Children.Add(badgeButton);
 
             var card = new Border
             {
                 Style = _cardBorderStyle,
+                MinHeight = _artistAvatarSize + 22,
                 Opacity = pinned ? 0.85 : 1.0,
                 Child = cardGrid,
             };
 
-            Grid.SetRow(card, i / 3);
-            Grid.SetColumn(card, i % 3);
+            Grid.SetRow(card, i / columns);
+            Grid.SetColumn(card, i % columns);
             grid.Children.Add(card);
 
-            handles.Add(new ArtistCardHandle(key, card, badgeButton, badgeIcon, pinned, canToggle));
+            handles.Add(new ArtistCardHandle(key, card, avatar, badgeButton, badgeIcon, pinned, canToggle));
         }
     }
 
@@ -1395,6 +1469,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     private sealed class ArtistCardHandle(
         string key,
         Border card,
+        Border avatar,
         Button actionButton,
         Icon actionIcon,
         bool isPinned,
@@ -1402,6 +1477,7 @@ public sealed partial class SidebarCustomizeDialogContent : UserControl
     {
         public string Key { get; } = key;
         public Border Card { get; } = card;
+        public Border Avatar { get; } = avatar;
         public Button ActionButton { get; } = actionButton;
         public Icon ActionIcon { get; } = actionIcon;
         public bool IsPinned { get; set; } = isPinned;
