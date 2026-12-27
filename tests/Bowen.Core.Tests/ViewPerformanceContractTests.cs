@@ -13,6 +13,23 @@ public sealed class ViewPerformanceContractTests
         => element.Name.LocalName is "ListView" or "VirtualizedListView" or "GridView" or "TrackListView" or "AlbumListView";
 
     [Fact]
+    public void CommentThread_UsesTheSameInterfaceFontForRootAndReplies()
+    {
+        var document = XDocument.Load(Path.Combine(UiRoot, "Controls", "SongCommentsPanel.xaml"));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var template = document.Descendants().Single(e => (string?)e.Attribute(xaml + "Key") == "CommentRowTemplate");
+        var body = template.Descendants().Single(e => e.Name.LocalName == "TextBlock"
+            && (string?)e.Attribute("Text") == "{x:Bind Content, Mode=OneWay}");
+        var replies = document.Descendants().Single(e => (string?)e.Attribute(xaml + "Name") == "RepliesList");
+        var root = replies.Descendants().Single(e => e.Name.LocalName == "ContentControl");
+
+        Assert.Equal("{StaticResource CommentRowTemplate}", (string?)replies.Attribute("ItemTemplate"));
+        Assert.Equal((string?)replies.Attribute("ItemTemplate"), (string?)root.Attribute("ContentTemplate"));
+        Assert.Equal("{ThemeResource ContentControlThemeFontFamily}", (string?)body.Attribute("FontFamily"));
+        Assert.Equal("Normal", (string?)body.Attribute("FontWeight"));
+    }
+
+    [Fact]
     public void CommentRows_UseDeferredAvatarsAndOneReplyAction()
     {
         var document = XDocument.Load(Path.Combine(UiRoot, "Controls", "SongCommentsPanel.xaml"));
